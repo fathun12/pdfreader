@@ -1,0 +1,13 @@
+import { Icons } from "../icons.slint";
+import { IconStrip } from "../components/icon-strip.slint";
+
+export component SideRail inherits IconStrip {
+    tip-side: "left";
+    toggle: true;
+    items: [
+        { id: "thumbs", icon: Icons.thumbs, tip: "Thumbnail" },
+        { id: "outline", icon: Icons.outline, tip: "Daftar isi" },
+        { id: "search", icon: Icons.search, tip: "Cari" },
+        { id: "comments", icon: Icons.comments, tip: "Komentar" },
+    ];
+}

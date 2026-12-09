@@ -1,0 +1,39 @@
+import { Theme } from "../theme.slint";
+
+export global TipState {
+    in-out property <bool> shown;
+    in-out property <string> text;
+    in-out property <string> side: "bottom";
+    in-out property <length> ax;
+    in-out property <length> ay;
+    in-out property <length> aw;
+    in-out property <length> ah;
+}
+
+export component Tooltip inherits Rectangle {
+    in property <length> bound;
+    private property <length> gap: 8px;
+    private property <length> raw-x: TipState.side == "right" ? TipState.ax + TipState.aw + gap
+        : TipState.side == "left" ? TipState.ax - self.width - gap
+        : TipState.ax + (TipState.aw - self.width) / 2;
+
+    width: label.preferred-width + 20px;
+    height: label.preferred-height + 12px;
+    x: max(gap, min(raw-x, bound - self.width - gap));
+    y: TipState.side == "bottom" ? TipState.ay + TipState.ah + gap : TipState.ay + (TipState.ah - self.height) / 2;
+    background: Theme.tip-bg;
+    border-radius: Theme.radius-sm;
+    opacity: TipState.shown ? 1 : 0;
+    animate opacity {
+        delay: TipState.shown ? 450ms : 0ms;
+        duration: Theme.dur-fast;
+    }
+
+    label := Text {
+        x: 10px;
+        y: 6px;
+        text: TipState.text;
+        color: Theme.tip-text;
+        font-size: 12px;
+    }
+}

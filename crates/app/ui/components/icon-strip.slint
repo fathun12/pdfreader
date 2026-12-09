@@ -1,0 +1,32 @@
+import { Theme } from "../theme.slint";
+import { NavItem } from "../types.slint";
+import { IconButton } from "icon-button.slint";
+import { Pill } from "pill.slint";
+
+export component IconStrip inherits Pill {
+    in property <[NavItem]> items;
+    in property <string> tip-side: "right";
+    in property <bool> toggle;
+    in-out property <string> value;
+    callback picked(string);
+
+    width: Theme.control + 12px;
+    height: items.length * (Theme.control + 2px) + 10px;
+
+    VerticalLayout {
+        padding: 6px;
+        spacing: 2px;
+        alignment: start;
+
+        for item in root.items: IconButton {
+            icon: item.icon;
+            tip: item.tip;
+            tip-side: root.tip-side;
+            active: root.value == item.id;
+            clicked => {
+                root.value = (root.toggle && root.value == item.id) ? "" : item.id;
+                root.picked(root.value);
+            }
+        }
+    }
+}

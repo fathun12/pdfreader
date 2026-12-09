@@ -1,0 +1,40 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { IconButton } from "../components/icon-button.slint";
+
+export component EmptyState inherits Rectangle {
+    callback open-file();
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 14px;
+
+        Rectangle {
+            height: 56px;
+            Image {
+                source: Icons.file;
+                width: 56px;
+                height: 56px;
+                x: (parent.width - self.width) / 2;
+                colorize: Theme.text-muted;
+            }
+        }
+        Text {
+            text: "Seret file PDF ke sini";
+            color: Theme.text-muted;
+            font-size: 14px;
+            horizontal-alignment: center;
+        }
+        Rectangle {
+            height: Theme.control;
+            IconButton {
+                x: (parent.width - self.width) / 2;
+                icon: Icons.open;
+                tip: "Buka PDF";
+                clicked => {
+                    root.open-file();
+                }
+            }
+        }
+    }
+}

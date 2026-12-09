@@ -1,0 +1,13 @@
+import { Theme } from "../theme.slint";
+
+export component Pill inherits Rectangle {
+    background: Theme.surface;
+    border-radius: min(Theme.radius-lg, min(self.width, self.height) / 2);
+    border-width: 1px;
+    border-color: Theme.line;
+    drop-shadow-blur: 16px;
+    drop-shadow-color: Theme.shadow;
+    drop-shadow-offset-y: 4px;
+
+    @children
+}

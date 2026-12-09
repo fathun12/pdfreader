@@ -1,0 +1,46 @@
+import { Theme } from "../theme.slint";
+import { TipState } from "tooltip.slint";
+
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> tip;
+    in property <string> tip-side: "bottom";
+    in property <bool> active;
+    callback clicked();
+
+    width: Theme.control;
+    height: Theme.control;
+    border-radius: Theme.radius-md;
+    background: active ? Theme.accent-soft : area.has-hover ? Theme.hover : transparent;
+    animate background {
+        duration: Theme.dur-fast;
+        easing: ease-out;
+    }
+
+    Image {
+        source: root.icon;
+        width: 18px;
+        height: 18px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        colorize: root.active ? Theme.accent : Theme.text;
+    }
+
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+        changed has-hover => {
+            if (self.has-hover) {
+                TipState.text = root.tip;
+                TipState.side = root.tip-side;
+                TipState.ax = root.absolute-position.x;
+                TipState.ay = root.absolute-position.y;
+                TipState.aw = root.width;
+                TipState.ah = root.height;
+            }
+            TipState.shown = self.has-hover && root.tip != "";
+        }
+    }
+}

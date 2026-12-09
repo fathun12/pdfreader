@@ -1,0 +1,15 @@
+import { Icons } from "../icons.slint";
+import { IconStrip } from "../components/icon-strip.slint";
+
+export component ToolPalette inherits IconStrip {
+    tip-side: "right";
+    items: [
+        { id: "select", icon: Icons.select, tip: "Pilih" },
+        { id: "zoom", icon: Icons.zoom, tip: "Zoom" },
+        { id: "highlight", icon: Icons.highlight, tip: "Sorot" },
+        { id: "underline", icon: Icons.underline, tip: "Garis bawah" },
+        { id: "note", icon: Icons.note, tip: "Catatan" },
+        { id: "draw", icon: Icons.draw, tip: "Gambar" },
+        { id: "eraser", icon: Icons.eraser, tip: "Hapus" },
+    ];
+}

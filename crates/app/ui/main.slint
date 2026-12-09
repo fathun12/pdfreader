@@ -1,0 +1,54 @@
+import { Palette } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Tooltip } from "components/tooltip.slint";
+import { TopBar } from "views/top-bar.slint";
+import { ToolPalette } from "views/tool-palette.slint";
+import { SideRail } from "views/side-rail.slint";
+import { EmptyState } from "views/empty-state.slint";
+
+export component MainWindow inherits Window {
+    callback open-file();
+    in-out property <string> tool: "select";
+    in-out property <string> panel;
+
+    title: "PDF Reader";
+    default-font-family: Theme.font;
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    min-width: 800px;
+    min-height: 520px;
+    background: Theme.bg;
+
+    init => {
+        Theme.dark = Palette.color-scheme == ColorScheme.dark;
+    }
+
+    VerticalLayout {
+        TopBar {
+            open-file => {
+                root.open-file();
+            }
+        }
+        Rectangle {
+            EmptyState {
+                open-file => {
+                    root.open-file();
+                }
+            }
+            ToolPalette {
+                x: 16px;
+                y: 16px;
+                value <=> root.tool;
+            }
+            SideRail {
+                x: parent.width - self.width - 16px;
+                y: 16px;
+                value <=> root.panel;
+            }
+        }
+    }
+
+    Tooltip {
+        bound: root.width;
+    }
+}

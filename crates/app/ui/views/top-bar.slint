@@ -1,0 +1,44 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { IconButton } from "../components/icon-button.slint";
+
+export component TopBar inherits Rectangle {
+    callback open-file();
+
+    height: Theme.topbar-height;
+    background: Theme.surface;
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.line;
+    }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        padding-top: (Theme.topbar-height - Theme.control) / 2;
+        padding-bottom: (Theme.topbar-height - Theme.control) / 2;
+        spacing: 4px;
+
+        IconButton {
+            icon: Icons.open;
+            tip: "Buka PDF";
+            clicked => {
+                root.open-file();
+            }
+        }
+        Rectangle { }
+        IconButton { icon: Icons.search; tip: "Cari"; }
+        IconButton { icon: Icons.save; tip: "Simpan"; }
+        IconButton { icon: Icons.share; tip: "Bagikan"; }
+        IconButton { icon: Icons.print; tip: "Cetak"; }
+        IconButton {
+            icon: Theme.dark ? Icons.sun : Icons.moon;
+            tip: Theme.dark ? "Mode terang" : "Mode gelap";
+            clicked => {
+                Theme.dark = !Theme.dark;
+            }
+        }
+    }
+}
