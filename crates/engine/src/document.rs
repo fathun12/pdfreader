@@ -1,0 +1,52 @@
+use std::path::{Path, PathBuf};
+
+use pdfium_render::prelude::{PdfDocument, Pdfium};
+
+use crate::error::Error;
+use crate::render::{render_page, PageBitmap};
+
+pub struct Engine {
+    pdfium: &'static Pdfium,
+}
+
+impl Engine {
+    pub fn load() -> Result<Self, Error> {
+        let mut dirs = vec![PathBuf::from("vendor")];
+        if let Some(dir) = std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(Path::to_path_buf))
+        {
+            dirs.insert(0, dir);
+        }
+        let bindings = dirs
+            .iter()
+            .find_map(|dir| {
+                Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path(dir)).ok()
+            })
+            .ok_or(Error::LibraryNotFound)?;
+        // Dimuat sekali dan hidup sepanjang aplikasi, jadi sengaja di-leak.
+        let pdfium = Box::leak(Box::new(Pdfium::new(bindings)));
+        Ok(Self { pdfium })
+    }
+
+    pub fn open(&self, path: &Path) -> Result<Document, Error> {
+        Ok(Document {
+            inner: self.pdfium.load_pdf_from_file(path, None)?,
+        })
+    }
+}
+
+pub struct Document {
+    inner: PdfDocument<'static>,
+}
+
+impl Document {
+    pub fn page_count(&self) -> u16 {
+        self.inner.pages().len()
+    }
+
+    pub fn render(&self, index: u16, width: u32) -> Result<PageBitmap, Error> {
+        let page = self.inner.pages().get(index)?;
+        render_page(&page, width)
+    }
+}

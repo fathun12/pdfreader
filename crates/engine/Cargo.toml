@@ -4,3 +4,5 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+pdfium-render = "0.9.7"
+thiserror = "2.0.21"

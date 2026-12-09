@@ -1,0 +1,12 @@
+export component PageView inherits Rectangle {
+    in property <image> source;
+
+    Image {
+        x: 80px;
+        y: 16px;
+        width: parent.width - 160px;
+        height: parent.height - 32px;
+        source: root.source;
+        image-fit: contain;
+    }
+}

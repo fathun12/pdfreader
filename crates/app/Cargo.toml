@@ -4,6 +4,8 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+engine = { version = "0.1.0", path = "../engine" }
+rfd = "0.18.0"
 slint = "1.19.1"
 
 [build-dependencies]

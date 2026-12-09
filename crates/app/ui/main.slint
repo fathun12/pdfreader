@@ -5,13 +5,18 @@ import { TopBar } from "views/top-bar.slint";
 import { ToolPalette } from "views/tool-palette.slint";
 import { SideRail } from "views/side-rail.slint";
 import { EmptyState } from "views/empty-state.slint";
+import { PageView } from "views/page-view.slint";
 
 export component MainWindow inherits Window {
     callback open-file();
     in-out property <string> tool: "select";
     in-out property <string> panel;
+    in property <image> page-image;
+    in property <bool> has-doc;
+    in property <string> doc-title;
+    in property <string> error;
 
-    title: "PDF Reader";
+    title: root.doc-title == "" ? "PDF Reader" : root.doc-title + " - PDF Reader";
     default-font-family: Theme.font;
     preferred-width: 1280px;
     preferred-height: 800px;
@@ -31,9 +36,15 @@ export component MainWindow inherits Window {
         }
         Rectangle {
             EmptyState {
+                visible: !root.has-doc;
+                error: root.error;
                 open-file => {
                     root.open-file();
                 }
+            }
+            PageView {
+                visible: root.has-doc;
+                source: root.page-image;
             }
             ToolPalette {
                 x: 16px;

@@ -3,6 +3,7 @@ import { Icons } from "../icons.slint";
 import { IconButton } from "../components/icon-button.slint";
 
 export component EmptyState inherits Rectangle {
+    in property <string> error;
     callback open-file();
 
     VerticalLayout {
@@ -20,10 +21,11 @@ export component EmptyState inherits Rectangle {
             }
         }
         Text {
-            text: "Seret file PDF ke sini";
-            color: Theme.text-muted;
+            text: root.error != "" ? root.error : "Buka file PDF untuk mulai";
+            color: root.error != "" ? Theme.danger : Theme.text-muted;
             font-size: 14px;
             horizontal-alignment: center;
+            wrap: word-wrap;
         }
         Rectangle {
             height: Theme.control;
