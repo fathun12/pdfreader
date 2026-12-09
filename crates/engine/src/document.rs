@@ -41,11 +41,11 @@ pub struct Document {
 }
 
 impl Document {
-    pub fn page_count(&self) -> u16 {
+    pub fn page_count(&self) -> i32 {
         self.inner.pages().len()
     }
 
-    pub fn render(&self, index: u16, width: u32) -> Result<PageBitmap, Error> {
+    pub fn render(&self, index: i32, width: u32) -> Result<PageBitmap, Error> {
         let page = self.inner.pages().get(index)?;
         render_page(&page, width)
     }
