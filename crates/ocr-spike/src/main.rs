@@ -20,9 +20,9 @@ fn to_chw(img: &RgbImage, mean: [f32; 3], std: [f32; 3]) -> Vec<f32> {
     v
 }
 
-fn detect(det: &mut Session, img: &RgbImage) -> Res<Vec<[u32; 4]>> {
+fn detect(det: &mut Session, img: &RgbImage, side: f32, unclip: f32) -> Res<Vec<[u32; 4]>> {
     let (w, h) = img.dimensions();
-    let s = (960.0 / w.max(h) as f32).min(1.0);
+    let s = (side / w.max(h) as f32).min(1.0);
     let nw = ((w as f32 * s / 32.0).round().max(1.0) as u32) * 32;
     let nh = ((h as f32 * s / 32.0).round().max(1.0) as u32) * 32;
     let small = resize(img, nw, nh, FilterType::Triangle);
@@ -64,7 +64,7 @@ fn detect(det: &mut Session, img: &RgbImage) -> Res<Vec<[u32; 4]>> {
         if n < 10 || sum / (n as f32) < 0.6 || bh < 4.0 {
             continue;
         }
-        let d = bw * bh * 1.5 / (2.0 * (bw + bh));
+        let d = bw * bh * unclip / (2.0 * (bw + bh));
         let (fx, fy) = (w as f32 / nw as f32, h as f32 / nh as f32);
         boxes.push([
             ((x0 as f32 - d) * fx).max(0.0) as u32,
@@ -77,11 +77,72 @@ fn detect(det: &mut Session, img: &RgbImage) -> Res<Vec<[u32; 4]>> {
     Ok(boxes)
 }
 
+fn recognize_split(
+    rec: &mut Session,
+    dict: &[String],
+    img: &RgbImage,
+    b: [u32; 4],
+    max_w: f32,
+) -> Res<String> {
+    let (bw, bh) = (b[2] - b[0], b[3] - b[1]);
+    let parts = ((48.0 * bw as f32 / bh as f32) / max_w).ceil().max(1.0) as u32;
+    let step = bw / parts;
+    let mut text = String::new();
+    for i in 0..parts {
+        let x = b[0] + i * step;
+        let w = if i + 1 == parts { b[2] - x } else { step };
+        let piece = crop_imm(img, x, b[1], w, bh).to_image();
+        text.push_str(&recognize_img(rec, dict, &piece)?);
+    }
+    Ok(text)
+}
+
+fn recognize_gaps(
+    rec: &mut Session,
+    dict: &[String],
+    img: &RgbImage,
+    b: [u32; 4],
+    max_w: f32,
+) -> Res<String> {
+    let bh = b[3] - b[1];
+    let max_src = ((max_w * bh as f32 / 48.0) as u32).max(16);
+    let ink: Vec<u32> = (b[0]..b[2])
+        .map(|x| {
+            (b[1]..b[3])
+                .filter(|&y| {
+                    let p = img.get_pixel(x, y);
+                    (p[0] as u32 + p[1] as u32 + p[2] as u32) < 384
+                })
+                .count() as u32
+        })
+        .collect();
+    let mut xs = vec![b[0]];
+    let mut start = b[0];
+    while b[2] - start > max_src {
+        let cut = (start + max_src / 2..=start + max_src)
+            .min_by_key(|&x| ink[(x - b[0]) as usize])
+            .unwrap_or(start + max_src);
+        xs.push(cut);
+        start = cut;
+    }
+    xs.push(b[2]);
+    let mut text = String::new();
+    for p in xs.windows(2) {
+        let piece = crop_imm(img, p[0], b[1], p[1] - p[0], bh).to_image();
+        text.push_str(&recognize_img(rec, dict, &piece)?);
+    }
+    Ok(text)
+}
+
 fn recognize(rec: &mut Session, dict: &[String], img: &RgbImage, b: [u32; 4]) -> Res<String> {
     let crop = crop_imm(img, b[0], b[1], b[2] - b[0], b[3] - b[1]).to_image();
+    recognize_img(rec, dict, &crop)
+}
+
+fn recognize_img(rec: &mut Session, dict: &[String], crop: &RgbImage) -> Res<String> {
     let w = ((48.0 * crop.width() as f32 / crop.height() as f32).ceil() as u32).clamp(16, 2400);
     let data = to_chw(
-        &resize(&crop, w, 48, FilterType::Triangle),
+        &resize(crop, w, 48, FilterType::Triangle),
         [0.5; 3],
         [0.5; 3],
     );
@@ -90,17 +151,38 @@ fn recognize(rec: &mut Session, dict: &[String], img: &RgbImage, b: [u32; 4]) ->
     let (shape, probs) = out[0].try_extract_tensor::<f32>()?;
     let (t, c) = (shape[1] as usize, shape[2] as usize);
 
+    let offset = usize::from(c != dict.len());
     let (mut text, mut last) = (String::new(), 0);
     for row in probs.chunks(c).take(t) {
         let k = (0..c)
             .max_by(|&a, &b| row[a].total_cmp(&row[b]))
             .unwrap_or(0);
         if k != 0 && k != last {
-            text.push_str(dict.get(k - 1).map_or(" ", |s| s.as_str()));
+            text.push_str(dict.get(k - offset).map_or(" ", |s| s.as_str()));
         }
         last = k;
     }
     Ok(text)
+}
+
+fn to_logical(visual: &str) -> String {
+    let keep = |c: char| c.is_ascii_alphanumeric() || " :*./%+-".contains(c);
+    let mut parts: Vec<String> = Vec::new();
+    let mut run = String::new();
+    for c in visual.chars() {
+        if keep(c) {
+            run.push(c);
+        } else {
+            if !run.is_empty() {
+                parts.push(std::mem::take(&mut run));
+            }
+            parts.push(c.to_string());
+        }
+    }
+    if !run.is_empty() {
+        parts.push(run);
+    }
+    parts.into_iter().rev().collect()
 }
 
 fn main() -> Res<()> {
@@ -129,6 +211,11 @@ fn main() -> Res<()> {
         t_page.elapsed().as_millis()
     );
 
+    img.save(std::env::temp_dir().join("ocr-page.png"))?;
+    let side: f32 = std::env::var("DET_SIDE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(960.0);
     let env = ort::init_from("vendor/onnxruntime.dll")?.build()?;
     let t_load = Instant::now();
     let mut det =
@@ -146,7 +233,11 @@ fn main() -> Res<()> {
     );
 
     let t0 = Instant::now();
-    let boxes = detect(&mut det, &img)?;
+    let unclip: f32 = std::env::var("UNCLIP")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(1.5);
+    let boxes = detect(&mut det, &img, side, unclip)?;
     println!(
         "deteksi: {} baris, {} ms",
         boxes.len(),
@@ -154,8 +245,25 @@ fn main() -> Res<()> {
     );
 
     let t1 = Instant::now();
-    for b in &boxes {
-        println!("{:?}  {}", b, recognize(&mut rec, &dict, &img, *b)?);
+    let crops = std::env::temp_dir().join("ocr-crops");
+    fs::create_dir_all(&crops)?;
+    for (i, b) in boxes.iter().enumerate() {
+        crop_imm(&img, b[0], b[1], b[2] - b[0], b[3] - b[1])
+            .to_image()
+            .save(crops.join(format!("{i:02}.png")))?;
+        let raw = recognize(&mut rec, &dict, &img, *b)?;
+        let fix = |s: String| {
+            if lang.as_str() == "arabic" {
+                to_logical(&s)
+            } else {
+                s
+            }
+        };
+        println!("{i:02} {:?}\n  A: {}", b, fix(raw));
+        for w in [128.0, 192.0, 256.0] {
+            let s = recognize_gaps(&mut rec, &dict, &img, *b, w)?;
+            println!("  gap {w}: {}", fix(s));
+        }
     }
     println!("pengenalan: {} ms", t1.elapsed().as_millis());
     Ok(())
