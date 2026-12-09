@@ -1,0 +1,9 @@
+[package]
+name = "ocr-spike"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+engine = { version = "0.1.0", path = "../engine" }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["load-dynamic"] }
