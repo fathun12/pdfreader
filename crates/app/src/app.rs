@@ -4,7 +4,7 @@ use engine::{Event, Worker};
 use slint::ComponentHandle;
 
 use crate::controllers::{
-    annotation, dropped, ocr as scan_ui, search, selection, settings as prefs_ui, tabs,
+    annotation, dropped, ocr as scan_ui, organize, search, selection, settings as prefs_ui, tabs,
 };
 use crate::state::{self, Update, View};
 use crate::{autosave, shortcuts};
@@ -85,6 +85,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     annotation::wire(&window);
     scan_ui::wire(&window);
     tabs::wire(&window);
+    organize::wire(&window);
     dropped::wire(&window);
     prefs_ui::wire(&window);
     persist::wire(&window);
@@ -154,7 +155,10 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
             let update = state::with(|s| s.scan_textless(pages));
             apply(&window, &update);
         }
-        Event::Detached => persist::run(&window),
+        Event::Detached => {
+            organize::detached(&window);
+            persist::run(&window);
+        }
         Event::PageFailed { .. } => {}
         Event::OpenFailed { path, message } => {
             let (update, more) = state::with(|s| s.open_failed(&path));
@@ -205,6 +209,7 @@ pub fn apply(window: &MainWindow, update: &Update) {
         window.set_scroll_y(-top);
     }
     scan_ui::sync(window);
+    organize::sync(window);
 }
 
 fn file_name(path: &Path) -> String {

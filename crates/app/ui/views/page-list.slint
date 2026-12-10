@@ -84,6 +84,10 @@ export component PageList inherits Rectangle {
         root.view-changed(-flick.content-y, -flick.content-x, flick.width, flick.height);
     }
 
+    public function focus-keys() {
+        keys.focus();
+    }
+
     keys := FocusScope {
         width: parent.width;
         height: parent.height;

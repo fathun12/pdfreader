@@ -8,6 +8,7 @@ annot = { version = "0.1.0", path = "../annot" }
 arboard = { version = "3.7.0", default-features = false }
 engine = { version = "0.1.0", path = "../engine" }
 ocr = { version = "0.1.0", path = "../ocr" }
+pdfops = { version = "0.1.0", path = "../pdfops" }
 rfd = "0.18.0"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"

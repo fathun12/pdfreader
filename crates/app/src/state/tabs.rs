@@ -119,7 +119,7 @@ impl State {
             self.activate(index);
             return;
         }
-        if self.saving {
+        if self.locked() {
             return;
         }
         self.park();
@@ -131,7 +131,7 @@ impl State {
     }
 
     pub fn activate(&mut self, index: usize) {
-        if self.saving || index == self.tabs.active {
+        if self.locked() || index == self.tabs.active {
             return;
         }
         let Some(path) = self.tab_path(index) else {
@@ -160,7 +160,7 @@ impl State {
 
     /// Menutup tab. Pemanggil menghapus draft bila perubahannya dibuang.
     pub fn close_tab(&mut self, index: usize) -> Update {
-        if self.saving || index >= self.tabs.list.len() {
+        if self.locked() || index >= self.tabs.list.len() {
             return self.steady();
         }
         let closed = self.tabs.list.remove(index);

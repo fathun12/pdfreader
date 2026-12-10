@@ -23,6 +23,9 @@ pub fn wire(window: &MainWindow) {
 
 /// Menutup tab; perubahan yang belum disimpan dikonfirmasi dulu dan dibuang bila setuju.
 pub fn close(window: &MainWindow, index: usize) {
+    if state::with(|s| s.locked()) {
+        return;
+    }
     let (dirty, name, path) =
         state::with(|s| (s.tab_dirty(index), s.tab_name(index), s.tab_path(index)));
     let Some(path) = path else { return };

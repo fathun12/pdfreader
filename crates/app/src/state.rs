@@ -2,6 +2,7 @@ mod annots;
 mod hits;
 mod ink;
 mod notes;
+mod organize;
 mod persist;
 mod prefs;
 mod scan_results;
@@ -10,6 +11,7 @@ mod select;
 mod tabs;
 mod undo;
 
+pub use organize::Apply;
 pub use persist::Job;
 use prefs::Prefs;
 use tabs::Tabs;
@@ -25,9 +27,10 @@ use std::time::Duration;
 use engine::{PageBitmap, PageSize, PageText, Worker};
 use slint::{Image, Model, ModelRc, Timer, TimerMode, VecModel};
 
-use crate::app::{CommentItem, OverlayItem, PageItem, ThumbItem};
+use crate::app::{CellItem, CommentItem, OverlayItem, PageItem, ThumbItem};
 use crate::find::Find;
 use crate::layout::{self, Layout, MARGIN_Y, MAX_SCALE, MIN_SCALE};
+use crate::organize::Organizer;
 use crate::outline::Outline;
 use crate::scans::Scans;
 use crate::thumbs::{self, Thumbs};
@@ -119,6 +122,9 @@ pub struct State {
     scans: Scans,
     tabs: Tabs,
     prefs: Prefs,
+    organizer: Option<Organizer>,
+    org_cells: Rc<VecModel<CellItem>>,
+    applying: Option<Apply>,
 }
 
 thread_local! {
@@ -174,6 +180,9 @@ impl State {
             scans: Scans::default(),
             tabs: Tabs::default(),
             prefs: Prefs::default(),
+            organizer: None,
+            org_cells: Rc::new(VecModel::default()),
+            applying: None,
         }
     }
 
@@ -208,6 +217,8 @@ impl State {
         self.pen = None;
         self.erasing = None;
         self.comments.set_vec(Vec::new());
+        self.organizer = None;
+        self.org_cells.set_vec(Vec::new());
         self.fit = Some(Fit::Width);
         self.images.clear();
         self.bitmaps.clear();
@@ -293,6 +304,7 @@ impl State {
             return;
         };
         if width == thumbs::WIDTH {
+            self.organize_rendered(page, &bitmap);
             self.thumbs.rendered(page, &bitmap);
             return;
         }
@@ -462,7 +474,8 @@ impl State {
             })
             .collect();
         pages.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let mut wanted: Vec<(i32, u32)> = pages.into_iter().map(|(_, p, w)| (p, w)).collect();
+        let mut wanted = self.organize_wanted();
+        wanted.extend(pages.into_iter().map(|(_, p, w)| (p, w)));
         wanted.extend(self.thumbs.wanted());
         if let (Some(worker), false) = (&self.worker, wanted.is_empty()) {
             worker.render(wanted);

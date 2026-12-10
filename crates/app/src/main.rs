@@ -7,6 +7,7 @@ mod config;
 mod controllers;
 mod find;
 mod layout;
+mod organize;
 mod outline;
 mod overlay;
 mod scan_text;

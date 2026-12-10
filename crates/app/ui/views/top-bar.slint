@@ -8,11 +8,13 @@ export component TopBar inherits Rectangle {
     callback save();
     callback save-as();
     callback search();
+    callback organize();
     callback settings();
     callback theme();
     callback tab-picked(int);
     callback tab-closed(int);
     in property <bool> dirty;
+    in property <bool> organizing;
     in property <[TabRow]> tabs;
 
     height: Theme.topbar-height;
@@ -54,6 +56,14 @@ export component TopBar inherits Rectangle {
                 closed => {
                     root.tab-closed(index);
                 }
+            }
+        }
+        IconButton {
+            icon: Icons.organize;
+            tip: "Atur halaman";
+            active: root.organizing;
+            clicked => {
+                root.organize();
             }
         }
         IconButton {

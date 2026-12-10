@@ -17,8 +17,9 @@ import { CommentsPanel, CommentItem } from "views/comments-panel.slint";
 import { OcrBanner } from "views/ocr-banner.slint";
 import { SettingsPanel } from "views/settings-panel.slint";
 import { TabRow } from "components/tab-item.slint";
+import { OrganizeView, CellItem, OrgInfo } from "views/organize-view.slint";
 
-export { PageItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, RecentItem }
+export { PageItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, RecentItem, CellItem, OrgInfo }
 
 export component MainWindow inherits Window {
     callback open-file();
@@ -99,6 +100,21 @@ export component MainWindow inherits Window {
     in-out property <int> width-index: 1;
     in property <bool> bar-ink;
     in property <bool> has-doc;
+    in-out property <bool> organizing;
+    in property <[CellItem]> org-cells;
+    in property <OrgInfo> org-info;
+    callback organize();
+    callback org-view(length, length, length);
+    callback org-down(length, length, bool, bool);
+    callback org-move(length, length);
+    callback org-up();
+    callback org-turn(int);
+    callback org-remove();
+    callback org-blank();
+    callback org-undo();
+    callback org-select-all();
+    callback org-apply(bool);
+    callback org-cancel();
     in property <[TabRow]> tabs;
     callback tab-picked(int);
     callback tab-closed(int);
@@ -153,6 +169,12 @@ export component MainWindow inherits Window {
         root.tool-changed(root.tool);
     }
 
+    changed organizing => {
+        if !root.organizing {
+            pages-view.focus-keys();
+        }
+    }
+
     FocusScope {
         key-pressed(event) => {
             if event.modifiers.control {
@@ -166,6 +188,10 @@ export component MainWindow inherits Window {
     VerticalLayout {
         TopBar {
             dirty: root.doc-dirty;
+            organizing: root.organizing;
+            organize => {
+                root.organize();
+            }
             tabs: root.tabs;
             tab-picked(index) => {
                 root.tab-picked(index);
@@ -204,8 +230,8 @@ export component MainWindow inherits Window {
                     root.open-file();
                 }
             }
-            PageList {
-                visible: root.has-doc;
+            pages-view := PageList {
+                visible: root.has-doc && !root.organizing;
                 items: root.pages;
                 total-height: root.total-height;
                 content-width: root.content-width;
@@ -492,6 +518,45 @@ export component MainWindow inherits Window {
                 }
                 zoom-key(key) => {
                     root.zoom-key(key);
+                }
+            }
+            if root.organizing && root.has-doc: OrganizeView {
+                width: parent.width;
+                height: parent.height;
+                cells: root.org-cells;
+                info: root.org-info;
+                view-changed(top, w, h) => {
+                    root.org-view(top, w, h);
+                }
+                cell-down(x, y, ctrl, shift) => {
+                    root.org-down(x, y, ctrl, shift);
+                }
+                cell-move(x, y) => {
+                    root.org-move(x, y);
+                }
+                cell-up() => {
+                    root.org-up();
+                }
+                turn(delta) => {
+                    root.org-turn(delta);
+                }
+                remove() => {
+                    root.org-remove();
+                }
+                add-blank() => {
+                    root.org-blank();
+                }
+                undo() => {
+                    root.org-undo();
+                }
+                select-all() => {
+                    root.org-select-all();
+                }
+                apply(ask) => {
+                    root.org-apply(ask);
+                }
+                cancel() => {
+                    root.org-cancel();
                 }
             }
         }

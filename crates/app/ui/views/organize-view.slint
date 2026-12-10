@@ -1,0 +1,365 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Pill } from "../components/pill.slint";
+import { IconButton } from "../components/icon-button.slint";
+
+export struct CellItem {
+    x: length,
+    y: length,
+    w: length,
+    h: length,
+    label-h: length,
+    px: length,
+    py: length,
+    pw: length,
+    ph: length,
+    source: image,
+    ready: bool,
+    selected: bool,
+    caption: string,
+}
+
+export struct OrgInfo {
+    selected: int,
+    pages: int,
+    total: length,
+    changed: bool,
+    busy: bool,
+    dragging: bool,
+    caret: bool,
+    caret-x: length,
+    caret-y: length,
+    caret-h: length,
+}
+
+component Rule inherits Rectangle {
+    width: 9px;
+
+    Rectangle {
+        x: 4px;
+        y: (parent.height - self.height) / 2;
+        width: 1px;
+        height: 20px;
+        background: Theme.line;
+    }
+}
+
+component Cell inherits Rectangle {
+    in property <CellItem> item;
+    in property <bool> faded;
+
+    opacity: root.faded && root.item.selected ? 0.45 : 1;
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: Theme.radius-md;
+        background: root.item.selected ? Theme.accent-soft : transparent;
+    }
+
+    Rectangle {
+        x: root.item.px;
+        y: root.item.py;
+        width: root.item.pw;
+        height: root.item.ph;
+        background: #ffffff;
+        border-width: root.item.selected ? 2px : 1px;
+        border-color: root.item.selected ? Theme.accent : #00000026;
+        clip: true;
+
+        if root.item.ready: Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.item.source;
+            image-fit: fill;
+        }
+    }
+
+    Text {
+        y: root.item.h + 2px;
+        width: parent.width;
+        height: root.item.label-h - 2px;
+        text: root.item.caption;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        font-size: 12px;
+        color: root.item.selected ? Theme.accent : Theme.text-muted;
+    }
+}
+
+export component OrganizeView inherits Rectangle {
+    in property <[CellItem]> cells;
+    in property <OrgInfo> info;
+    callback view-changed(length, length, length);
+    callback cell-down(length, length, bool, bool);
+    callback cell-move(length, length);
+    callback cell-up();
+    callback turn(int);
+    callback remove();
+    callback add-blank();
+    callback undo();
+    callback select-all();
+    callback apply(bool);
+    callback cancel();
+
+    property <length> scroll-y;
+
+    background: Theme.bg;
+    clip: true;
+
+    init => {
+        keys.focus();
+    }
+
+    function report() {
+        root.view-changed(-flick.content-y, flick.width, flick.height);
+    }
+
+    function limit() -> length {
+        return -max(flick.content-height - flick.height, 0px);
+    }
+
+    Timer {
+        interval: 16ms;
+        running: root.info.dragging;
+        triggered => {
+            if touch.mouse-y < 90px {
+                root.scroll-y = min(root.scroll-y + 18px, 0px);
+            } else if touch.mouse-y > root.height - 60px {
+                root.scroll-y = max(root.scroll-y - 18px, root.limit());
+            }
+            root.cell-move(touch.mouse-x, touch.mouse-y - root.scroll-y);
+        }
+    }
+
+    keys := FocusScope {
+        width: parent.width;
+        height: parent.height;
+
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.cancel();
+                return EventResult.accept;
+            }
+            if event.text == Key.Delete || event.text == Key.Backspace {
+                root.remove();
+                return EventResult.accept;
+            }
+            if !event.modifiers.control {
+                return EventResult.reject;
+            }
+            if event.text == "a" {
+                root.select-all();
+            } else if event.text == "z" {
+                root.undo();
+            } else {
+                return EventResult.reject;
+            }
+            EventResult.accept
+        }
+
+        flick := Flickable {
+            width: parent.width;
+            height: parent.height;
+            content-y <=> root.scroll-y;
+            content-width: self.width;
+            content-height: max(root.info.total, self.height);
+            interactive: false;
+
+            changed content-y => {
+                root.report();
+            }
+            changed width => {
+                root.report();
+            }
+            changed height => {
+                root.report();
+            }
+            changed content-height => {
+                if self.content-y < root.limit() {
+                    self.content-y = root.limit();
+                }
+                root.report();
+            }
+
+            for cell in root.cells: Cell {
+                x: cell.x;
+                y: cell.y;
+                width: cell.w;
+                height: cell.h + cell.label-h;
+                item: cell;
+                faded: root.info.dragging;
+            }
+
+            if root.info.caret: Rectangle {
+                x: root.info.caret-x - 1.5px;
+                y: root.info.caret-y;
+                width: 3px;
+                height: root.info.caret-h;
+                border-radius: 1.5px;
+                background: Theme.accent;
+            }
+        }
+
+        touch := TouchArea {
+            mouse-cursor: root.info.dragging ? MouseCursor.grabbing : MouseCursor.default;
+            scroll-event(event) => {
+                EventResult.reject
+            }
+            moved => {
+                if self.pressed {
+                    root.cell-move(self.mouse-x, self.mouse-y - root.scroll-y);
+                }
+            }
+            pointer-event(event) => {
+                if event.button != PointerEventButton.left {
+                    return;
+                }
+                if event.kind == PointerEventKind.down {
+                    keys.focus();
+                    root.cell-down(self.mouse-x, self.mouse-y - root.scroll-y, event.modifiers.control, event.modifiers.shift);
+                }
+                if event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel {
+                    root.cell-up();
+                }
+            }
+        }
+
+        Pill {
+            x: (parent.width - self.width) / 2;
+            y: 12px;
+            width: bar.preferred-width;
+            height: Theme.control + 8px;
+
+            TouchArea { }
+
+            bar := HorizontalLayout {
+                padding: 4px;
+                spacing: 2px;
+
+                IconButton {
+                    icon: Icons.turn-left;
+                    tip: "Putar ke kiri";
+                    opacity: root.info.selected > 0 ? 1 : 0.4;
+                    clicked => {
+                        root.turn(-90);
+                    }
+                }
+
+                IconButton {
+                    icon: Icons.turn-right;
+                    tip: "Putar ke kanan";
+                    opacity: root.info.selected > 0 ? 1 : 0.4;
+                    clicked => {
+                        root.turn(90);
+                    }
+                }
+
+                IconButton {
+                    icon: Icons.blank;
+                    tip: "Sisipkan halaman kosong";
+                    clicked => {
+                        root.add-blank();
+                    }
+                }
+
+                IconButton {
+                    icon: Icons.trash;
+                    tip: "Hapus halaman";
+                    opacity: root.info.selected > 0 ? 1 : 0.4;
+                    clicked => {
+                        root.remove();
+                    }
+                }
+
+                Rule { }
+
+                IconButton {
+                    icon: Icons.undo;
+                    tip: "Urungkan";
+                    opacity: root.info.changed ? 1 : 0.4;
+                    clicked => {
+                        root.undo();
+                    }
+                }
+
+                Rule { }
+
+                Text {
+                    width: 72px;
+                    text: "\{root.info.selected} / \{root.info.pages}";
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    font-size: 13px;
+                    color: Theme.text-muted;
+                }
+
+                Rule { }
+
+                IconButton {
+                    icon: Icons.copy;
+                    tip: "Terapkan sebagai…";
+                    opacity: root.info.changed ? 1 : 0.4;
+                    clicked => {
+                        root.apply(true);
+                    }
+                }
+
+                IconButton {
+                    icon: Icons.check;
+                    tip: "Terapkan";
+                    active: root.info.changed;
+                    opacity: root.info.changed ? 1 : 0.4;
+                    clicked => {
+                        root.apply(false);
+                    }
+                }
+
+                IconButton {
+                    icon: Icons.close;
+                    tip: "Batal";
+                    clicked => {
+                        root.cancel();
+                    }
+                }
+            }
+        }
+
+        if root.info.dragging: Rectangle {
+            x: touch.mouse-x + 14px;
+            y: touch.mouse-y + 14px;
+            width: 28px;
+            height: 28px;
+            border-radius: 14px;
+            background: Theme.accent;
+
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: "\{root.info.selected}";
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                font-size: 12px;
+                color: #ffffff;
+            }
+        }
+
+        if root.info.busy: Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: #00000080;
+
+            TouchArea { }
+
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: "Memproses…";
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                font-size: 14px;
+                color: #ffffff;
+            }
+        }
+    }
+}
