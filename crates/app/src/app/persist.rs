@@ -27,7 +27,10 @@ pub fn wire(window: &MainWindow) {
 pub fn load(window: &MainWindow, path: PathBuf) {
     let weak = window.as_weak();
     thread::spawn(move || {
-        let found = annot::load(&path).unwrap_or_default();
+        let found = annot::load(&path).unwrap_or_else(|e| {
+            eprintln!("baca anotasi: {e}");
+            Default::default()
+        });
         let draft = autosave::read(&path);
         let _ = weak.upgrade_in_event_loop(move |window| {
             if let Some(snapshot) = state::with(|s| s.take_parked(&path)) {

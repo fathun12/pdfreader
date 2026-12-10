@@ -24,7 +24,10 @@ pub struct Found {
 /// Membaca Highlight, Underline, Text (bukan balasan) dan Ink.
 /// Isi stream dibuang saat memuat supaya RAM tidak penuh oleh gambar.
 pub fn load(path: &Path) -> Result<Vec<Found>, Error> {
-    let doc = Document::load_with_options(path, LoadOptions::with_filter(strip))?;
+    let mut doc = Document::load_with_options(path, LoadOptions::with_filter(strip))?;
+    if doc.get_pages().is_empty() {
+        doc = Document::load(path)?;
+    }
     if doc.is_encrypted() {
         return Err(Error::Encrypted);
     }
@@ -58,7 +61,7 @@ fn strip(id: ObjRef, object: &mut Object) -> Option<(ObjRef, Object)> {
             stream.content = Vec::new();
         }
     }
-    Some((id, std::mem::replace(object, Object::Null)))
+    Some((id, object.clone()))
 }
 
 fn read(
