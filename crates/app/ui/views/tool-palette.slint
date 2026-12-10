@@ -2,7 +2,9 @@ import { Icons } from "../icons.slint";
 import { IconStrip } from "../components/icon-strip.slint";
 
 export component ToolPalette inherits IconStrip {
-    tip-side: "right";
+    tip-side: "left";
+    label: "Alat anotasi";
+    glyph: root.value == "zoom" ? Icons.zoom : root.value == "highlight" || root.value == "marker" ? Icons.highlight : root.value == "underline" ? Icons.underline : root.value == "note" ? Icons.note : root.value == "draw" ? Icons.draw : root.value == "eraser" ? Icons.eraser : Icons.select;
     items: [
         { id: "select", icon: Icons.select, tip: "Pilih" },
         { id: "zoom", icon: Icons.zoom, tip: "Zoom" },

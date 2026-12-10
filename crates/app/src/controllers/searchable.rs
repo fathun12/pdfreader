@@ -6,6 +6,7 @@ use rfd::{MessageButtons, MessageDialog, MessageDialogResult};
 use slint::ComponentHandle;
 
 use super::dialog;
+use super::dialog::toast::{self, Kind};
 use super::merge::alert;
 use crate::app::{apply, MainWindow};
 use crate::state::{self, TextJob};
@@ -72,11 +73,13 @@ fn work(job: &TextJob) -> Result<(), String> {
 
 fn finish(window: &MainWindow, job: &TextJob, result: Result<(), String>) {
     let update = match result {
-        Ok(()) => state::with(|s| s.searchable_done(&job.dest)),
+        Ok(()) => {
+            toast::show(window, Kind::Ok, "PDF dapat dicari tersimpan");
+            state::with(|s| s.searchable_done(&job.dest))
+        }
         Err(message) => {
-            let update = state::with(|s| s.searchable_failed());
-            alert(TITLE, message);
-            update
+            toast::show(window, Kind::Error, message);
+            state::with(|s| s.searchable_failed())
         }
     };
     apply(window, &update);

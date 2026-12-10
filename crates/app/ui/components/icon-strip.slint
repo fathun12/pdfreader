@@ -1,31 +1,61 @@
 import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
 import { NavItem } from "../types.slint";
 import { IconButton } from "icon-button.slint";
+import { TipState } from "tooltip.slint";
 import { Pill } from "pill.slint";
 
+// Kapsul ikon yang bisa dilipat: tertutup berupa persegi bulat, terbuka memanjang ke bawah dengan pantulan.
 export component IconStrip inherits Pill {
     in property <[NavItem]> items;
-    in property <string> tip-side: "right";
+    in property <string> tip-side: "left";
     in property <bool> toggle;
+    in property <image> glyph;
+    in property <string> label;
     in-out property <string> value;
+    in-out property <bool> open;
     callback picked(string);
 
+    property <length> step: Theme.control + 2px;
+    property <length> reveal: root.open ? root.items.length * root.step : 0px;
+    animate reveal {
+        duration: Theme.dur-slow;
+        easing: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
     width: Theme.control + 12px;
-    height: items.length * (Theme.control + 2px) + 10px;
+    height: Theme.control + 12px + max(root.reveal, 0px);
 
-    VerticalLayout {
-        padding: 6px;
-        spacing: 2px;
-        alignment: start;
+    Rectangle {
+        clip: true;
 
-        for item in root.items: IconButton {
-            icon: item.icon;
-            tip: item.tip;
+        TouchArea { }
+
+        IconButton {
+            x: 6px;
+            y: 6px;
+            icon: root.open ? Icons.chevron-up : root.glyph;
+            tip: root.open ? "Ciutkan" : root.label;
             tip-side: root.tip-side;
-            active: root.value == item.id || (root.value == "marker" && item.id == "highlight");
+            active: root.open;
             clicked => {
-                root.value = (root.value == "marker" && item.id == "highlight") ? "marker" : (root.toggle && root.value == item.id) ? "" : item.id;
-                root.picked(root.value);
+                TipState.shown = false;
+                root.open = !root.open;
+            }
+        }
+
+        if root.open || root.reveal > 1px: Rectangle {
+            for item[index] in root.items: IconButton {
+                x: 6px;
+                y: Theme.control + 8px + index * root.step;
+                icon: item.icon;
+                tip: item.tip;
+                tip-side: root.tip-side;
+                active: root.value == item.id || (root.value == "marker" && item.id == "highlight");
+                clicked => {
+                    root.value = (root.value == "marker" && item.id == "highlight") ? "marker" : (root.toggle && root.value == item.id) ? "" : item.id;
+                    root.picked(root.value);
+                }
             }
         }
     }

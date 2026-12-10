@@ -1,0 +1,49 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Pill } from "pill.slint";
+
+export global ToastState {
+    in-out property <bool> shown;
+    in-out property <string> text;
+    in-out property <string> kind: "info";
+}
+
+export component ToastHost inherits Pill {
+    in property <length> bound;
+    property <color> tone: ToastState.kind == "error" ? Theme.danger : ToastState.kind == "ok" ? Theme.accent : Theme.text-muted;
+
+    width: min(label.preferred-width + 60px, 520px);
+    height: 44px;
+    x: (root.bound - self.width) / 2;
+    y: ToastState.shown ? 16px : -70px;
+    opacity: ToastState.shown ? 1 : 0;
+    animate y {
+        duration: Theme.dur-slow;
+        easing: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    animate opacity {
+        duration: Theme.dur;
+        easing: ease-out;
+    }
+
+    Image {
+        x: 14px;
+        y: (parent.height - self.height) / 2;
+        width: 18px;
+        height: 18px;
+        source: ToastState.kind == "ok" ? Icons.check : ToastState.kind == "error" ? Icons.close : Icons.file;
+        colorize: root.tone;
+    }
+
+    label := Text {
+        x: 40px;
+        y: 0px;
+        width: root.width - 54px;
+        height: parent.height;
+        text: ToastState.text;
+        overflow: elide;
+        vertical-alignment: center;
+        font-size: 13px;
+        color: Theme.text;
+    }
+}

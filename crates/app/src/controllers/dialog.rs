@@ -11,6 +11,8 @@ use super::merge::alert;
 use crate::app::MainWindow;
 use crate::state;
 
+pub mod toast;
+
 // Satu dialog saja pada satu waktu: jendela utama tetap bisa diklik.
 static OPEN: AtomicBool = AtomicBool::new(false);
 

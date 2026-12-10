@@ -23,10 +23,12 @@ export component StatusPill inherits Pill {
     callback zoom-key(string);
 
     property <bool> awake: true;
+    // TouchArea di bawah tombol dan kolom halaman tidak lagi menerima hover, jadi tiap area dihitung sendiri.
+    property <bool> inside: hover.has-hover || field.has-hover || out-btn.hovered || in-btn.hovered || w-btn.hovered || p-btn.hovered;
 
     width: row.preferred-width;
     height: Theme.control + 8px;
-    opacity: root.awake || hover.has-hover || input.has-focus ? 1 : 0;
+    opacity: root.awake || root.inside || input.has-focus ? 1 : 0;
     animate opacity {
         duration: Theme.dur-slow;
         easing: ease-out;
@@ -43,6 +45,9 @@ export component StatusPill inherits Pill {
         root.wake();
     }
     changed zoom-percent => {
+        root.wake();
+    }
+    changed inside => {
         root.wake();
     }
 
@@ -81,6 +86,14 @@ export component StatusPill inherits Pill {
                     self.clear-focus();
                 }
             }
+
+            field := TouchArea {
+                mouse-cursor: text;
+                clicked => {
+                    input.focus();
+                    input.select-all();
+                }
+            }
         }
 
         Text {
@@ -92,7 +105,7 @@ export component StatusPill inherits Pill {
 
         Divider { }
 
-        IconButton {
+        out-btn := IconButton {
             icon: Icons.minus;
             tip: "Perkecil";
             tip-side: "top";
@@ -110,7 +123,7 @@ export component StatusPill inherits Pill {
             color: Theme.text;
         }
 
-        IconButton {
+        in-btn := IconButton {
             icon: Icons.plus;
             tip: "Perbesar";
             tip-side: "top";
@@ -121,7 +134,7 @@ export component StatusPill inherits Pill {
 
         Divider { }
 
-        IconButton {
+        w-btn := IconButton {
             icon: Icons.fit-width;
             tip: "Lebar halaman";
             tip-side: "top";
@@ -130,7 +143,7 @@ export component StatusPill inherits Pill {
             }
         }
 
-        IconButton {
+        p-btn := IconButton {
             icon: Icons.fit-page;
             tip: "Satu halaman";
             tip-side: "top";

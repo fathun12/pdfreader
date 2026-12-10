@@ -1,5 +1,6 @@
 import { Palette } from "std-widgets.slint";
 import { Theme } from "theme.slint";
+import { ToastHost, ToastState } from "components/toast.slint";
 import { Tooltip, TipState } from "components/tooltip.slint";
 import { TopBar } from "views/top-bar.slint";
 import { ToolPalette } from "views/tool-palette.slint";
@@ -23,7 +24,7 @@ import { MergeView, MergeRow, MergeInfo } from "views/merge-view.slint";
 import { SplitView, SplitInfo } from "views/split-view.slint";
 import { PaletteView, PaletteRow } from "views/palette-view.slint";
 
-export { PageItem, BadgeItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, RecentItem, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo, PaletteRow }
+export { ToastState, PageItem, BadgeItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, RecentItem, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo, PaletteRow }
 
 export component MainWindow inherits Window {
     callback open-file();
@@ -107,6 +108,11 @@ export component MainWindow inherits Window {
     in-out property <int> ink-opacity: 100;
     in-out property <int> hl-opacity: 100;
     property <bool> options-open: true;
+    property <length> dock-gap: root.panel != "" ? Theme.panel-width + 12px : 0px;
+    animate dock-gap {
+        duration: Theme.dur;
+        easing: ease-out;
+    }
     property <string> last-tool: "select";
     callback ink-down(length, length);
     callback ink-move(length, length);
@@ -199,7 +205,7 @@ export component MainWindow inherits Window {
     preferred-width: 1280px;
     preferred-height: 800px;
     min-width: 800px;
-    min-height: 520px;
+    min-height: 620px;
     background: Theme.bg;
 
     init => {
@@ -409,23 +415,24 @@ export component MainWindow inherits Window {
                     root.pan-stop();
                 }
             }
-            ToolPalette {
-                x: 16px;
-                y: 16px;
+            tools := ToolPalette {
+                x: parent.width - self.width - 16px;
+                y: rail.y + rail.height + 8px;
                 value <=> root.tool;
                 picked(id) => {
                     root.options-open = id == root.last-tool ? !root.options-open : true;
                     root.last-tool = id;
                 }
             }
-            SideRail {
+            rail := SideRail {
                 x: parent.width - self.width - 16px;
                 y: 16px;
                 value <=> root.panel;
             }
             if (root.tool == "highlight" || root.tool == "marker" || root.tool == "underline" || root.tool == "draw") && root.has-doc && root.options-open: Popover {
-                x: 72px;
-                y: root.tool == "draw" ? 178px : 146px;
+                x: parent.width - self.width - 72px - root.dock-gap;
+                y: tools.y + (root.tool == "draw" ? 200px : 168px);
+                visible: tools.open;
                 width: options.preferred-width;
                 height: 44px;
 
@@ -462,8 +469,9 @@ export component MainWindow inherits Window {
                 }
             }
             if (root.tool == "highlight" || root.tool == "marker" || root.tool == "underline" || root.tool == "note") && root.has-doc && root.options-open: Popover {
-                x: 72px;
-                y: 94px;
+                x: parent.width - self.width - 72px - root.dock-gap;
+                y: tools.y + 116px;
+                visible: tools.open;
                 width: root.swatches.length * 24px + (root.swatches.length - 1) * 8px + 20px;
                 height: 44px;
 
@@ -483,8 +491,9 @@ export component MainWindow inherits Window {
                 }
             }
             if root.tool == "draw" && root.has-doc && root.options-open: Popover {
-                x: 72px;
-                y: 94px;
+                x: parent.width - self.width - 72px - root.dock-gap;
+                y: tools.y + 116px;
+                visible: tools.open;
                 width: root.ink-swatches.length * 24px + (root.ink-swatches.length - 1) * 8px + 20px;
                 height: 76px;
 
@@ -607,7 +616,7 @@ export component MainWindow inherits Window {
                 }
             }
             if root.ocr-mode != "" && root.has-doc: OcrBanner {
-                x: 76px;
+                x: 16px;
                 y: 16px;
                 mode: root.ocr-mode;
                 message: root.ocr-text;
@@ -723,6 +732,9 @@ export component MainWindow inherits Window {
                 cancel() => {
                     root.split-cancel();
                 }
+            }
+            ToastHost {
+                bound: parent.width;
             }
             if root.palette-open: PaletteView {
                 x: 0px;

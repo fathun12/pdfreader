@@ -4,6 +4,8 @@ import { IconStrip } from "../components/icon-strip.slint";
 export component SideRail inherits IconStrip {
     tip-side: "left";
     toggle: true;
+    label: "Panel";
+    glyph: root.value == "outline" ? Icons.outline : root.value == "search" ? Icons.search : root.value == "comments" ? Icons.comments : Icons.thumbs;
     items: [
         { id: "thumbs", icon: Icons.thumbs, tip: "Thumbnail" },
         { id: "outline", icon: Icons.outline, tip: "Daftar isi" },

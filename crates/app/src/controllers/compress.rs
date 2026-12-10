@@ -2,10 +2,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::thread;
 
-use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
+use rfd::{MessageButtons, MessageDialog, MessageDialogResult};
 use slint::ComponentHandle;
 
 use super::dialog;
+use super::dialog::toast::{self, Kind};
 use crate::app::{apply, MainWindow};
 use crate::autosave;
 use crate::state;
@@ -35,13 +36,13 @@ pub fn detached(window: &MainWindow) {
     let update = match fs::rename(&tmp, &src) {
         Ok(()) => {
             autosave::remove(&src);
+            toast::show(window, Kind::Ok, "PDF dikompres");
             state::with(|s| s.compress_done(&src))
         }
         Err(e) => {
             let _ = fs::remove_file(&tmp);
-            let update = state::with(|s| s.abort_save(&src));
-            tell(MessageLevel::Error, &format!("Gagal menimpa file: {e}"));
-            update
+            toast::show(window, Kind::Error, format!("Gagal menimpa file: {e}"));
+            state::with(|s| s.abort_save(&src))
         }
     };
     apply(window, &update);
@@ -64,18 +65,18 @@ fn measured(window: &MainWindow, src: &Path, tmp: PathBuf, result: Result<pdfops
         Ok(sizes) => sizes,
         Err(message) => {
             state::with(|s| s.compress_cancel());
-            tell(MessageLevel::Error, &message);
+            toast::show(window, Kind::Error, message);
             return;
         }
     };
     let change = format!("{} → {}", size(sizes.before), size(sizes.after));
     if sizes.after >= sizes.before {
         discard(&tmp);
-        let text = format!(
-            "Hasil tidak lebih kecil ({change}). PDF scan dan PDF yang sudah padat \
-             hampir tidak bisa dihemat. File tidak diubah."
+        toast::show(
+            window,
+            Kind::Info,
+            format!("Hasil tidak lebih kecil ({change}), file tidak diubah"),
         );
-        tell(MessageLevel::Info, &text);
         return;
     }
     let saved = 100.0 * (sizes.before - sizes.after) as f64 / sizes.before as f64;
@@ -86,9 +87,10 @@ fn measured(window: &MainWindow, src: &Path, tmp: PathBuf, result: Result<pdfops
     }
     if !state::with(|s| s.compress_still(src)) {
         discard(&tmp);
-        tell(
-            MessageLevel::Warning,
-            "Dokumen atau anotasinya berubah selama kompres. File tidak diubah, ulangi kompres.",
+        toast::show(
+            window,
+            Kind::Info,
+            "Dokumen atau anotasinya berubah selama kompres, ulangi kompres",
         );
         return;
     }
@@ -108,15 +110,6 @@ fn size(bytes: u64) -> String {
     } else {
         format!("{:.1} MB", kb / 1024.0)
     }
-}
-
-fn tell(level: MessageLevel, text: &str) {
-    let _ = dialog::show(
-        MessageDialog::new()
-            .set_level(level)
-            .set_title(TITLE)
-            .set_description(text),
-    );
 }
 
 fn confirm(text: &str) -> bool {

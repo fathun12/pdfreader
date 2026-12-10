@@ -3,7 +3,7 @@ use std::ops::Range;
 pub const MARGIN_X: f32 = 80.0;
 pub const MARGIN_Y: f32 = 16.0;
 pub const MIN_SCALE: f32 = 0.1;
-pub const MAX_SCALE: f32 = 6.0;
+pub const MAX_SCALE: f32 = 500.0 / 75.0;
 const GAP: f32 = 12.0;
 
 pub struct Slot {
