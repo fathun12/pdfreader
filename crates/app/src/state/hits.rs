@@ -10,9 +10,10 @@ impl State {
         }
         self.find.begin(query.clone());
         if let Some(worker) = &self.worker {
-            worker.search(query);
+            worker.search(query.clone());
         }
-        self.steady()
+        let hits = self.scan_hits(&query);
+        self.find_arrived(&query, hits)
     }
 
     pub fn find_step(&mut self, forward: bool) -> Update {

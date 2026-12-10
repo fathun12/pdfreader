@@ -18,10 +18,12 @@ impl State {
         ModelRc::from(Rc::clone(&self.overlays))
     }
 
-    pub fn text_arrived(&mut self, page: i32, text: Arc<PageText>) {
+    pub fn text_arrived(&mut self, page: i32, text: Arc<PageText>) -> Update {
         if let Ok(page) = usize::try_from(page) {
+            let text = self.scans.resolve(page, text);
             self.texts.insert(page, text);
         }
+        self.steady()
     }
 
     // Dikirim sebelum perintah render: perintah baru di tengah render membuang sisanya.

@@ -3626,6 +3626,7 @@ dependencies = [
  "annot",
  "arboard",
  "engine",
+ "ocr",
  "rfd",
  "slint",
  "slint-build",

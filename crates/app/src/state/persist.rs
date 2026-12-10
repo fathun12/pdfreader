@@ -100,6 +100,7 @@ impl State {
         self.store.mark_saved(&job.plan, saved);
         self.stamp = Stamp::of(&job.dest);
         self.path = Some(job.dest.clone());
+        self.scans.follow_path(&job.dest);
         self.saving = false;
         self.reattach(job.dest.clone());
         self.steady()

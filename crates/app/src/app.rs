@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use engine::{Event, Worker};
 use slint::ComponentHandle;
 
-use crate::controllers::{annotation, search, selection};
+use crate::controllers::{annotation, ocr as scan_ui, search, selection};
 use crate::state::{self, Update, View};
 use crate::{autosave, shortcuts};
 
@@ -83,6 +83,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     search::wire(&window);
     selection::wire(&window);
     annotation::wire(&window);
+    scan_ui::wire(&window);
     persist::wire(&window);
     shortcuts::wire(&window);
     window.set_thumbs(state::with(|s| s.thumbs_model()));
@@ -138,7 +139,14 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
             state::with(|s| s.find.finish(&query));
             search::sync(&window);
         }
-        Event::PageText { page, text } => state::with(|s| s.text_arrived(page, text)),
+        Event::PageText { page, text } => {
+            let update = state::with(|s| s.text_arrived(page, text));
+            apply(&window, &update);
+        }
+        Event::Textless(pages) => {
+            let update = state::with(|s| s.scan_textless(pages));
+            apply(&window, &update);
+        }
         Event::Detached => persist::run(&window),
         Event::PageFailed { .. } => {}
         Event::OpenFailed(message) => {
@@ -178,6 +186,7 @@ pub fn apply(window: &MainWindow, update: &Update) {
         window.set_scroll_x(-left);
         window.set_scroll_y(-top);
     }
+    scan_ui::sync(window);
 }
 
 fn file_name(path: &Path) -> String {

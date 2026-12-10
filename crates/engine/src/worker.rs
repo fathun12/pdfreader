@@ -20,6 +20,13 @@ enum Command {
     Text(i32),
     Detach,
     Attach(PathBuf),
+    Textless,
+    Capture {
+        path: PathBuf,
+        page: i32,
+        width: u32,
+        reply: Sender<Option<(PageBitmap, f32)>>,
+    },
 }
 
 pub enum Event {
@@ -49,10 +56,13 @@ pub enum Event {
         page: i32,
         text: Arc<PageText>,
     },
+    /// Halaman tanpa lapisan teks (hasil scan), urut naik.
+    Textless(Vec<usize>),
     /// Dokumen sudah ditutup; file boleh ditimpa.
     Detached,
 }
 
+#[derive(Clone)]
 pub struct Worker {
     tx: Sender<Command>,
 }
@@ -92,6 +102,26 @@ impl Worker {
     pub fn attach(&self, path: PathBuf) {
         let _ = self.tx.send(Command::Attach(path));
     }
+
+    /// Minta daftar halaman tanpa teks. Hasil datang sebagai `Event::Textless`.
+    pub fn textless(&self) {
+        let _ = self.tx.send(Command::Textless);
+    }
+
+    /// Merender satu halaman untuk OCR dan menunggu hasilnya (memblokir pemanggil).
+    /// Gagal bila yang terbuka bukan `path` atau dokumen sedang dilepas.
+    pub fn capture(&self, path: &Path, page: i32, width: u32) -> Option<(PageBitmap, f32)> {
+        let (reply, answer) = channel();
+        let path = path.to_path_buf();
+        let command = Command::Capture {
+            path,
+            page,
+            width,
+            reply,
+        };
+        self.tx.send(command).ok()?;
+        answer.recv().ok()?
+    }
 }
 
 fn run(rx: &Receiver<Command>, emit: &dyn Fn(Event)) {
@@ -100,6 +130,7 @@ fn run(rx: &Receiver<Command>, emit: &dyn Fn(Event)) {
     let mut cache = PageCache::new(CACHE_BYTES);
     let mut job: Option<Job> = None;
     let mut pending: Option<Command> = None;
+    let mut loaded: Option<PathBuf> = None;
     loop {
         let command = match pending.take() {
             Some(command) => command,
@@ -117,6 +148,7 @@ fn run(rx: &Receiver<Command>, emit: &dyn Fn(Event)) {
                 cache.clear();
                 job = None;
                 doc = open(&engine, &path, emit);
+                loaded = doc.as_ref().map(|_| path);
             }
             Command::Render(pages) => {
                 pending = render(doc.as_ref(), &mut cache, &pages, rx, emit);
@@ -125,9 +157,29 @@ fn run(rx: &Receiver<Command>, emit: &dyn Fn(Event)) {
             Command::Detach => {
                 doc = None;
                 job = None;
+                loaded = None;
                 emit(Event::Detached);
             }
-            Command::Attach(path) => doc = reopen(&engine, &path, emit),
+            Command::Attach(path) => {
+                doc = reopen(&engine, &path, emit);
+                loaded = doc.as_ref().map(|_| path);
+            }
+            Command::Textless => {
+                let pages = doc.as_ref().map(Document::textless).unwrap_or_default();
+                emit(Event::Textless(pages));
+            }
+            Command::Capture {
+                path,
+                page,
+                width,
+                reply,
+            } => {
+                let shot = doc
+                    .as_ref()
+                    .filter(|_| loaded.as_ref() == Some(&path))
+                    .and_then(|d| d.render_scan(page, width).ok());
+                let _ = reply.send(shot);
+            }
             Command::Text(page) => {
                 if let Some(text) = doc.as_ref().and_then(|d| d.page_text(page).ok()) {
                     emit(Event::PageText {

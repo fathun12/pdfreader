@@ -3,6 +3,8 @@ mod hits;
 mod ink;
 mod notes;
 mod persist;
+mod scan_results;
+mod scans;
 mod select;
 mod undo;
 
@@ -23,6 +25,7 @@ use crate::app::{CommentItem, OverlayItem, PageItem, ThumbItem};
 use crate::find::Find;
 use crate::layout::{self, Layout, MARGIN_Y, MAX_SCALE, MIN_SCALE};
 use crate::outline::Outline;
+use crate::scans::Scans;
 use crate::thumbs::{self, Thumbs};
 use crate::tools::draw::{self, Pen, Tool};
 use crate::tools::highlight;
@@ -109,6 +112,7 @@ pub struct State {
     stamp: annot::Stamp,
     ready: bool,
     drafted: u64,
+    scans: Scans,
 }
 
 thread_local! {
@@ -161,6 +165,7 @@ impl State {
             stamp: annot::Stamp::default(),
             ready: false,
             drafted: 0,
+            scans: Scans::default(),
         }
     }
 
@@ -183,6 +188,7 @@ impl State {
         self.sizes = sizes;
         self.thumbs.reset(&self.sizes);
         self.find.clear();
+        self.scans.reset();
         self.texts.clear();
         self.asked.clear();
         self.selection.clear();
@@ -434,6 +440,7 @@ impl State {
     }
 
     fn request_render(&mut self) {
+        self.scan_follow();
         self.request_texts();
         let center = self.view.top + self.view.height / 2.0;
         let mut pages: Vec<(f32, i32, u32)> = self

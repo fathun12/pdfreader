@@ -11,11 +11,15 @@ use crate::{cache, Lang, Page, Scan};
 
 pub enum Event {
     Done {
+        key: String,
+        lang: Lang,
         page: usize,
         text: Page,
         cached: bool,
     },
     Failed {
+        key: String,
+        lang: Lang,
         page: usize,
         message: String,
     },
@@ -98,8 +102,16 @@ fn run(
                 }),
         };
         emit(match result {
-            Ok((text, cached)) => Event::Done { page, text, cached },
+            Ok((text, cached)) => Event::Done {
+                key: key.clone(),
+                lang: *lang,
+                page,
+                text,
+                cached,
+            },
             Err(e) => Event::Failed {
+                key: key.clone(),
+                lang: *lang,
                 page,
                 message: e.to_string(),
             },

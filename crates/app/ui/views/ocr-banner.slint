@@ -1,0 +1,142 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Pill } from "../components/pill.slint";
+import { IconButton } from "../components/icon-button.slint";
+
+component Chip inherits Rectangle {
+    in property <string> label;
+    in property <bool> active;
+    callback clicked();
+
+    width: caption.preferred-width + 20px;
+    height: 28px;
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    border-color: root.active ? Theme.accent : Theme.line;
+    background: root.active ? Theme.accent-soft : area.has-hover ? Theme.hover : transparent;
+
+    caption := Text {
+        x: 10px;
+        y: 6px;
+        text: root.label;
+        font-size: 12px;
+        color: root.active ? Theme.accent : Theme.text;
+    }
+
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// Mode: offer (tawaran), running (progres), done (halaman sudah di-OCR), notice (pesan).
+export component OcrBanner inherits Pill {
+    in property <string> mode;
+    in property <string> message;
+    in property <float> progress;
+    in property <string> lang;
+    callback start(string);
+    callback redo(string);
+    callback cancel();
+    callback dismiss();
+
+    width: row.preferred-width;
+    height: Theme.control + 8px;
+
+    TouchArea { }
+
+    row := HorizontalLayout {
+        padding: 4px;
+        padding-left: 12px;
+        spacing: 8px;
+
+        VerticalLayout {
+            alignment: center;
+
+            Image {
+                source: Icons.scan;
+                width: 18px;
+                height: 18px;
+                colorize: Theme.accent;
+            }
+        }
+
+        Text {
+            max-width: 380px;
+            text: root.message;
+            overflow: elide;
+            vertical-alignment: center;
+            font-size: 13px;
+            color: Theme.text;
+        }
+
+        if root.mode == "running": VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 72px;
+                height: 4px;
+                border-radius: 2px;
+                background: Theme.line;
+
+                Rectangle {
+                    x: 0px;
+                    width: parent.width * clamp(root.progress, 0, 1);
+                    height: parent.height;
+                    border-radius: 2px;
+                    background: Theme.accent;
+                }
+            }
+        }
+
+        if root.mode == "offer" || root.mode == "done": VerticalLayout {
+            alignment: center;
+
+            HorizontalLayout {
+                spacing: 4px;
+
+                Chip {
+                    label: "Latin";
+                    active: root.mode == "done" && root.lang == "latin";
+                    clicked => {
+                        if root.mode == "offer" {
+                            root.start("latin");
+                        } else {
+                            root.redo("latin");
+                        }
+                    }
+                }
+
+                Chip {
+                    label: "Arab";
+                    active: root.mode == "done" && root.lang == "arabic";
+                    clicked => {
+                        if root.mode == "offer" {
+                            root.start("arabic");
+                        } else {
+                            root.redo("arabic");
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.mode == "running": IconButton {
+            icon: Icons.close;
+            tip: "Batalkan OCR";
+            clicked => {
+                root.cancel();
+            }
+        }
+
+        if root.mode != "running": IconButton {
+            icon: Icons.close;
+            tip: root.mode == "notice" ? "Tutup" : "Sembunyikan";
+            clicked => {
+                root.dismiss();
+            }
+        }
+    }
+}

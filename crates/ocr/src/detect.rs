@@ -24,8 +24,8 @@ pub(crate) fn detect(
     let (nw, nh) = (fit(w), fit(h));
     let small = resize(image, nw, nh, FilterType::Triangle);
     let data = to_chw(&small, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]);
-    let input = Tensor::from_array(([1usize, 3, nh as usize, nw as usize], data))
-        .map_err(Error::model)?;
+    let input =
+        Tensor::from_array(([1usize, 3, nh as usize, nw as usize], data)).map_err(Error::model)?;
     let outputs = session
         .run(ort::inputs!["x" => input])
         .map_err(Error::model)?;

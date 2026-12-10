@@ -50,7 +50,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut report = String::new();
     for _ in 0..total {
         match rx.recv()? {
-            Event::Done { page, text, cached } => {
+            Event::Done {
+                page, text, cached, ..
+            } => {
                 println!(
                     "hal {}: {} baris, {} ms, cache: {cached}",
                     page + 1,
@@ -63,7 +65,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                     writeln!(report, "[{x:.0} {y:.0} {w:.0} {h:.0}] {}", line.text)?;
                 }
             }
-            Event::Failed { page, message } => println!("hal {}: GAGAL {message}", page + 1),
+            Event::Failed { page, message, .. } => println!("hal {}: GAGAL {message}", page + 1),
         }
         start = Instant::now();
     }

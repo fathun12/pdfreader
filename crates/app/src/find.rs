@@ -19,6 +19,10 @@ impl Find {
         ModelRc::from(Rc::clone(&self.model))
     }
 
+    pub fn query(&self) -> &str {
+        &self.query
+    }
+
     pub fn repeats(&self, query: &str) -> bool {
         !query.is_empty() && query == self.query && !self.hits.is_empty()
     }

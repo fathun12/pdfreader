@@ -69,6 +69,31 @@ impl Document {
         render_page(&page, width)
     }
 
+    /// Render untuk OCR: bitmap dan lebar halaman dalam point.
+    pub fn render_scan(&self, index: i32, width: u32) -> Result<(PageBitmap, f32), Error> {
+        let mut page = self.inner.pages().get(index)?;
+        let points = page.width().value;
+        hide_managed(&mut page);
+        Ok((render_page(&page, width)?, points))
+    }
+
+    /// Halaman (dari 0) yang tidak punya lapisan teks, yaitu hasil scan.
+    pub fn textless(&self) -> Vec<usize> {
+        let pages = self.inner.pages();
+        (0..pages.len())
+            .filter(|&i| {
+                let Ok(page) = pages.get(i) else {
+                    return false;
+                };
+                let Ok(text) = page.text() else {
+                    return false;
+                };
+                text.all().trim().is_empty()
+            })
+            .filter_map(|i| usize::try_from(i).ok())
+            .collect()
+    }
+
     pub fn outline(&self) -> Vec<OutlineEntry> {
         outline::read(&self.inner)
     }

@@ -11,7 +11,7 @@ mod worker;
 
 use serde::{Deserialize, Serialize};
 
-pub use cache::file_key;
+pub use cache::{cached_key, carry, file_key, forget};
 pub use error::Error;
 pub use model_pack::Pack;
 pub use worker::{Event, Worker};

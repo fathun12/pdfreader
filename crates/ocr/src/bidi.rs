@@ -9,10 +9,10 @@ pub(crate) fn to_logical(visual: &str) -> String {
             continue;
         }
         let mut end = i + 1;
-        for j in i + 1..chars.len() {
-            if is_ltr(chars[j]) {
+        for (j, &c) in chars.iter().enumerate().skip(i + 1) {
+            if is_ltr(c) {
                 end = j + 1;
-            } else if !is_joiner(chars[j]) {
+            } else if !is_joiner(c) {
                 break;
             }
         }
@@ -23,7 +23,8 @@ pub(crate) fn to_logical(visual: &str) -> String {
 }
 
 fn is_ltr(c: char) -> bool {
-    c.is_ascii_alphanumeric() || matches!(c, '%' | '\u{0660}'..='\u{0669}' | '\u{06F0}'..='\u{06F9}')
+    c.is_ascii_alphanumeric()
+        || matches!(c, '%' | '\u{0660}'..='\u{0669}' | '\u{06F0}'..='\u{06F9}')
 }
 
 // Ikut rangkaian hanya bila diapit karakter kiri-ke-kanan.

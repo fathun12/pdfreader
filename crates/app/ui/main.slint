@@ -14,6 +14,7 @@ import { Swatch, SwatchItem } from "components/swatch.slint";
 import { Popover } from "components/popover.slint";
 import { WidthChip } from "components/width-chip.slint";
 import { CommentsPanel, CommentItem } from "views/comments-panel.slint";
+import { OcrBanner } from "views/ocr-banner.slint";
 
 export { PageItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem }
 
@@ -98,6 +99,14 @@ export component MainWindow inherits Window {
     in property <bool> has-doc;
     in property <string> doc-title;
     in property <string> error;
+    in property <string> ocr-mode;
+    in property <string> ocr-text;
+    in property <string> ocr-lang;
+    in property <float> ocr-progress;
+    callback ocr-start(string);
+    callback ocr-redo(string);
+    callback ocr-cancel();
+    callback ocr-dismiss();
 
     title: root.doc-title == "" ? "PDF Reader" : root.doc-title + " - PDF Reader";
     icon: @image-url("../../../assets/app-small.svg");
@@ -373,6 +382,26 @@ export component MainWindow inherits Window {
                 items: root.comments;
                 picked(id) => {
                     root.comment-pick(id);
+                }
+            }
+            if root.ocr-mode != "" && root.has-doc: OcrBanner {
+                x: 76px;
+                y: 16px;
+                mode: root.ocr-mode;
+                message: root.ocr-text;
+                progress: root.ocr-progress;
+                lang: root.ocr-lang;
+                start(id) => {
+                    root.ocr-start(id);
+                }
+                redo(id) => {
+                    root.ocr-redo(id);
+                }
+                cancel => {
+                    root.ocr-cancel();
+                }
+                dismiss => {
+                    root.ocr-dismiss();
                 }
             }
             StatusPill {

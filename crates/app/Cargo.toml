@@ -7,6 +7,7 @@ edition.workspace = true
 annot = { version = "0.1.0", path = "../annot" }
 arboard = { version = "3.7.0", default-features = false }
 engine = { version = "0.1.0", path = "../engine" }
+ocr = { version = "0.1.0", path = "../ocr" }
 rfd = "0.18.0"
 slint = "1.19.1"
 tiny-skia = "0.12.0"

@@ -46,7 +46,13 @@ pub fn run(window: &MainWindow) {
     };
     let weak = window.as_weak();
     thread::spawn(move || {
+        let cached = ocr::cached_key(&job.src);
         let result = annot::save(&job.src, &job.dest, &job.plan).map_err(|e| e.to_string());
+        if let (Some(old), Ok(_)) = (&cached, &result) {
+            if let Err(e) = ocr::carry(old, &job.dest) {
+                eprintln!("cache OCR: {e}");
+            }
+        }
         let _ = weak.upgrade_in_event_loop(move |window| finish(&window, &job, result));
     });
 }

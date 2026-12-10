@@ -8,6 +8,8 @@ mod find;
 mod layout;
 mod outline;
 mod overlay;
+mod scan_text;
+mod scans;
 mod shortcuts;
 mod state;
 mod thumbs;
