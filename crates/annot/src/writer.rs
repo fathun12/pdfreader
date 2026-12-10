@@ -9,6 +9,9 @@ use crate::model::{Annotation, Kind};
 use crate::page::{self, Frame};
 use crate::plan::{Plan, Saved};
 
+const POPUP_WIDTH: f32 = 200.0;
+const POPUP_HEIGHT: f32 = 100.0;
+
 /// Menulis `plan` sebagai incremental update: isi `src` dibiarkan, objek baru ditambahkan.
 /// Hasil ditulis ke `dest` lewat berkas sementara lalu di-rename.
 pub fn save(src: &Path, dest: &Path, plan: &Plan) -> Result<Vec<Saved>, Error> {
@@ -30,15 +33,19 @@ pub fn save(src: &Path, dest: &Path, plan: &Plan) -> Result<Vec<Saved>, Error> {
         };
         let (frame, mut entries) = {
             let prev = inc.get_prev_documents();
-            (Frame::of(prev, page_id), page::entries(prev, page_id))
+            let mut entries = page::entries(prev, page_id);
+            entries.retain(|e| !dropped(prev, plan, e));
+            (Frame::of(prev, page_id), entries)
         };
-        entries.retain(|e| !matches!(e, Object::Reference(id) if plan.drops_origin(*id)));
         for a in plan.writes.iter().filter(|a| a.page == page) {
             let Some(ap) = appearance::build(a, &frame) else {
                 continue;
             };
-            let origin = add_annotation(&mut inc.new_document, page_id, a, &frame, ap)?;
+            let (origin, popup) = add_annotation(&mut inc.new_document, page_id, a, &frame, ap)?;
             entries.push(Object::Reference(origin));
+            if let Some(popup) = popup {
+                entries.push(Object::Reference(popup));
+            }
             saved.push(Saved {
                 id: a.id,
                 page,
@@ -73,7 +80,8 @@ fn add_annotation(
     a: &Annotation,
     frame: &Frame,
     ap: Appearance,
-) -> Result<ObjectId, Error> {
+) -> Result<(ObjectId, Option<ObjectId>), Error> {
+    let corner = (ap.rect[2], ap.rect[3]);
     let mut form = Dictionary::new();
     form.set("Type", "XObject");
     form.set("Subtype", "Form");
@@ -111,7 +119,46 @@ fn add_annotation(
         d.set("IT", "InkHighlight");
     }
     kind_entries(&mut d, a, frame);
+    let id = doc.try_add_object(d)?;
+    if a.note.is_none() {
+        return Ok((id, None));
+    }
+    let popup = add_popup(doc, id, corner)?;
+    doc.get_object_mut(id)?.as_dict_mut()?.set("Popup", popup);
+    Ok((id, Some(popup)))
+}
+
+/// Acrobat dan sejenisnya membuka komentar lewat anotasi Popup yang menunjuk induknya.
+fn add_popup(doc: &mut Document, parent: ObjectId, (x, y): (f32, f32)) -> Result<ObjectId, Error> {
+    let mut d = Dictionary::new();
+    d.set("Type", "Annot");
+    d.set("Subtype", "Popup");
+    d.set("Rect", numbers(&[x, y - POPUP_HEIGHT, x + POPUP_WIDTH, y]));
+    d.set("Parent", parent);
+    d.set("Open", false);
+    d.set("F", 28);
     Ok(doc.try_add_object(d)?)
+}
+
+/// Anotasi lama yang dilepas, termasuk Popup miliknya.
+fn dropped(doc: &Document, plan: &Plan, entry: &Object) -> bool {
+    let Object::Reference(id) = entry else {
+        return false;
+    };
+    if plan.drops_origin(*id) {
+        return true;
+    }
+    let Ok(d) = doc.get_dictionary(*id) else {
+        return false;
+    };
+    let popup = d
+        .get(b"Subtype")
+        .and_then(Object::as_name)
+        .is_ok_and(|n| n == b"Popup");
+    popup
+        && d.get(b"Parent")
+            .and_then(Object::as_reference)
+            .is_ok_and(|parent| plan.drops_origin(parent))
 }
 
 fn kind_entries(d: &mut Dictionary, a: &Annotation, frame: &Frame) {

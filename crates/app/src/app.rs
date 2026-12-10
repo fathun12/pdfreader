@@ -210,6 +210,9 @@ pub fn apply(window: &MainWindow, update: &Update) {
     window.set_bar_color(update.picked.unwrap_or(-1));
     window.set_bar_ink(update.ink);
     window.set_doc_dirty(update.dirty);
+    if let Some(text) = state::with(|s| s.take_opened()) {
+        window.set_note_text(text.into());
+    }
     let [nx, ny] = update.note.unwrap_or_default();
     window.set_note_visible(update.note.is_some());
     window.set_note_x(nx);

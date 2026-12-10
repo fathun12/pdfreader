@@ -182,7 +182,7 @@ impl State {
             .set_vec(rows.into_iter().map(|r| r.2).collect::<Vec<_>>());
     }
 
-    fn open_editor(&mut self, id: Option<u64>, fresh: bool) -> (Update, String) {
+    pub(super) fn open_editor(&mut self, id: Option<u64>, fresh: bool) -> (Update, String) {
         let found =
             id.and_then(|id| Some((id, self.store.get(id)?.note.clone().unwrap_or_default())));
         let Some((id, text)) = found else {

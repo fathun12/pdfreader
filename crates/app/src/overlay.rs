@@ -39,6 +39,8 @@ pub enum Mark {
     Fill(Vec<[f32; 4]>),
     Line(Vec<[f32; 4]>),
     Note(Vec<[f32; 4]>),
+    /// Ikon komentar bulat kecil. Kotak dalam point, asal kiri-atas.
+    Badge(Vec<[f32; 4]>),
     /// Goresan pena: titik dalam point (asal kiri-atas), tebal dalam point.
     Ink {
         strokes: Vec<Vec<[f32; 2]>>,
@@ -117,6 +119,7 @@ pub fn composite(bitmap: &PageBitmap, marks: &[(Mark, [u8; 4])], scale: f32) -> 
             Mark::Fill(rects) => fill_rounded(&mut pixmap, rects, scale, &paint),
             Mark::Line(rects) => underline(&mut pixmap, rects, scale, &paint),
             Mark::Note(rects) => notes(&mut pixmap, rects, scale, [*r, *g, *b]),
+            Mark::Badge(rects) => badges(&mut pixmap, rects, scale, [*r, *g, *b]),
             Mark::Ink {
                 strokes,
                 width,
@@ -209,6 +212,33 @@ fn notes(pixmap: &mut Pixmap, rects: &[[f32; 4]], scale: f32, [r, g, b]: [u8; 3]
             ..Stroke::default()
         };
         pixmap.stroke_path(&lines, &ink, &pen, Transform::identity(), None);
+    }
+}
+
+// Ikon komentar: bulat warna aksen, cincin putih, tiga titik putih. Digambar biasa agar pekat.
+fn badges(pixmap: &mut Pixmap, rects: &[[f32; 4]], scale: f32, [r, g, b]: [u8; 3]) {
+    let mut white = Paint::default();
+    white.set_color_rgba8(255, 255, 255, 255);
+    white.anti_alias = true;
+    let mut body = Paint::default();
+    body.set_color_rgba8(r, g, b, 255);
+    body.anti_alias = true;
+    for &[x, y, w, h] in rects {
+        let (cx, cy) = ((x + w / 2.0) * scale, (y + h / 2.0) * scale);
+        let radius = w.min(h) / 2.0 * scale;
+        if let Some(ring) = PathBuilder::from_circle(cx, cy, radius) {
+            pixmap.fill_path(&ring, &white, FillRule::Winding, Transform::identity(), None);
+        }
+        if let Some(disc) = PathBuilder::from_circle(cx, cy, radius * 0.82) {
+            pixmap.fill_path(&disc, &body, FillRule::Winding, Transform::identity(), None);
+        }
+        let mut dots = PathBuilder::new();
+        for step in [-1.0_f32, 0.0, 1.0] {
+            dots.push_circle(cx + step * radius * 0.42, cy, radius * 0.13);
+        }
+        if let Some(dots) = dots.finish() {
+            pixmap.fill_path(&dots, &white, FillRule::Winding, Transform::identity(), None);
+        }
     }
 }
 
