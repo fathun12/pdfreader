@@ -6,6 +6,7 @@ pub mod ocr;
 pub mod organize;
 pub mod palette;
 pub mod search;
+pub mod searchable;
 pub mod selection;
 pub mod settings;
 pub mod split;

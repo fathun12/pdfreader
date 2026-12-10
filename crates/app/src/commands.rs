@@ -1,5 +1,5 @@
 use crate::app::{apply, MainWindow, PaletteRow};
-use crate::controllers::{compress, tabs};
+use crate::controllers::{compress, searchable, tabs};
 use crate::state::{self, State};
 
 #[derive(Clone, Copy)]
@@ -17,6 +17,7 @@ pub enum Command {
     Merge,
     Split,
     Compress,
+    Searchable,
     Theme,
 }
 
@@ -94,6 +95,12 @@ const ALL: &[Entry] = &[
     entry("merge", "Gabung PDF", "", Command::Merge),
     entry("split", "Pecah atau ekstrak PDF", "", Command::Split),
     entry("compress", "Kompres PDF", "", Command::Compress),
+    entry(
+        "searchable",
+        "Simpan sebagai PDF dapat dicari (OCR)",
+        "",
+        Command::Searchable,
+    ),
 ];
 
 /// Perintah yang namanya memuat semua kata di `query`.
@@ -132,6 +139,7 @@ pub fn run(window: &MainWindow, command: Command) {
         Command::Merge => window.invoke_merge(),
         Command::Split => window.invoke_split(),
         Command::Compress => compress::start(window),
+        Command::Searchable => searchable::start(window),
         Command::Theme => window.invoke_toggle_theme(),
     }
     // Mode layar penuh dan kolom cari mengatur fokusnya sendiri.

@@ -9,6 +9,7 @@ mod persist;
 mod prefs;
 mod scan_results;
 mod scans;
+mod searchable;
 mod select;
 mod split;
 mod tabs;
@@ -18,6 +19,7 @@ pub use merge::MergeJob;
 pub use organize::Apply;
 pub use persist::Job;
 use prefs::Prefs;
+pub use searchable::TextJob;
 pub use split::{SplitJob, SplitTarget};
 use tabs::Tabs;
 
@@ -136,6 +138,7 @@ pub struct State {
     merge_rows: Rc<VecModel<MergeRow>>,
     splitter: Option<Splitter>,
     squeeze: Option<compress::Squeeze>,
+    exporting: bool,
 }
 
 thread_local! {
@@ -198,6 +201,7 @@ impl State {
             merge_rows: Rc::new(VecModel::default()),
             splitter: None,
             squeeze: None,
+            exporting: false,
         }
     }
 

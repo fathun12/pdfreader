@@ -33,6 +33,7 @@ impl State {
             || self.merger.is_some()
             || self.splitter.is_some()
             || self.squeeze.is_some()
+            || self.exporting
     }
 
     pub fn organize_changed(&self) -> bool {
