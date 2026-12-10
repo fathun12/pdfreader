@@ -8,8 +8,10 @@ import { EmptyState } from "views/empty-state.slint";
 import { PageList, PageItem } from "views/page-list.slint";
 import { StatusPill } from "views/status-pill.slint";
 import { ThumbsPanel, ThumbItem } from "views/thumbs-panel.slint";
+import { OutlinePanel, OutlineItem } from "views/outline-panel.slint";
+import { SearchPanel, HitItem } from "views/search-panel.slint";
 
-export { PageItem, ThumbItem }
+export { PageItem, ThumbItem, OutlineItem, HitItem }
 
 export component MainWindow inherits Window {
     callback open-file();
@@ -32,6 +34,19 @@ export component MainWindow inherits Window {
     in property <length> thumbs-total;
     callback thumbs-view(length, length);
     callback panel-changed(string);
+    in property <[OutlineItem]> outline;
+    in property <[HitItem]> hits;
+    in property <string> find-status;
+    in property <int> find-current: -1;
+    in-out property <string> find-query;
+    callback find-submit(string);
+    callback find-step(bool);
+    callback find-pick(int);
+    in property <bool> mark-visible;
+    in property <length> mark-x;
+    in property <length> mark-y;
+    in property <length> mark-w;
+    in property <length> mark-h;
     in property <bool> has-doc;
     in property <string> doc-title;
     in property <string> error;
@@ -83,6 +98,11 @@ export component MainWindow inherits Window {
                     root.zoom-key(key);
                 }
                 zoom-tool: root.tool == "zoom";
+                mark-visible: root.mark-visible;
+                mark-x: root.mark-x;
+                mark-y: root.mark-y;
+                mark-w: root.mark-w;
+                mark-h: root.mark-h;
                 zoom-click(x, y, out) => {
                     root.zoom-click(x, y, out);
                 }
@@ -100,7 +120,7 @@ export component MainWindow inherits Window {
             if root.panel == "thumbs" && root.has-doc: ThumbsPanel {
                 x: parent.width - self.width - Theme.control - 36px;
                 y: 16px;
-                width: 200px;
+                width: Theme.panel-width;
                 height: max(parent.height - 84px, 120px);
                 items: root.thumbs;
                 total-height: root.thumbs-total;
@@ -110,6 +130,35 @@ export component MainWindow inherits Window {
                 }
                 picked(page) => {
                     root.goto-page("\{page}");
+                }
+            }
+            if root.panel == "outline" && root.has-doc: OutlinePanel {
+                x: parent.width - self.width - Theme.control - 36px;
+                y: 16px;
+                width: Theme.panel-width;
+                height: max(parent.height - 84px, 120px);
+                items: root.outline;
+                picked(page) => {
+                    root.goto-page("\{page}");
+                }
+            }
+            if root.panel == "search" && root.has-doc: SearchPanel {
+                x: parent.width - self.width - Theme.control - 36px;
+                y: 16px;
+                width: Theme.panel-width;
+                height: max(parent.height - 84px, 120px);
+                items: root.hits;
+                status: root.find-status;
+                current: root.find-current;
+                query <=> root.find-query;
+                submit(text) => {
+                    root.find-submit(text);
+                }
+                step(forward) => {
+                    root.find-step(forward);
+                }
+                picked(row) => {
+                    root.find-pick(row);
                 }
             }
             StatusPill {

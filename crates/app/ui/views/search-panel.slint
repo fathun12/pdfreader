@@ -1,0 +1,135 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Pill } from "../components/pill.slint";
+import { PanelHeader } from "../components/panel-header.slint";
+import { IconButton } from "../components/icon-button.slint";
+
+export struct HitItem {
+    page: int,
+    snippet: string,
+}
+
+export component SearchPanel inherits Pill {
+    in property <[HitItem]> items;
+    in property <string> status;
+    in property <int> current: -1;
+    in-out property <string> query;
+    callback submit(string);
+    callback step(bool);
+    callback picked(int);
+
+    clip: true;
+
+    init => {
+        field.focus();
+    }
+
+    PanelHeader {
+        width: parent.width;
+        title: "Cari";
+    }
+
+    Rectangle {
+        x: 12px;
+        y: 52px;
+        width: parent.width - 24px;
+        height: 36px;
+        border-radius: Theme.radius-md;
+        border-width: 1px;
+        border-color: field.has-focus ? Theme.accent : Theme.line;
+
+        field := TextInput {
+            x: 12px;
+            width: parent.width - 24px;
+            height: parent.height;
+            text <=> root.query;
+            vertical-alignment: center;
+            font-size: 13px;
+            color: Theme.text;
+            accepted => {
+                root.submit(self.text);
+            }
+        }
+
+        Text {
+            visible: root.query == "";
+            x: 12px;
+            height: parent.height;
+            text: "Cari di dokumen";
+            vertical-alignment: center;
+            font-size: 13px;
+            color: Theme.text-muted;
+        }
+    }
+
+    HorizontalLayout {
+        x: 12px;
+        y: 92px;
+        width: parent.width - 24px;
+        height: Theme.control;
+        spacing: 2px;
+
+        Text {
+            horizontal-stretch: 1;
+            text: root.status;
+            vertical-alignment: center;
+            font-size: 12px;
+            color: Theme.text-muted;
+        }
+
+        IconButton {
+            icon: Icons.chevron-up;
+            tip: "Sebelumnya";
+            clicked => {
+                root.step(false);
+            }
+        }
+
+        IconButton {
+            icon: Icons.chevron-down;
+            tip: "Berikutnya";
+            clicked => {
+                root.step(true);
+            }
+        }
+    }
+
+    ListView {
+        y: 132px;
+        width: parent.width;
+        height: parent.height - 132px;
+
+        for item[index] in root.items: Rectangle {
+            height: 64px;
+            background: index == root.current ? Theme.accent-soft : area.has-hover ? Theme.hover : transparent;
+
+            Text {
+                x: 16px;
+                y: 8px;
+                text: "Hal. \{item.page}";
+                font-size: 11px;
+                color: Theme.accent;
+            }
+
+            Text {
+                x: 16px;
+                y: 26px;
+                width: parent.width - 32px;
+                height: 32px;
+                text: item.snippet;
+                wrap: word-wrap;
+                overflow: elide;
+                font-size: 12px;
+                color: Theme.text;
+            }
+
+            area := TouchArea {
+                mouse-cursor: MouseCursor.pointer;
+                clicked => {
+                    root.picked(index);
+                }
+            }
+        }
+    }
+}

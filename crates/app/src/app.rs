@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use engine::{Event, Worker};
 use slint::ComponentHandle;
 
+use crate::controllers::search;
 use crate::state::{self, Update, View};
 
 slint::include_modules!();
@@ -74,6 +75,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         apply(&window, &update);
     });
 
+    search::wire(&window);
     window.set_thumbs(state::with(|s| s.thumbs_model()));
 
     let weak = window.as_weak();
@@ -101,12 +103,23 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
             window.set_error("".into());
             window.set_has_doc(true);
             apply(&window, &update);
+            search::sync(&window);
         }
         Event::Rendered {
             page,
             width,
             bitmap,
         } => state::with(|s| s.page_rendered(page, width, &bitmap)),
+        Event::Outline(entries) => state::with(|s| s.outline.set(entries)),
+        Event::SearchHits { query, hits } => {
+            let update = state::with(|s| s.find_arrived(&query, hits));
+            apply(&window, &update);
+            search::sync(&window);
+        }
+        Event::SearchDone { query } => {
+            state::with(|s| s.find.finish(&query));
+            search::sync(&window);
+        }
         Event::PageFailed { .. } => {}
         Event::OpenFailed(message) => {
             window.set_error(message.into());
@@ -116,13 +129,19 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
     });
 }
 
-fn apply(window: &MainWindow, update: &Update) {
+pub fn apply(window: &MainWindow, update: &Update) {
     window.set_total_height(update.total);
     window.set_content_width(update.width);
     window.set_current_page(update.page);
     window.set_page_count(update.page_count);
     window.set_zoom_percent(update.zoom_percent);
     window.set_thumbs_total(update.thumbs_total);
+    let [x, y, w, h] = update.mark.unwrap_or_default();
+    window.set_mark_visible(update.mark.is_some());
+    window.set_mark_x(x);
+    window.set_mark_y(y);
+    window.set_mark_w(w);
+    window.set_mark_h(h);
     if let Some((left, top)) = update.scroll_to {
         window.set_scroll_x(-left);
         window.set_scroll_y(-top);

@@ -1,18 +1,21 @@
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{channel, Receiver, Sender, TryRecvError};
 use std::sync::Arc;
 use std::thread;
 
 use crate::document::{Document, Engine, PageSize};
 use crate::error::Error;
+use crate::outline::OutlineEntry;
 use crate::page_cache::PageCache;
 use crate::render::PageBitmap;
+use crate::search::{Hit, Job};
 
 const CACHE_BYTES: usize = 128 * 1024 * 1024;
 
 enum Command {
     Open(PathBuf),
     Render(Vec<(i32, u32)>),
+    Search(String),
 }
 
 pub enum Event {
@@ -20,6 +23,7 @@ pub enum Event {
         path: PathBuf,
         sizes: Vec<PageSize>,
     },
+    Outline(Vec<OutlineEntry>),
     Rendered {
         page: i32,
         width: u32,
@@ -30,6 +34,13 @@ pub enum Event {
         message: String,
     },
     OpenFailed(String),
+    SearchHits {
+        query: String,
+        hits: Vec<Hit>,
+    },
+    SearchDone {
+        query: String,
+    },
 }
 
 pub struct Worker {
@@ -51,25 +62,54 @@ impl Worker {
     pub fn render(&self, pages: Vec<(i32, u32)>) {
         let _ = self.tx.send(Command::Render(pages));
     }
+
+    /// Cari di seluruh dokumen. Teks kosong membatalkan pencarian yang berjalan.
+    pub fn search(&self, query: String) {
+        let _ = self.tx.send(Command::Search(query));
+    }
 }
 
 fn run(rx: &Receiver<Command>, emit: &dyn Fn(Event)) {
     let engine = Engine::load();
     let mut doc: Option<Document> = None;
     let mut cache = PageCache::new(CACHE_BYTES);
-    let mut next = rx.recv().ok();
-    while let Some(command) = next {
-        next = match command {
+    let mut job: Option<Job> = None;
+    let mut pending: Option<Command> = None;
+    loop {
+        let command = match pending.take() {
+            Some(command) => command,
+            None => match next_command(rx, job.is_some()) {
+                Ok(Some(command)) => command,
+                Ok(None) => {
+                    job = job.and_then(|j| advance(doc.as_ref(), j, emit));
+                    continue;
+                }
+                Err(()) => return,
+            },
+        };
+        match command {
             Command::Open(path) => {
                 cache.clear();
+                job = None;
                 doc = open(&engine, &path, emit);
-                None
             }
-            Command::Render(pages) => render(doc.as_ref(), &mut cache, &pages, rx, emit),
-        };
-        if next.is_none() {
-            next = rx.recv().ok();
+            Command::Render(pages) => {
+                pending = render(doc.as_ref(), &mut cache, &pages, rx, emit);
+            }
+            Command::Search(query) => job = start_search(doc.as_ref(), &query),
         }
+    }
+}
+
+// Saat ada pencarian berjalan, antrean kosong berarti `Ok(None)`: lanjutkan pencarian.
+fn next_command(rx: &Receiver<Command>, searching: bool) -> Result<Option<Command>, ()> {
+    if !searching {
+        return rx.recv().map(Some).map_err(|_| ());
+    }
+    match rx.try_recv() {
+        Ok(command) => Ok(Some(command)),
+        Err(TryRecvError::Empty) => Ok(None),
+        Err(TryRecvError::Disconnected) => Err(()),
     }
 }
 
@@ -89,10 +129,36 @@ fn open(engine: &Result<Engine, Error>, path: &Path, emit: &dyn Fn(Event)) -> Op
                 path: path.to_path_buf(),
                 sizes,
             });
+            emit(Event::Outline(doc.outline()));
             Some(doc)
         }
         Err(message) => {
             emit(Event::OpenFailed(message));
+            None
+        }
+    }
+}
+
+fn start_search(doc: Option<&Document>, query: &str) -> Option<Job> {
+    let query = query.trim();
+    if query.is_empty() {
+        return None;
+    }
+    doc.map(|_| Job::new(query.to_string()))
+}
+
+// Satu halaman per langkah. Mengembalikan pekerjaan bila masih ada halaman tersisa.
+fn advance(doc: Option<&Document>, mut job: Job, emit: &dyn Fn(Event)) -> Option<Job> {
+    let query = job.query().to_string();
+    match job.step(doc?) {
+        Some(hits) => {
+            if !hits.is_empty() {
+                emit(Event::SearchHits { query, hits });
+            }
+            Some(job)
+        }
+        None => {
+            emit(Event::SearchDone { query });
             None
         }
     }

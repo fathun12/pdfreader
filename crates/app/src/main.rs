@@ -2,7 +2,10 @@
 
 mod app;
 mod bridge;
+mod controllers;
+mod find;
 mod layout;
+mod outline;
 mod state;
 mod thumbs;
 

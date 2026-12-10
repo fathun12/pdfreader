@@ -3,7 +3,9 @@ use std::path::{Path, PathBuf};
 use pdfium_render::prelude::{PdfDocument, Pdfium};
 
 use crate::error::Error;
+use crate::outline::{self, OutlineEntry};
 use crate::render::{render_page, PageBitmap};
+use crate::search::{self, Hit};
 
 pub struct Engine {
     pdfium: &'static Pdfium,
@@ -61,5 +63,13 @@ impl Document {
     pub fn render(&self, index: i32, width: u32) -> Result<PageBitmap, Error> {
         let page = self.inner.pages().get(index)?;
         render_page(&page, width)
+    }
+
+    pub fn outline(&self) -> Vec<OutlineEntry> {
+        outline::read(&self.inner)
+    }
+
+    pub(crate) fn search_page(&self, index: i32, query: &str) -> Result<Vec<Hit>, Error> {
+        search::page_hits(&self.inner, index, query)
     }
 }

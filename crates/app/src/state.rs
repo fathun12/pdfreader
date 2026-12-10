@@ -1,3 +1,5 @@
+mod hits;
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ops::Range;
@@ -10,7 +12,9 @@ use slint::{Image, Model, ModelRc, Timer, TimerMode, VecModel};
 
 use crate::app::{PageItem, ThumbItem};
 use crate::bridge;
+use crate::find::Find;
 use crate::layout::{self, Layout, MARGIN_Y, MAX_SCALE, MIN_SCALE};
+use crate::outline::Outline;
 use crate::thumbs::{self, Thumbs};
 
 const RENDER_STEP: f32 = 64.0;
@@ -44,6 +48,7 @@ pub struct Update {
     pub page_count: i32,
     pub zoom_percent: i32,
     pub thumbs_total: f32,
+    pub mark: Option<[f32; 4]>,
 }
 
 pub struct State {
@@ -59,6 +64,8 @@ pub struct State {
     model: Rc<VecModel<PageItem>>,
     timer: Timer,
     thumbs: Thumbs,
+    pub find: Find,
+    pub outline: Outline,
 }
 
 thread_local! {
@@ -85,6 +92,8 @@ impl State {
             model: Rc::new(VecModel::default()),
             timer: Timer::default(),
             thumbs: Thumbs::default(),
+            find: Find::default(),
+            outline: Outline::default(),
         }
     }
 
@@ -106,6 +115,7 @@ impl State {
         self.extent = layout::extent(&sizes);
         self.sizes = sizes;
         self.thumbs.reset(&self.sizes);
+        self.find.clear();
         self.fit = Some(Fit::Width);
         self.images.clear();
         self.model.set_vec(Vec::new());
@@ -260,6 +270,7 @@ impl State {
             page_count: self.sizes.len() as i32,
             zoom_percent: (self.scale * PERCENT_PER_SCALE).round() as i32,
             thumbs_total: self.thumbs.total(),
+            mark: self.mark(),
         }
     }
 

@@ -1,3 +1,4 @@
+import { Theme } from "../theme.slint";
 import { PageView } from "page-view.slint";
 
 export struct PageItem {
@@ -20,6 +21,11 @@ export component PageList inherits Rectangle {
     callback zoom-key(string);
     callback zoom-click(length, length, bool);
     in property <bool> zoom-tool;
+    in property <bool> mark-visible;
+    in property <length> mark-x;
+    in property <length> mark-y;
+    in property <length> mark-w;
+    in property <length> mark-h;
 
     clip: true;
 
@@ -82,6 +88,17 @@ export component PageList inherits Rectangle {
                 height: item.h;
                 source: item.source;
                 ready: item.ready;
+            }
+
+            if root.mark-visible: Rectangle {
+                x: root.mark-x - 2px;
+                y: root.mark-y - 1px;
+                width: root.mark-w + 4px;
+                height: root.mark-h + 2px;
+                border-width: 2px;
+                border-color: Theme.accent;
+                border-radius: Theme.radius-sm;
+                background: Theme.accent-soft;
             }
         }
 
