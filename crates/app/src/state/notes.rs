@@ -116,6 +116,9 @@ impl State {
                 self.remove_annotation(edit.id);
             } else {
                 self.store.set_note(edit.id, None);
+                if let Some(page) = self.store.get(edit.id).map(|a| a.page) {
+                    self.recompose(page);
+                }
                 self.refresh_comments();
             }
         }
@@ -132,9 +135,12 @@ impl State {
             self.store
                 .set_note(edit.id, (!text.is_empty()).then(|| text.to_string()));
         }
+        let page = self.store.get(edit.id).map(|a| a.page);
         let empty = self.store.get(edit.id).is_some_and(|a| a.note.is_none());
         if edit.fresh && empty {
             self.remove_annotation(edit.id);
+        } else if let Some(page) = page {
+            self.recompose(page);
         }
         self.refresh_comments();
     }

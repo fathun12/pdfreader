@@ -1,4 +1,4 @@
-use annot::{Annotation, Kind};
+use annot::{Annotation, Kind, NOTE_SIZE};
 use engine::PageBitmap;
 use slint::Image;
 
@@ -12,6 +12,10 @@ use crate::tools::select;
 
 // Toleransi klik anotasi dan jarak bingkai pilihan, dalam point.
 const PICK_PAD: f32 = 2.0;
+
+// Ikon komentar di tepi kanan halaman, dalam point.
+const COMMENT_GAP: f32 = 4.0;
+const COMMENT_COLOR: [u8; 4] = [0x2f, 0x6d, 0xf6, 0xff];
 
 impl State {
     pub fn set_tool(&mut self, tool: &str) {
@@ -196,6 +200,28 @@ impl State {
         self.store.get(self.picked?)
     }
 
+    // Sorotan atau garis bawah yang punya komentar diberi ikon di tepi kanan halaman.
+    fn comment_icons(&self, page: usize, height: f32) -> Vec<(Mark, [u8; 4])> {
+        let Some(&(width, _)) = self.sizes.get(page) else {
+            return Vec::new();
+        };
+        let x = (width - NOTE_SIZE - COMMENT_GAP).max(0.0);
+        self.store
+            .on_page(page)
+            .filter(|a| a.note.is_some())
+            .filter(|a| matches!(a.kind, Kind::Highlight { .. } | Kind::Underline { .. }))
+            .filter_map(|a| {
+                let bounds = a.kind.bounds();
+                let first = bounds.first()?;
+                let [_, y, _, _] = annot::to_view(first, height);
+                Some((
+                    Mark::Note(vec![[x, y, NOTE_SIZE, NOTE_SIZE]]),
+                    COMMENT_COLOR,
+                ))
+            })
+            .collect()
+    }
+
     // Catatan digambar paling akhir supaya ikonnya di atas sorotan.
     fn page_marks(&self, page: usize) -> Vec<(Mark, [u8; 4])> {
         let Some(&(_, height)) = self.sizes.get(page) else {
@@ -228,6 +254,7 @@ impl State {
                 (mark, [r, g, b, a.style.alpha()])
             })
             .collect();
+        marks.extend(self.comment_icons(page, height));
         marks.sort_by_key(|(m, _)| matches!(m, Mark::Note(_)));
         marks
     }
