@@ -2,17 +2,25 @@ import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Pill } from "../components/pill.slint";
 import { IconButton } from "../components/icon-button.slint";
+import { Swatch, SwatchItem } from "../components/swatch.slint";
 
+// Dua mode: seleksi teks (sorot, garis bawah, salin) dan anotasi terpilih (warna, hapus).
 export component SelectionToolbar inherits Pill {
+    in property <bool> picked;
+    in property <int> active-color: -1;
+    in property <[SwatchItem]> swatches;
     callback copy();
     callback highlight();
+    callback underline();
+    callback recolor(int);
+    callback remove();
 
-    width: 2 * Theme.control + 10px;
+    width: root.picked ? root.swatches.length * 30px + Theme.control + 14px : 3 * Theme.control + 12px;
     height: Theme.control + 8px;
 
     TouchArea { }
 
-    HorizontalLayout {
+    if !root.picked: HorizontalLayout {
         padding: 4px;
         spacing: 2px;
 
@@ -25,10 +33,47 @@ export component SelectionToolbar inherits Pill {
         }
 
         IconButton {
+            icon: Icons.underline;
+            tip: "Garis bawah";
+            clicked => {
+                root.underline();
+            }
+        }
+
+        IconButton {
             icon: Icons.copy;
             tip: "Salin";
             clicked => {
                 root.copy();
+            }
+        }
+    }
+
+    if root.picked: HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 4px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+        spacing: 6px;
+
+        for swatch[index] in root.swatches: VerticalLayout {
+            alignment: center;
+
+            Swatch {
+                fill: swatch.color;
+                tip: swatch.name;
+                active: index == root.active-color;
+                clicked => {
+                    root.recolor(index);
+                }
+            }
+        }
+
+        IconButton {
+            icon: Icons.trash;
+            tip: "Hapus";
+            clicked => {
+                root.remove();
             }
         }
     }

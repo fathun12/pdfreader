@@ -10,6 +10,9 @@ use crate::app::OverlayItem;
 use crate::overlay;
 use crate::tools::select::{self, Caret};
 
+// Gerak mouse di bawah ambang ini dihitung klik, bukan drag.
+const CLICK_SLOP: f32 = 3.0;
+
 impl State {
     pub fn overlay_model(&self) -> ModelRc<OverlayItem> {
         ModelRc::from(Rc::clone(&self.overlays))
@@ -33,6 +36,8 @@ impl State {
 
     pub fn select_down(&mut self, x: f32, y: f32) -> Update {
         self.dragging = true;
+        self.press = Some((x, y));
+        self.picked = None;
         let caret = self.caret_at(x, y);
         self.selection.start(caret);
         self.refresh_overlay();
@@ -40,6 +45,12 @@ impl State {
     }
 
     pub fn select_move(&mut self, x: f32, y: f32) -> Update {
+        if self
+            .press
+            .is_some_and(|(px, py)| (x - px).hypot(y - py) > CLICK_SLOP)
+        {
+            self.press = None;
+        }
         if self.dragging {
             if let Some(caret) = self.caret_at(x, y) {
                 if self.selection.extend(caret) {
@@ -50,16 +61,23 @@ impl State {
         self.steady()
     }
 
+    /// Klik memilih anotasi; drag membuat seleksi (dan tanda bila alat sorot/garis bawah aktif).
     pub fn select_up(&mut self) -> Update {
         self.dragging = false;
-        if self.highlighting {
-            self.apply_highlight();
+        if let Some((x, y)) = self.press.take() {
+            self.pick_at(x, y);
         }
+        if let (None, Some(marker)) = (self.picked, self.marker) {
+            self.apply_marker(marker);
+        }
+        self.refresh_overlay();
         self.steady()
     }
 
     pub fn select_clear(&mut self) -> Update {
         self.dragging = false;
+        self.press = None;
+        self.picked = None;
         self.selection.clear();
         self.refresh_overlay();
         self.steady()
@@ -95,6 +113,9 @@ impl State {
         if self.dragging {
             return None;
         }
+        if self.picked.is_some() {
+            return self.picked_bar();
+        }
         self.selection.range()?;
         let focus = self.selection.focus()?;
         let [x, y, w, h] = self.texts.get(&focus.page)?.glyphs.get(focus.index)?.rect;
@@ -106,7 +127,10 @@ impl State {
     }
 
     fn overlay_rows(&self) -> Vec<OverlayItem> {
-        self.selection_rows(self.dpr())
+        let dpr = self.dpr();
+        let mut rows = self.selection_rows(dpr);
+        rows.extend(self.picked_row(dpr));
+        rows
     }
 
     fn selection_rows(&self, dpr: f32) -> Vec<OverlayItem> {
@@ -137,8 +161,9 @@ impl State {
         )
     }
 
-    // x, y: titik layar. Halaman terdekat dipakai bila titik jatuh di sela halaman.
-    fn caret_at(&self, x: f32, y: f32) -> Option<Caret> {
+    /// Titik layar ke (halaman, x, y) dalam point asal kiri-atas.
+    /// Halaman terdekat dipakai bila titik jatuh di sela halaman.
+    pub(super) fn page_point(&self, x: f32, y: f32) -> Option<(usize, f32, f32)> {
         let (cx, cy) = (self.view.left + x, self.view.top + y);
         let page = self
             .range
@@ -146,9 +171,14 @@ impl State {
             .min_by(|&a, &b| self.gap(a, cy).total_cmp(&self.gap(b, cy)))?;
         let slot = self.layout.slot(page)?;
         let &(pw, ph) = self.sizes.get(page)?;
-        let text = self.texts.get(&page)?;
         let px = (cx - slot.x) / slot.w.max(1.0) * pw;
         let py = (cy - slot.y) / slot.h.max(1.0) * ph;
+        Some((page, px, py))
+    }
+
+    fn caret_at(&self, x: f32, y: f32) -> Option<Caret> {
+        let (page, px, py) = self.page_point(x, y)?;
+        let text = self.texts.get(&page)?;
         Some(Caret {
             page,
             index: select::hit(text, px, py)?,

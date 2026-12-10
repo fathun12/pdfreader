@@ -149,6 +149,8 @@ pub fn apply(window: &MainWindow, update: &Update) {
     window.set_bar_visible(update.bar.is_some());
     window.set_bar_x(bx);
     window.set_bar_y(by);
+    window.set_bar_picked(update.picked.is_some());
+    window.set_bar_color(update.picked.unwrap_or(-1));
     if let Some((left, top)) = update.scroll_to {
         window.set_scroll_x(-left);
         window.set_scroll_y(-top);

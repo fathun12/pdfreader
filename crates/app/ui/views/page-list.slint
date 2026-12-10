@@ -1,6 +1,7 @@
 import { Theme } from "../theme.slint";
 import { PageView } from "page-view.slint";
 import { SelectionToolbar } from "selection-toolbar.slint";
+import { SwatchItem } from "../components/swatch.slint";
 
 export struct PageItem {
     x: length,
@@ -46,6 +47,12 @@ export component PageList inherits Rectangle {
     callback select-clear();
     callback copy-selection();
     callback highlight-selection();
+    callback underline-selection();
+    callback delete-annotation();
+    callback recolor-annotation(int);
+    in property <bool> bar-picked;
+    in property <int> bar-color: -1;
+    in property <[SwatchItem]> swatches;
 
     clip: true;
 
@@ -64,6 +71,10 @@ export component PageList inherits Rectangle {
         key-pressed(event) => {
             if event.text == Key.Escape {
                 root.select-clear();
+                return EventResult.accept;
+            }
+            if event.text == Key.Delete && root.bar-picked {
+                root.delete-annotation();
                 return EventResult.accept;
             }
             if !event.modifiers.control {
@@ -171,11 +182,23 @@ export component PageList inherits Rectangle {
             x: clamp(root.bar-x + root.scroll-x - self.width / 2, 8px, root.width - self.width - 8px);
             y: max(root.bar-y + root.scroll-y - self.height - 8px, 8px);
             visible: root.bar-y + root.scroll-y > 0px && root.bar-y + root.scroll-y < root.height;
+            picked: root.bar-picked;
+            active-color: root.bar-color;
+            swatches: root.swatches;
             copy => {
                 root.copy-selection();
             }
             highlight => {
                 root.highlight-selection();
+            }
+            underline => {
+                root.underline-selection();
+            }
+            recolor(index) => {
+                root.recolor-annotation(index);
+            }
+            remove => {
+                root.delete-annotation();
             }
         }
 

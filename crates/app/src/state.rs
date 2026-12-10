@@ -53,6 +53,8 @@ pub struct Update {
     pub thumbs_total: f32,
     pub mark: Option<[f32; 4]>,
     pub bar: Option<[f32; 2]>,
+    /// Indeks palet anotasi terpilih (-1 di luar palet); None bila tidak ada.
+    pub picked: Option<i32>,
 }
 
 pub struct State {
@@ -77,7 +79,9 @@ pub struct State {
     dragging: bool,
     overlays: Rc<VecModel<OverlayItem>>,
     store: annot::Store,
-    highlighting: bool,
+    marker: Option<highlight::Marker>,
+    picked: Option<u64>,
+    press: Option<(f32, f32)>,
     color: usize,
 }
 
@@ -114,7 +118,9 @@ impl State {
             dragging: false,
             overlays: Rc::new(VecModel::default()),
             store: annot::Store::default(),
-            highlighting: false,
+            marker: None,
+            picked: None,
+            press: None,
             color: highlight::DEFAULT,
         }
     }
@@ -144,6 +150,7 @@ impl State {
         self.dragging = false;
         self.overlays.set_vec(Vec::new());
         self.store = annot::Store::default();
+        self.picked = None;
         self.fit = Some(Fit::Width);
         self.images.clear();
         self.bitmaps.clear();
@@ -310,6 +317,7 @@ impl State {
             thumbs_total: self.thumbs.total(),
             mark: self.mark(),
             bar: self.bar(),
+            picked: self.picked_color(),
         }
     }
 

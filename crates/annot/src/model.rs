@@ -12,6 +12,15 @@ pub struct Quad {
 #[derive(Clone, Debug)]
 pub enum Kind {
     Highlight { quads: Vec<Quad> },
+    Underline { quads: Vec<Quad> },
+}
+
+impl Kind {
+    pub fn quads(&self) -> &[Quad] {
+        match self {
+            Self::Highlight { quads } | Self::Underline { quads } => quads,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]

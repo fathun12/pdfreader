@@ -59,6 +59,11 @@ export component MainWindow inherits Window {
     callback select-clear();
     callback copy-selection();
     callback highlight-selection();
+    callback underline-selection();
+    callback delete-annotation();
+    callback recolor-annotation(int);
+    in property <bool> bar-picked;
+    in property <int> bar-color: -1;
     callback tool-changed(string);
     callback color-picked(int);
     in property <[SwatchItem]> swatches;
@@ -124,7 +129,10 @@ export component MainWindow inherits Window {
                 mark-w: root.mark-w;
                 mark-h: root.mark-h;
                 overlays: root.overlays;
-                select-tool: root.tool == "select" || root.tool == "highlight";
+                select-tool: root.tool == "select" || root.tool == "highlight" || root.tool == "underline";
+                bar-picked: root.bar-picked;
+                bar-color: root.bar-color;
+                swatches: root.swatches;
                 bar-visible: root.bar-visible;
                 bar-x: root.bar-x;
                 bar-y: root.bar-y;
@@ -146,6 +154,15 @@ export component MainWindow inherits Window {
                 highlight-selection() => {
                     root.highlight-selection();
                 }
+                underline-selection() => {
+                    root.underline-selection();
+                }
+                delete-annotation() => {
+                    root.delete-annotation();
+                }
+                recolor-annotation(index) => {
+                    root.recolor-annotation(index);
+                }
                 zoom-click(x, y, out) => {
                     root.zoom-click(x, y, out);
                 }
@@ -160,7 +177,7 @@ export component MainWindow inherits Window {
                 y: 16px;
                 value <=> root.panel;
             }
-            if root.tool == "highlight" && root.has-doc: Popover {
+            if (root.tool == "highlight" || root.tool == "underline") && root.has-doc: Popover {
                 x: 72px;
                 y: 94px;
                 width: root.swatches.length * 24px + (root.swatches.length - 1) * 8px + 20px;
