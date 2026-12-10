@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use pdfium_render::prelude::{PdfDocument, Pdfium};
+use pdfium_render::prelude::{
+    PdfDocument, PdfPage, PdfPageAnnotationType, PdfPageContentRegenerationStrategy, Pdfium,
+};
 
 use crate::error::Error;
 use crate::outline::{self, OutlineEntry};
@@ -62,7 +64,8 @@ impl Document {
     }
 
     pub fn render(&self, index: i32, width: u32) -> Result<PageBitmap, Error> {
-        let page = self.inner.pages().get(index)?;
+        let mut page = self.inner.pages().get(index)?;
+        hide_managed(&mut page);
         render_page(&page, width)
     }
 
@@ -77,5 +80,28 @@ impl Document {
     pub fn page_text(&self, index: i32) -> Result<PageText, Error> {
         let page = self.inner.pages().get(index)?;
         text::read(&page)
+    }
+}
+
+// Anotasi jenis ini digambar aplikasi dari store, bukan oleh pdfium, supaya yang
+// diubah atau dihapus langsung hilang dari halaman. Hanya memengaruhi dokumen di
+// memori; file tidak disentuh. Regenerasi konten dimatikan agar isi halaman tetap.
+fn hide_managed(page: &mut PdfPage) {
+    page.set_content_regeneration_strategy(PdfPageContentRegenerationStrategy::Manual);
+    let annotations = page.annotations_mut();
+    for index in (0..annotations.len()).rev() {
+        let Ok(annotation) = annotations.get(index) else {
+            continue;
+        };
+        if matches!(
+            annotation.annotation_type(),
+            PdfPageAnnotationType::Highlight
+                | PdfPageAnnotationType::Underline
+                | PdfPageAnnotationType::Text
+                | PdfPageAnnotationType::Ink
+                | PdfPageAnnotationType::Popup
+        ) {
+            let _ = annotations.delete_annotation(annotation);
+        }
     }
 }

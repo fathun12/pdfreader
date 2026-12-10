@@ -4,3 +4,5 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+lopdf = { version = "0.48.0", default-features = false }
+thiserror = "2.0.21"

@@ -18,6 +18,8 @@ enum Command {
     Render(Vec<(i32, u32)>),
     Search(String),
     Text(i32),
+    Detach,
+    Attach(PathBuf),
 }
 
 pub enum Event {
@@ -47,6 +49,8 @@ pub enum Event {
         page: i32,
         text: Arc<PageText>,
     },
+    /// Dokumen sudah ditutup; file boleh ditimpa.
+    Detached,
 }
 
 pub struct Worker {
@@ -78,6 +82,16 @@ impl Worker {
     pub fn text(&self, page: i32) {
         let _ = self.tx.send(Command::Text(page));
     }
+
+    /// Menutup dokumen (melepas file) lalu mengirim `Event::Detached`.
+    pub fn detach(&self) {
+        let _ = self.tx.send(Command::Detach);
+    }
+
+    /// Membuka ulang file tanpa `Event::Opened`: tampilan dan anotasi aplikasi tetap.
+    pub fn attach(&self, path: PathBuf) {
+        let _ = self.tx.send(Command::Attach(path));
+    }
 }
 
 fn run(rx: &Receiver<Command>, emit: &dyn Fn(Event)) {
@@ -108,6 +122,12 @@ fn run(rx: &Receiver<Command>, emit: &dyn Fn(Event)) {
                 pending = render(doc.as_ref(), &mut cache, &pages, rx, emit);
             }
             Command::Search(query) => job = start_search(doc.as_ref(), &query),
+            Command::Detach => {
+                doc = None;
+                job = None;
+                emit(Event::Detached);
+            }
+            Command::Attach(path) => doc = reopen(&engine, &path, emit),
             Command::Text(page) => {
                 if let Some(text) = doc.as_ref().and_then(|d| d.page_text(page).ok()) {
                     emit(Event::PageText {
@@ -151,6 +171,20 @@ fn open(engine: &Result<Engine, Error>, path: &Path, emit: &dyn Fn(Event)) -> Op
             emit(Event::Outline(doc.outline()));
             Some(doc)
         }
+        Err(message) => {
+            emit(Event::OpenFailed(message));
+            None
+        }
+    }
+}
+
+fn reopen(engine: &Result<Engine, Error>, path: &Path, emit: &dyn Fn(Event)) -> Option<Document> {
+    let opened = engine
+        .as_ref()
+        .map_err(ToString::to_string)
+        .and_then(|e| e.open(path).map_err(|e| e.to_string()));
+    match opened {
+        Ok(doc) => Some(doc),
         Err(message) => {
             emit(Event::OpenFailed(message));
             None

@@ -73,7 +73,12 @@ impl State {
             .iter()
             .map(|&[x, y]| [slot.x + x * sx, slot.y + y * sy])
             .collect();
-        ink::preview(&points, WIDTHS[self.pen_width] * sx, INKS[self.ink_color].1, dpr)
+        ink::preview(
+            &points,
+            WIDTHS[self.pen_width] * sx,
+            INKS[self.ink_color].1,
+            dpr,
+        )
     }
 
     fn start_pen(&self, x: f32, y: f32) -> Option<Pen> {

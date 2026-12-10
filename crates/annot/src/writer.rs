@@ -1,0 +1,184 @@
+use std::fs;
+use std::path::Path;
+
+use lopdf::{Dictionary, Document, IncrementalDocument, Object, ObjectId, Stream};
+
+use crate::appearance::{self, Appearance};
+use crate::error::Error;
+use crate::model::{Annotation, Kind};
+use crate::page::{self, Frame};
+use crate::plan::{Plan, Saved};
+
+/// Menulis `plan` sebagai incremental update: isi `src` dibiarkan, objek baru ditambahkan.
+/// Hasil ditulis ke `dest` lewat berkas sementara lalu di-rename.
+pub fn save(src: &Path, dest: &Path, plan: &Plan) -> Result<Vec<Saved>, Error> {
+    if plan.is_empty() {
+        if src != dest {
+            fs::copy(src, dest)?;
+        }
+        return Ok(Vec::new());
+    }
+    let mut inc = IncrementalDocument::load(src)?;
+    if inc.get_prev_documents().is_encrypted() {
+        return Err(Error::Encrypted);
+    }
+    let pages = inc.get_prev_documents().get_pages();
+    let mut saved = Vec::new();
+    for page in plan.pages() {
+        let Some(&page_id) = u32::try_from(page + 1).ok().and_then(|n| pages.get(&n)) else {
+            continue;
+        };
+        let (frame, mut entries) = {
+            let prev = inc.get_prev_documents();
+            (Frame::of(prev, page_id), page::entries(prev, page_id))
+        };
+        entries.retain(|e| !matches!(e, Object::Reference(id) if plan.drops_origin(*id)));
+        for a in plan.writes.iter().filter(|a| a.page == page) {
+            let Some(ap) = appearance::build(a, &frame) else {
+                continue;
+            };
+            let origin = add_annotation(&mut inc.new_document, page_id, a, &frame, ap)?;
+            entries.push(Object::Reference(origin));
+            saved.push(Saved {
+                id: a.id,
+                page,
+                origin,
+            });
+        }
+        inc.opt_clone_object_to_new_document(page_id)?;
+        inc.new_document
+            .get_object_mut(page_id)?
+            .as_dict_mut()?
+            .set("Annots", entries);
+    }
+    write_atomic(&mut inc, dest)?;
+    Ok(saved)
+}
+
+fn write_atomic(inc: &mut IncrementalDocument, dest: &Path) -> Result<(), Error> {
+    let tmp = dest.with_extension("pdf.tmp");
+    if let Err(e) = inc.save(&tmp) {
+        let _ = fs::remove_file(&tmp);
+        return Err(e.into());
+    }
+    fs::rename(&tmp, dest).inspect_err(|_| {
+        let _ = fs::remove_file(&tmp);
+    })?;
+    Ok(())
+}
+
+fn add_annotation(
+    doc: &mut Document,
+    page: ObjectId,
+    a: &Annotation,
+    frame: &Frame,
+    ap: Appearance,
+) -> Result<ObjectId, Error> {
+    let mut form = Dictionary::new();
+    form.set("Type", "XObject");
+    form.set("Subtype", "Form");
+    form.set("BBox", numbers(&ap.rect));
+    if ap.multiply {
+        form.set("Resources", resources());
+    }
+    let stream = doc.try_add_object(Stream::new(form, ap.content.into_bytes()))?;
+    let mut appearance = Dictionary::new();
+    appearance.set("N", stream);
+
+    let flags = if matches!(a.kind, Kind::Note { .. }) { 28 } else { 4 };
+    let mut d = Dictionary::new();
+    d.set("Type", "Annot");
+    d.set("Subtype", subtype(&a.kind));
+    d.set("Rect", numbers(&ap.rect));
+    d.set("F", flags);
+    d.set("C", numbers(&a.color.map(|c| f32::from(c) / 255.0)));
+    d.set("P", page);
+    d.set("AP", appearance);
+    d.set("M", Object::string_literal(pdf_date(a.modified)));
+    d.set("CreationDate", Object::string_literal(pdf_date(a.created)));
+    if !a.author.is_empty() {
+        d.set("T", lopdf::text_string(&a.author));
+    }
+    if let Some(note) = &a.note {
+        d.set("Contents", lopdf::text_string(note));
+    }
+    kind_entries(&mut d, a, frame);
+    Ok(doc.try_add_object(d)?)
+}
+
+fn kind_entries(d: &mut Dictionary, a: &Annotation, frame: &Frame) {
+    match &a.kind {
+        Kind::Highlight { quads } | Kind::Underline { quads } => {
+            let points: Vec<f32> = quads
+                .iter()
+                .flat_map(|q| {
+                    let [l, b, r, t] = frame.rect_to_user(q);
+                    [l, t, r, t, l, b, r, b]
+                })
+                .collect();
+            d.set("QuadPoints", numbers(&points));
+        }
+        Kind::Note { .. } => {
+            d.set("Name", "Comment");
+            d.set("Open", false);
+        }
+        Kind::Ink { strokes, width } => {
+            let list: Vec<Object> = strokes
+                .iter()
+                .map(|s| {
+                    let flat: Vec<f32> = s.iter().flat_map(|&p| frame.to_user(p)).collect();
+                    Object::Array(numbers(&flat))
+                })
+                .collect();
+            d.set("InkList", list);
+            let mut border = Dictionary::new();
+            border.set("W", *width);
+            d.set("BS", border);
+        }
+    }
+}
+
+fn subtype(kind: &Kind) -> &'static str {
+    match kind {
+        Kind::Highlight { .. } => "Highlight",
+        Kind::Underline { .. } => "Underline",
+        Kind::Note { .. } => "Text",
+        Kind::Ink { .. } => "Ink",
+    }
+}
+
+fn resources() -> Dictionary {
+    let mut state = Dictionary::new();
+    state.set("Type", "ExtGState");
+    state.set("BM", "Multiply");
+    state.set("ca", 1.0_f32);
+    let mut states = Dictionary::new();
+    states.set("GS", state);
+    let mut resources = Dictionary::new();
+    resources.set("ExtGState", states);
+    resources
+}
+
+fn numbers(values: &[f32]) -> Vec<Object> {
+    values.iter().map(|&v| Object::from(v)).collect()
+}
+
+fn pdf_date(secs: u64) -> String {
+    let days = i64::try_from(secs / 86_400).unwrap_or(0);
+    let rem = secs % 86_400;
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!(
+        "D:{year:04}{month:02}{day:02}{:02}{:02}{:02}Z",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
+}

@@ -6,6 +6,8 @@ use slint::ComponentHandle;
 use crate::controllers::{annotation, search, selection};
 use crate::state::{self, Update, View};
 
+mod persist;
+
 slint::include_modules!();
 
 pub fn run() -> Result<(), slint::PlatformError> {
@@ -78,6 +80,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     search::wire(&window);
     selection::wire(&window);
     annotation::wire(&window);
+    persist::wire(&window);
     window.set_thumbs(state::with(|s| s.thumbs_model()));
 
     let weak = window.as_weak();
@@ -100,12 +103,14 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
     let _ = window.upgrade_in_event_loop(move |window| match event {
         Event::Opened { path, sizes } => {
             let title = format!("{} ({} halaman)", file_name(&path), sizes.len());
+            state::with(|s| s.set_path(path.clone()));
             let update = state::with(|s| s.open(sizes));
             window.set_doc_title(title.into());
             window.set_error("".into());
             window.set_has_doc(true);
             apply(&window, &update);
             search::sync(&window);
+            persist::load(&window, path);
         }
         Event::Rendered {
             page,
@@ -123,6 +128,7 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
             search::sync(&window);
         }
         Event::PageText { page, text } => state::with(|s| s.text_arrived(page, text)),
+        Event::Detached => persist::run(&window),
         Event::PageFailed { .. } => {}
         Event::OpenFailed(message) => {
             window.set_error(message.into());
@@ -152,6 +158,7 @@ pub fn apply(window: &MainWindow, update: &Update) {
     window.set_bar_picked(update.picked.is_some());
     window.set_bar_color(update.picked.unwrap_or(-1));
     window.set_bar_ink(update.ink);
+    window.set_doc_dirty(update.dirty);
     let [nx, ny] = update.note.unwrap_or_default();
     window.set_note_visible(update.note.is_some());
     window.set_note_x(nx);

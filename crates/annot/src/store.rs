@@ -1,28 +1,34 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::model::{Annotation, Kind, Rgb};
+use crate::plan::{Plan, Saved, Stale};
+use crate::reader::Found;
 
 #[derive(Default)]
 pub struct Store {
     items: Vec<Annotation>,
     last_id: u64,
+    removed: Vec<Stale>,
+    edits: u64,
 }
 
 impl Store {
     pub fn add(&mut self, page: usize, kind: Kind, color: Rgb) -> u64 {
-        let now = now();
-        self.last_id += 1;
-        self.items.push(Annotation {
-            id: self.last_id,
+        self.edits += 1;
+        let found = Found {
             page,
             kind,
             color,
             author: String::new(),
-            created: now,
-            modified: now,
             note: None,
-        });
-        self.last_id
+            origin: None,
+        };
+        self.push(found, true)
+    }
+
+    /// Anotasi dari file: bersih sampai diubah.
+    pub fn import(&mut self, found: Found) -> u64 {
+        self.push(found, false)
     }
 
     pub fn get(&self, id: u64) -> Option<&Annotation> {
@@ -35,7 +41,15 @@ impl Store {
 
     pub fn remove(&mut self, id: u64) -> Option<Annotation> {
         let index = self.items.iter().position(|a| a.id == id)?;
-        Some(self.items.remove(index))
+        let item = self.items.remove(index);
+        self.edits += 1;
+        if let Some(origin) = item.origin {
+            self.removed.push(Stale {
+                page: item.page,
+                origin,
+            });
+        }
+        Some(item)
     }
 
     /// Mengembalikan halaman anotasi yang diubah.
@@ -43,6 +57,8 @@ impl Store {
         let item = self.items.iter_mut().find(|a| a.id == id)?;
         item.color = color;
         item.modified = now();
+        item.dirty = true;
+        self.edits += 1;
         Some(item.page)
     }
 
@@ -51,6 +67,8 @@ impl Store {
         let item = self.items.iter_mut().find(|a| a.id == id)?;
         item.note = note;
         item.modified = now();
+        item.dirty = true;
+        self.edits += 1;
         Some(item.page)
     }
 
@@ -73,6 +91,64 @@ impl Store {
 
     pub fn on_page(&self, page: usize) -> impl Iterator<Item = &Annotation> {
         self.items.iter().filter(move |a| a.page == page)
+    }
+
+    /// Ada perubahan yang belum ada di file.
+    pub fn dirty(&self) -> bool {
+        !self.removed.is_empty() || self.items.iter().any(|a| a.dirty)
+    }
+
+    pub fn plan(&self) -> Plan {
+        let writes: Vec<Annotation> = self.items.iter().filter(|a| a.dirty).cloned().collect();
+        let mut drops = self.removed.clone();
+        drops.extend(writes.iter().filter_map(|a| {
+            a.origin.map(|origin| Stale {
+                page: a.page,
+                origin,
+            })
+        }));
+        Plan {
+            writes,
+            drops,
+            edits: self.edits,
+        }
+    }
+
+    /// Dipanggil setelah `save` berhasil. Bila store berubah selama menyimpan,
+    /// anotasi tetap kotor dan ditulis lagi pada simpan berikutnya.
+    pub fn mark_saved(&mut self, plan: &Plan, saved: &[Saved]) {
+        let unchanged = self.edits == plan.edits;
+        for s in saved {
+            match self.items.iter_mut().find(|a| a.id == s.id) {
+                Some(item) => {
+                    item.origin = Some(s.origin);
+                    item.dirty = item.dirty && !unchanged;
+                }
+                None => self.removed.push(Stale {
+                    page: s.page,
+                    origin: s.origin,
+                }),
+            }
+        }
+        self.removed.retain(|r| !plan.drops_origin(r.origin));
+    }
+
+    fn push(&mut self, found: Found, dirty: bool) -> u64 {
+        let now = now();
+        self.last_id += 1;
+        self.items.push(Annotation {
+            id: self.last_id,
+            page: found.page,
+            kind: found.kind,
+            color: found.color,
+            author: found.author,
+            created: now,
+            modified: now,
+            note: found.note,
+            origin: found.origin,
+            dirty,
+        });
+        self.last_id
     }
 }
 

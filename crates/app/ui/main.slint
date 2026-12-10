@@ -19,6 +19,9 @@ export { PageItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, Com
 
 export component MainWindow inherits Window {
     callback open-file();
+    callback save();
+    callback save-as();
+    in property <bool> doc-dirty;
     in-out property <string> tool: "select";
     in-out property <string> panel;
     in property <[PageItem]> pages;
@@ -118,8 +121,15 @@ export component MainWindow inherits Window {
 
     VerticalLayout {
         TopBar {
+            dirty: root.doc-dirty;
             open-file => {
                 root.open-file();
+            }
+            save => {
+                root.save();
+            }
+            save-as => {
+                root.save-as();
             }
         }
         Rectangle {

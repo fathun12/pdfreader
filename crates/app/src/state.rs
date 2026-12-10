@@ -2,7 +2,10 @@ mod annots;
 mod hits;
 mod ink;
 mod notes;
+mod persist;
 mod select;
+
+pub use persist::Job;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -62,6 +65,8 @@ pub struct Update {
     pub ink: bool,
     /// Posisi editor komentar (x kiri, y bawah anotasi) di koordinat konten.
     pub note: Option<[f32; 2]>,
+    /// Ada perubahan anotasi yang belum disimpan ke file.
+    pub dirty: bool,
 }
 
 pub struct State {
@@ -97,6 +102,9 @@ pub struct State {
     erasing: Option<(f32, f32)>,
     ink_color: usize,
     pen_width: usize,
+    path: Option<PathBuf>,
+    saving: bool,
+    job: Option<Job>,
 }
 
 thread_local! {
@@ -143,6 +151,9 @@ impl State {
             erasing: None,
             ink_color: draw::DEFAULT_COLOR,
             pen_width: draw::DEFAULT_WIDTH,
+            path: None,
+            saving: false,
+            job: None,
         }
     }
 
@@ -345,6 +356,7 @@ impl State {
             picked: self.picked_color(),
             ink: self.picked_is_ink(),
             note: self.editor_at(),
+            dirty: self.store.dirty(),
         }
     }
 

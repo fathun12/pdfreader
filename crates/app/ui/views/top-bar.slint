@@ -4,6 +4,9 @@ import { IconButton } from "../components/icon-button.slint";
 
 export component TopBar inherits Rectangle {
     callback open-file();
+    callback save();
+    callback save-as();
+    in property <bool> dirty;
 
     height: Theme.topbar-height;
     background: Theme.surface;
@@ -30,7 +33,21 @@ export component TopBar inherits Rectangle {
         }
         Rectangle { }
         IconButton { icon: Icons.search; tip: "Cari"; }
-        IconButton { icon: Icons.save; tip: "Simpan"; }
+        IconButton {
+            icon: Icons.save;
+            tip: "Simpan";
+            active: root.dirty;
+            clicked => {
+                root.save();
+            }
+        }
+        IconButton {
+            icon: Icons.copy;
+            tip: "Simpan sebagai";
+            clicked => {
+                root.save-as();
+            }
+        }
         IconButton { icon: Icons.share; tip: "Bagikan"; }
         IconButton { icon: Icons.print; tip: "Cetak"; }
         IconButton {

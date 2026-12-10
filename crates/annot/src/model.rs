@@ -1,5 +1,8 @@
 pub type Rgb = [u8; 3];
 
+/// Nomor objek dan generasi di file PDF.
+pub type ObjRef = (u32, u16);
+
 /// Sisi ikon sticky note, dalam point.
 pub const NOTE_SIZE: f32 = 20.0;
 
@@ -81,4 +84,8 @@ pub struct Annotation {
     pub created: u64,
     pub modified: u64,
     pub note: Option<String>,
+    /// Objek anotasi ini di file; None bila belum pernah disimpan.
+    pub origin: Option<ObjRef>,
+    /// Belum sama dengan isi file.
+    pub dirty: bool,
 }
