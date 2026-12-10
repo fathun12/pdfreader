@@ -1,4 +1,5 @@
 pub mod annotation;
+pub mod autoscroll;
 pub mod compress;
 pub mod dropped;
 pub mod merge;

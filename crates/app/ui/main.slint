@@ -42,6 +42,11 @@ export component MainWindow inherits Window {
     callback zoom-key(string);
     callback zoom-click(length, length, bool);
     callback goto-page(string);
+    in property <bool> panning;
+    callback pan-down(length, length);
+    callback pan-move(length, length);
+    callback pan-up();
+    callback pan-stop();
     in property <int> current-page: 1;
     in property <int> page-count;
     in property <int> zoom-percent: 100;
@@ -365,6 +370,19 @@ export component MainWindow inherits Window {
                 }
                 zoom-click(x, y, out) => {
                     root.zoom-click(x, y, out);
+                }
+                panning: root.panning;
+                pan-down(x, y) => {
+                    root.pan-down(x, y);
+                }
+                pan-move(x, y) => {
+                    root.pan-move(x, y);
+                }
+                pan-up() => {
+                    root.pan-up();
+                }
+                pan-stop() => {
+                    root.pan-stop();
                 }
             }
             ToolPalette {

@@ -318,6 +318,19 @@ impl State {
         self.settle(View { top, ..self.view })
     }
 
+    /// Menggeser tampilan sejauh (dx, dy) piksel layar, dibatasi tepi dokumen.
+    /// Render mengikuti lewat view_changed, sama seperti gulir roda.
+    pub fn scroll_by(&self, dx: f32, dy: f32) -> Update {
+        let max_top = (self.layout.total() - self.view.height).max(0.0);
+        let max_left = (self.layout.width() - self.view.width).max(0.0);
+        let top = (self.view.top + dy).clamp(0.0, max_top);
+        let left = (self.view.left + dx).clamp(0.0, max_left);
+        Update {
+            scroll_to: Some((left, top)),
+            ..self.steady()
+        }
+    }
+
     pub fn page_rendered(&mut self, page: i32, width: u32, bitmap: Arc<PageBitmap>) {
         let Ok(page) = usize::try_from(page) else {
             return;
@@ -434,8 +447,10 @@ impl State {
         let image = self.images.get(&page);
         let wanted = self.pixel_width(self.snap(slot.w));
         let dpr = self.dpr();
+        // Di atas batas lebar render, bitmap lebih kecil dari slot: diregangkan, bukan 1:1.
+        let fits = (self.snap(slot.w) * dpr).round() <= MAX_RENDER_WIDTH;
         let (w, h, sharp) = match image {
-            Some((width, img)) if *width == wanted => {
+            Some((width, img)) if *width == wanted && fits => {
                 let size = img.size();
                 (size.width as f32 / dpr, size.height as f32 / dpr, true)
             }

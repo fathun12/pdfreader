@@ -90,6 +90,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     merge::wire(&window);
     split::wire(&window);
     palette::wire(&window);
+    crate::controllers::autoscroll::wire(&window);
     dropped::wire(&window);
     prefs_ui::wire(&window);
     persist::wire(&window);

@@ -1,0 +1,63 @@
+import { Theme } from "../theme.slint";
+
+// Batang gulir tipis seperti Edge: menebal saat disentuh, thumb bisa diseret,
+// klik di jalur menggeser satu layar. Hanya tampil bila konten lebih panjang dari layar.
+export component ScrollBar inherits Rectangle {
+    in property <bool> vertical: true;
+    // Panjang konten, panjang layar, dan jarak gulir saat ini (positif).
+    in property <length> extent;
+    in property <length> view;
+    in property <length> value;
+    callback scrolled(length);
+
+    property <length> track: root.vertical ? root.height : root.width;
+    property <length> range: max(root.extent - root.view, 0px);
+    property <length> size: min(root.track, max(32px, root.track * root.view / max(root.extent, 1px)));
+    property <length> spare: max(root.track - root.size, 1px);
+    property <length> offset: root.range > 0px ? root.spare * clamp(root.value / root.range, 0, 1) : 0px;
+    property <bool> hot: area.has-hover || grip.has-hover || grip.pressed;
+    property <length> thick: root.hot ? 8px : 4px;
+
+    visible: root.range > 0px;
+    background: root.hot ? Theme.hover : transparent;
+    border-radius: Theme.radius-sm;
+    animate background { duration: Theme.dur-fast; }
+
+    function go(target: length) {
+        root.scrolled(clamp(target, 0px, root.range));
+    }
+
+    area := TouchArea {
+        clicked => {
+            let at = root.vertical ? self.mouse-y : self.mouse-x;
+            if at < root.offset {
+                root.go(root.value - root.view);
+            } else {
+                root.go(root.value + root.view);
+            }
+        }
+    }
+
+    Rectangle {
+        x: root.vertical ? root.width - root.thick - 2px : root.offset;
+        y: root.vertical ? root.offset : root.height - root.thick - 2px;
+        width: root.vertical ? root.thick : root.size;
+        height: root.vertical ? root.size : root.thick;
+        border-radius: root.thick / 2;
+        background: root.hot ? Theme.scroll-thumb-hover : Theme.scroll-thumb;
+    }
+
+    // Area seret selebar batang, supaya thumb yang tipis tetap mudah diraih.
+    grip := TouchArea {
+        x: root.vertical ? 0px : root.offset;
+        y: root.vertical ? root.offset : 0px;
+        width: root.vertical ? root.width : root.size;
+        height: root.vertical ? root.size : root.height;
+        moved => {
+            if self.pressed {
+                let delta = root.vertical ? self.mouse-y - self.pressed-y : self.mouse-x - self.pressed-x;
+                root.go((root.offset + delta) / root.spare * root.range);
+            }
+        }
+    }
+}

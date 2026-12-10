@@ -3,6 +3,7 @@ import { PageView } from "page-view.slint";
 import { SelectionToolbar } from "selection-toolbar.slint";
 import { NoteEditor } from "note-editor.slint";
 import { SwatchItem } from "../components/swatch.slint";
+import { ScrollBar } from "../components/scrollbar.slint";
 
 export struct PageItem {
     x: length,
@@ -73,6 +74,16 @@ export component PageList inherits Rectangle {
     callback note-remove();
     callback comment-selection();
     callback comment-picked();
+    in property <bool> panning;
+    callback pan-down(length, length);
+    callback pan-move(length, length);
+    callback pan-up();
+    callback pan-stop();
+
+    // Titik asal autoscroll, dan klik penghenti autoscroll yang tidak diteruskan ke alat.
+    property <length> pan-x;
+    property <length> pan-y;
+    property <bool> swallow;
 
     clip: true;
 
@@ -94,7 +105,11 @@ export component PageList inherits Rectangle {
 
         key-pressed(event) => {
             if event.text == Key.Escape {
-                root.select-clear();
+                if root.panning {
+                    root.pan-stop();
+                } else {
+                    root.select-clear();
+                }
                 return EventResult.accept;
             }
             if event.text == Key.Delete && root.bar-picked {
@@ -174,6 +189,9 @@ export component PageList inherits Rectangle {
 
         touch := TouchArea {
             scroll-event(event) => {
+                if root.panning {
+                    root.pan-stop();
+                }
                 if event.modifiers.control {
                     root.zoom-wheel(event.delta-y / 1px, self.mouse-x, self.mouse-y);
                     EventResult.accept
@@ -181,36 +199,66 @@ export component PageList inherits Rectangle {
                     EventResult.reject
                 }
             }
-            mouse-cursor: root.eraser-tool ? MouseCursor.none : root.zoom-tool || root.ink-tool ? MouseCursor.crosshair : root.select-tool ? MouseCursor.text : root.note-tool ? MouseCursor.pointer : MouseCursor.default;
-            moved => {
-                if self.pressed && root.select-tool {
-                    root.select-move(self.mouse-x, self.mouse-y);
+            mouse-cursor: root.panning ? MouseCursor.move : root.eraser-tool ? MouseCursor.none : root.zoom-tool || root.ink-tool ? MouseCursor.crosshair : root.select-tool ? MouseCursor.text : root.note-tool ? MouseCursor.pointer : MouseCursor.default;
+            changed mouse-x => {
+                if root.panning {
+                    root.pan-move(self.mouse-x, self.mouse-y);
                 }
-                if self.pressed && root.ink-tool {
-                    root.ink-move(self.mouse-x, self.mouse-y);
+            }
+            changed mouse-y => {
+                if root.panning {
+                    root.pan-move(self.mouse-x, self.mouse-y);
+                }
+            }
+            moved => {
+                if self.pressed && !root.panning && !root.swallow {
+                    if root.select-tool {
+                        root.select-move(self.mouse-x, self.mouse-y);
+                    }
+                    if root.ink-tool {
+                        root.ink-move(self.mouse-x, self.mouse-y);
+                    }
                 }
             }
             pointer-event(event) => {
-                if event.kind == PointerEventKind.down {
+                if root.panning {
+                    if event.kind == PointerEventKind.down {
+                        root.swallow = event.button != PointerEventButton.middle;
+                        root.pan-stop();
+                    } else if event.kind == PointerEventKind.up && event.button == PointerEventButton.middle {
+                        root.pan-up();
+                    }
+                } else if root.swallow {
+                    if event.kind == PointerEventKind.up {
+                        root.swallow = false;
+                    }
+                } else if event.kind == PointerEventKind.down && event.button == PointerEventButton.middle {
                     keys.focus();
-                    if root.select-tool && event.button == PointerEventButton.left {
-                        root.select-down(self.mouse-x, self.mouse-y);
+                    root.pan-x = self.mouse-x;
+                    root.pan-y = self.mouse-y;
+                    root.pan-down(self.mouse-x, self.mouse-y);
+                } else {
+                    if event.kind == PointerEventKind.down {
+                        keys.focus();
+                        if root.select-tool && event.button == PointerEventButton.left {
+                            root.select-down(self.mouse-x, self.mouse-y);
+                        }
+                        if root.ink-tool && event.button == PointerEventButton.left {
+                            root.ink-down(self.mouse-x, self.mouse-y);
+                        }
                     }
-                    if root.ink-tool && event.button == PointerEventButton.left {
-                        root.ink-down(self.mouse-x, self.mouse-y);
+                    if root.ink-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                        root.ink-up();
                     }
-                }
-                if root.ink-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
-                    root.ink-up();
-                }
-                if root.select-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
-                    root.select-up();
-                }
-                if root.zoom-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
-                    root.zoom-click(self.mouse-x, self.mouse-y, event.modifiers.shift);
-                }
-                if root.note-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
-                    root.note-click(self.mouse-x, self.mouse-y);
+                    if root.select-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                        root.select-up();
+                    }
+                    if root.zoom-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                        root.zoom-click(self.mouse-x, self.mouse-y, event.modifiers.shift);
+                    }
+                    if root.note-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                        root.note-click(self.mouse-x, self.mouse-y);
+                    }
                 }
             }
         }
@@ -223,6 +271,24 @@ export component PageList inherits Rectangle {
             border-radius: 12px;
             border-width: 1.5px;
             border-color: Theme.text;
+        }
+
+        if root.panning: Rectangle {
+            x: root.pan-x - self.width / 2;
+            y: root.pan-y - self.height / 2;
+            width: 28px;
+            height: 28px;
+            border-radius: 14px;
+            border-width: 1px;
+            border-color: Theme.line;
+            background: Theme.surface;
+
+            Rectangle {
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background: Theme.text;
+            }
         }
 
         if root.bar-visible: SelectionToolbar {
@@ -271,21 +337,31 @@ export component PageList inherits Rectangle {
             }
         }
 
-        thumb := Rectangle {
-            visible: root.total-height > root.height;
-            x: parent.width - self.width - 4px;
-            y: (root.height - self.height) * (-root.scroll-y / max(root.total-height - root.height, 1px));
-            width: 8px;
-            height: max(32px, root.height * root.height / max(root.total-height, 1px));
-            border-radius: 4px;
-            background: #80808080;
+        vbar := ScrollBar {
+            vertical: true;
+            x: parent.width - self.width;
+            y: 0px;
+            width: 12px;
+            height: parent.height - (hbar.visible ? 12px : 0px);
+            extent: root.total-height;
+            view: root.height;
+            value: -root.scroll-y;
+            scrolled(value) => {
+                root.scroll-y = -value;
+            }
+        }
 
-            TouchArea {
-                moved => {
-                    if self.pressed {
-                        root.scroll-y = -clamp((thumb.y + (self.mouse-y - self.pressed-y)) / (root.height - thumb.height), 0, 1) * (root.total-height - root.height);
-                    }
-                }
+        hbar := ScrollBar {
+            vertical: false;
+            x: 0px;
+            y: parent.height - self.height;
+            width: parent.width - (vbar.visible ? 12px : 0px);
+            height: 12px;
+            extent: root.content-width;
+            view: root.width;
+            value: -root.scroll-x;
+            scrolled(value) => {
+                root.scroll-x = -value;
             }
         }
     }
