@@ -1,5 +1,6 @@
 use slint::ComponentHandle;
 
+use super::dialog;
 use crate::app::{apply, MainWindow};
 use crate::{autosave, state};
 
@@ -45,12 +46,13 @@ pub fn close(window: &MainWindow, index: usize) {
 }
 
 fn confirm(name: &str) -> bool {
-    let answer = rfd::MessageDialog::new()
-        .set_title("Tutup tab")
-        .set_description(format!(
-            "{name} punya perubahan yang belum disimpan. Tutup dan buang perubahan?"
-        ))
-        .set_buttons(rfd::MessageButtons::YesNo)
-        .show();
+    let answer = dialog::show(
+        rfd::MessageDialog::new()
+            .set_title("Tutup tab")
+            .set_description(format!(
+                "{name} punya perubahan yang belum disimpan. Tutup dan buang perubahan?"
+            ))
+            .set_buttons(rfd::MessageButtons::YesNo),
+    );
     answer == rfd::MessageDialogResult::Yes
 }

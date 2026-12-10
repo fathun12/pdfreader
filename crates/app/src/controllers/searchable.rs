@@ -98,10 +98,11 @@ fn pick(name: String) -> Option<PathBuf> {
 }
 
 fn confirm(text: &str) -> bool {
-    let answer = MessageDialog::new()
-        .set_title(TITLE)
-        .set_description(text)
-        .set_buttons(MessageButtons::YesNo)
-        .show();
+    let answer = dialog::show(
+        MessageDialog::new()
+            .set_title(TITLE)
+            .set_description(text)
+            .set_buttons(MessageButtons::YesNo),
+    );
     answer == MessageDialogResult::Yes
 }

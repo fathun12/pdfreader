@@ -173,9 +173,10 @@ fn pick(folder: PathBuf) -> Option<PathBuf> {
 }
 
 pub fn alert(title: &str, text: String) {
-    let _ = rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Error)
-        .set_title(title)
-        .set_description(text)
-        .show();
+    let _ = dialog::show(
+        rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Error)
+            .set_title(title)
+            .set_description(text),
+    );
 }

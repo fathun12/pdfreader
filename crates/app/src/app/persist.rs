@@ -70,21 +70,23 @@ fn recover(window: &MainWindow, path: &Path, draft: annot::Draft) {
     }
     if draft.stamp != annot::Stamp::of(path) {
         if let Some(kept) = autosave::set_aside(path) {
-            let _ = rfd::MessageDialog::new()
-                .set_title("Draft tidak dipulihkan")
-                .set_description(format!(
-                    "File berubah sejak draft dibuat. Draft disimpan di {}",
-                    kept.display()
-                ))
-                .show();
+            let _ = dialog::show(
+                rfd::MessageDialog::new()
+                    .set_title("Draft tidak dipulihkan")
+                    .set_description(format!(
+                        "File berubah sejak draft dibuat. Draft disimpan di {}",
+                        kept.display()
+                    )),
+            );
         }
         return;
     }
-    let answer = rfd::MessageDialog::new()
-        .set_title("Pulihkan draft")
-        .set_description("Ada perubahan yang belum disimpan. Pulihkan?")
-        .set_buttons(rfd::MessageButtons::YesNo)
-        .show();
+    let answer = dialog::show(
+        rfd::MessageDialog::new()
+            .set_title("Pulihkan draft")
+            .set_description("Ada perubahan yang belum disimpan. Pulihkan?")
+            .set_buttons(rfd::MessageButtons::YesNo),
+    );
     if answer == rfd::MessageDialogResult::Yes {
         let update = state::with(|s| s.restore(draft.snapshot));
         apply(window, &update);
@@ -140,11 +142,12 @@ fn finish(window: &MainWindow, job: &Job, result: Result<Vec<annot::Saved>, Stri
         Err(message) => {
             let update = state::with(|s| s.abort_save(&job.src));
             apply(window, &update);
-            let _ = rfd::MessageDialog::new()
-                .set_level(rfd::MessageLevel::Error)
-                .set_title("Gagal menyimpan")
-                .set_description(message)
-                .show();
+            let _ = dialog::show(
+                rfd::MessageDialog::new()
+                    .set_level(rfd::MessageLevel::Error)
+                    .set_title("Gagal menyimpan")
+                    .set_description(message),
+            );
         }
     }
 }

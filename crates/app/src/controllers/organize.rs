@@ -113,11 +113,12 @@ fn finish(window: &MainWindow, job: &Apply, result: Result<(), String>) {
         Err(message) => {
             let update = state::with(|s| s.abort_save(&job.src));
             refresh(window, &update);
-            let _ = rfd::MessageDialog::new()
-                .set_level(rfd::MessageLevel::Error)
-                .set_title("Gagal mengatur halaman")
-                .set_description(message)
-                .show();
+            let _ = dialog::show(
+                rfd::MessageDialog::new()
+                    .set_level(rfd::MessageLevel::Error)
+                    .set_title("Gagal mengatur halaman")
+                    .set_description(message),
+            );
         }
     }
 }
@@ -134,10 +135,11 @@ fn pick(name: String) -> Option<PathBuf> {
 }
 
 fn confirm(text: &str) -> bool {
-    let answer = rfd::MessageDialog::new()
-        .set_title("Atur halaman")
-        .set_description(text)
-        .set_buttons(rfd::MessageButtons::YesNo)
-        .show();
+    let answer = dialog::show(
+        rfd::MessageDialog::new()
+            .set_title("Atur halaman")
+            .set_description(text)
+            .set_buttons(rfd::MessageButtons::YesNo),
+    );
     answer == rfd::MessageDialogResult::Yes
 }

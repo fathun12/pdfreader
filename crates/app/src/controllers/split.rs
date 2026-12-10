@@ -136,10 +136,15 @@ fn finish(window: &MainWindow, job: &SplitJob, result: Result<Vec<PathBuf>, Stri
             let update = state::with(|s| s.split_done(&job.target));
             refresh(window, &update);
             if let SplitTarget::Folder(dir) = &job.target {
-                let _ = rfd::MessageDialog::new()
-                    .set_title("Pecah PDF")
-                    .set_description(format!("{} file ditulis ke {}", files.len(), dir.display()))
-                    .show();
+                let _ = dialog::show(
+                    rfd::MessageDialog::new()
+                        .set_title("Pecah PDF")
+                        .set_description(format!(
+                            "{} file ditulis ke {}",
+                            files.len(),
+                            dir.display()
+                        )),
+                );
             }
         }
         Err(message) => {

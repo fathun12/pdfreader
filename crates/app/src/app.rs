@@ -18,6 +18,7 @@ const AUTOSAVE_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
 
 pub fn run() -> Result<(), slint::PlatformError> {
     let window = MainWindow::new()?;
+    dialog::bind(&window);
     window.set_pages(state::with(|s| s.model()));
 
     let events = window.as_weak();
@@ -172,11 +173,12 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
             let (update, more) = state::with(|s| s.open_failed(&path));
             let message = format!("{}: {message}", file_name(&path));
             if more {
-                let _ = rfd::MessageDialog::new()
-                    .set_level(rfd::MessageLevel::Error)
-                    .set_title("Gagal membuka")
-                    .set_description(message)
-                    .show();
+                let _ = dialog::show(
+                    rfd::MessageDialog::new()
+                        .set_level(rfd::MessageLevel::Error)
+                        .set_title("Gagal membuka")
+                        .set_description(message),
+                );
             } else {
                 window.set_error(message.into());
                 window.set_doc_title("".into());

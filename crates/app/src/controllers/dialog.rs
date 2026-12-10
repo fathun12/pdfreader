@@ -1,14 +1,40 @@
 //! Dialog file Windows macet ("Sedang dikerjakan...") bila dibuka di thread UI.
 //! Semua dialog file harus lewat modul ini.
 
+use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
+use slint::ComponentHandle;
+
 use super::merge::alert;
+use crate::app::MainWindow;
 use crate::state;
 
 // Satu dialog saja pada satu waktu: jendela utama tetap bisa diklik.
 static OPEN: AtomicBool = AtomicBool::new(false);
+
+thread_local! {
+    static PARENT: RefCell<Option<slint::Weak<MainWindow>>> = const { RefCell::new(None) };
+}
+
+/// Dipanggil sekali di thread UI, sebelum dialog pesan mana pun.
+pub fn bind(window: &MainWindow) {
+    PARENT.with(|p| *p.borrow_mut() = Some(window.as_weak()));
+}
+
+/// Semua dialog pesan lewat sini, hanya dari thread UI. Tanpa jendela induk, dialog
+/// bisa muncul di belakang jendela utama dan mengunci jendela tanpa terlihat.
+pub fn show(dialog: rfd::MessageDialog) -> rfd::MessageDialogResult {
+    let handle = PARENT.with(|p| {
+        let window = p.borrow().as_ref()?.upgrade()?;
+        Some(window.window().window_handle())
+    });
+    match handle {
+        Some(handle) => dialog.set_parent(&handle).show(),
+        None => dialog.show(),
+    }
+}
 
 /// `show` jalan di thread baru, jadi tidak boleh memakai `state` (thread_local).
 /// `then` jalan kembali di thread UI.

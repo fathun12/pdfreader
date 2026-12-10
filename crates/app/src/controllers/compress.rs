@@ -5,6 +5,7 @@ use std::thread;
 use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
 use slint::ComponentHandle;
 
+use super::dialog;
 use crate::app::{apply, MainWindow};
 use crate::autosave;
 use crate::state;
@@ -110,18 +111,20 @@ fn size(bytes: u64) -> String {
 }
 
 fn tell(level: MessageLevel, text: &str) {
-    let _ = MessageDialog::new()
-        .set_level(level)
-        .set_title(TITLE)
-        .set_description(text)
-        .show();
+    let _ = dialog::show(
+        MessageDialog::new()
+            .set_level(level)
+            .set_title(TITLE)
+            .set_description(text),
+    );
 }
 
 fn confirm(text: &str) -> bool {
-    let answer = MessageDialog::new()
-        .set_title(TITLE)
-        .set_description(text)
-        .set_buttons(MessageButtons::YesNo)
-        .show();
+    let answer = dialog::show(
+        MessageDialog::new()
+            .set_title(TITLE)
+            .set_description(text)
+            .set_buttons(MessageButtons::YesNo),
+    );
     answer == MessageDialogResult::Yes
 }
