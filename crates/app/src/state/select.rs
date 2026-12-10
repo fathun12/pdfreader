@@ -132,6 +132,7 @@ impl State {
         let dpr = self.dpr();
         let mut rows = self.selection_rows(dpr);
         rows.extend(self.picked_row(dpr));
+        rows.extend(self.pen_row(dpr));
         rows
     }
 

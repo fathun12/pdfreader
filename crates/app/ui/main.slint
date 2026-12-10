@@ -12,6 +12,7 @@ import { OutlinePanel, OutlineItem } from "views/outline-panel.slint";
 import { SearchPanel, HitItem } from "views/search-panel.slint";
 import { Swatch, SwatchItem } from "components/swatch.slint";
 import { Popover } from "components/popover.slint";
+import { WidthChip } from "components/width-chip.slint";
 import { CommentsPanel, CommentItem } from "views/comments-panel.slint";
 
 export { PageItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem }
@@ -81,6 +82,15 @@ export component MainWindow inherits Window {
     callback color-picked(int);
     in property <[SwatchItem]> swatches;
     in-out property <int> color-index: 0;
+    callback ink-color-picked(int);
+    callback width-picked(int);
+    callback ink-down(length, length);
+    callback ink-move(length, length);
+    callback ink-up();
+    in property <[SwatchItem]> ink-swatches;
+    in-out property <int> ink-index: 0;
+    in-out property <int> width-index: 1;
+    in property <bool> bar-ink;
     in property <bool> has-doc;
     in property <string> doc-title;
     in property <string> error;
@@ -147,6 +157,19 @@ export component MainWindow inherits Window {
                 bar-picked: root.bar-picked;
                 bar-color: root.bar-color;
                 swatches: root.swatches;
+                ink-swatches: root.ink-swatches;
+                bar-ink: root.bar-ink;
+                ink-tool: root.tool == "draw" || root.tool == "eraser";
+                eraser-tool: root.tool == "eraser";
+                ink-down(x, y) => {
+                    root.ink-down(x, y);
+                }
+                ink-move(x, y) => {
+                    root.ink-move(x, y);
+                }
+                ink-up() => {
+                    root.ink-up();
+                }
                 note-tool: root.tool == "note";
                 note-visible: root.note-visible;
                 note-x: root.note-x;
@@ -231,6 +254,45 @@ export component MainWindow inherits Window {
                         clicked => {
                             root.color-index = index;
                             root.color-picked(index);
+                        }
+                    }
+                }
+            }
+            if root.tool == "draw" && root.has-doc: Popover {
+                x: 72px;
+                y: 94px;
+                width: root.ink-swatches.length * 24px + (root.ink-swatches.length - 1) * 8px + 20px;
+                height: 76px;
+
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 8px;
+
+                    HorizontalLayout {
+                        spacing: 8px;
+
+                        for swatch[index] in root.ink-swatches: Swatch {
+                            fill: swatch.color;
+                            tip: swatch.name;
+                            active: index == root.ink-index;
+                            clicked => {
+                                root.ink-index = index;
+                                root.ink-color-picked(index);
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+
+                        for size[index] in [1, 2, 4]: WidthChip {
+                            points: size;
+                            active: index == root.width-index;
+                            clicked => {
+                                root.width-index = index;
+                                root.width-picked(index);
+                            }
                         }
                     }
                 }

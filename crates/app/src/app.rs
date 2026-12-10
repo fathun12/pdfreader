@@ -151,6 +151,7 @@ pub fn apply(window: &MainWindow, update: &Update) {
     window.set_bar_y(by);
     window.set_bar_picked(update.picked.is_some());
     window.set_bar_color(update.picked.unwrap_or(-1));
+    window.set_bar_ink(update.ink);
     let [nx, ny] = update.note.unwrap_or_default();
     window.set_note_visible(update.note.is_some());
     window.set_note_x(nx);

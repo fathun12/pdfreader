@@ -6,6 +6,8 @@ use tiny_skia::{
 
 use crate::app::OverlayItem;
 
+pub mod ink;
+
 const HIGHLIGHT_ROUND: f32 = 0.4;
 // Tebal garis bawah: pecahan tinggi baris, minimal dalam point.
 const UNDERLINE_RATIO: f32 = 0.08;
@@ -37,6 +39,11 @@ pub enum Mark {
     Fill(Vec<[f32; 4]>),
     Line(Vec<[f32; 4]>),
     Note(Vec<[f32; 4]>),
+    /// Goresan pena: titik dalam point (asal kiri-atas), tebal dalam point.
+    Ink {
+        strokes: Vec<Vec<[f32; 2]>>,
+        width: f32,
+    },
 }
 
 /// Menggambar semua kotak (koordinat konten logis) jadi satu gambar transparan
@@ -76,14 +83,20 @@ pub fn render(rects: &[[f32; 4]], dpr: f32, style: Style) -> Option<OverlayItem>
             None,
         );
     }
+    Some(item(&pixmap, bx, by, dpr))
+}
+
+/// Pixmap yang berpangkal di (bx, by) piksel fisik jadi gambar overlay.
+pub fn item(pixmap: &Pixmap, bx: f32, by: f32, dpr: f32) -> OverlayItem {
+    let (w, h) = (pixmap.width(), pixmap.height());
     let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(pixmap.data(), w, h);
-    Some(OverlayItem {
+    OverlayItem {
         x: bx / dpr,
         y: by / dpr,
         w: w as f32 / dpr,
         h: h as f32 / dpr,
         source: Image::from_rgba8_premultiplied(buffer),
-    })
+    }
 }
 
 /// Menempel tanda ke salinan bitmap halaman dengan Multiply: teks tetap pekat.
@@ -103,6 +116,15 @@ pub fn composite(bitmap: &PageBitmap, marks: &[(Mark, [u8; 3])], scale: f32) -> 
             Mark::Fill(rects) => fill_rounded(&mut pixmap, rects, scale, &paint),
             Mark::Line(rects) => underline(&mut pixmap, rects, scale, &paint),
             Mark::Note(rects) => notes(&mut pixmap, rects, scale, [*r, *g, *b]),
+            Mark::Ink { strokes, width } => {
+                for stroke in strokes {
+                    let points: Vec<(f32, f32)> = stroke
+                        .iter()
+                        .map(|p| (p[0] * scale, p[1] * scale))
+                        .collect();
+                    ink::paint(&mut pixmap, &points, width * scale, [*r, *g, *b]);
+                }
+            }
         }
     }
     Some(pixmap)

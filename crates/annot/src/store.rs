@@ -59,8 +59,16 @@ impl Store {
         self.items
             .iter()
             .rev()
-            .find(|a| a.page == page && a.kind.bounds().iter().any(|q| q.contains(x, y, pad)))
+            .find(|a| a.page == page && a.kind.hit(x, y, pad))
             .map(|a| a.id)
+    }
+
+    /// Semua goresan di halaman yang disentuh lingkaran (pusat di ruang PDF, jari-jari point).
+    pub fn ink_at(&self, page: usize, x: f32, y: f32, radius: f32) -> Vec<u64> {
+        self.on_page(page)
+            .filter(|a| matches!(a.kind, Kind::Ink { .. }) && a.kind.hit(x, y, radius))
+            .map(|a| a.id)
+            .collect()
     }
 
     pub fn on_page(&self, page: usize) -> impl Iterator<Item = &Annotation> {

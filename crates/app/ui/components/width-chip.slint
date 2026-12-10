@@ -1,0 +1,40 @@
+import { Theme } from "../theme.slint";
+import { TipState } from "tooltip.slint";
+
+export component WidthChip inherits Rectangle {
+    in property <int> points;
+    in property <bool> active;
+    callback clicked();
+
+    width: 24px;
+    height: 24px;
+    border-radius: Theme.radius-sm;
+    background: root.active ? Theme.accent-soft : area.has-hover ? Theme.hover : transparent;
+
+    Rectangle {
+        width: 2px + root.points * 2px;
+        height: self.width;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: self.width / 2;
+        background: root.active ? Theme.accent : Theme.text;
+    }
+
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+        changed has-hover => {
+            if (self.has-hover) {
+                TipState.text = "\{root.points} pt";
+                TipState.side = "bottom";
+                TipState.ax = root.absolute-position.x;
+                TipState.ay = root.absolute-position.y;
+                TipState.aw = root.width;
+                TipState.ah = root.height;
+            }
+            TipState.shown = self.has-hover;
+        }
+    }
+}

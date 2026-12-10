@@ -1,5 +1,6 @@
 mod annots;
 mod hits;
+mod ink;
 mod notes;
 mod select;
 
@@ -19,6 +20,7 @@ use crate::find::Find;
 use crate::layout::{self, Layout, MARGIN_Y, MAX_SCALE, MIN_SCALE};
 use crate::outline::Outline;
 use crate::thumbs::{self, Thumbs};
+use crate::tools::draw::{self, Pen, Tool};
 use crate::tools::highlight;
 use crate::tools::select::Selection;
 
@@ -56,6 +58,8 @@ pub struct Update {
     pub bar: Option<[f32; 2]>,
     /// Indeks palet anotasi terpilih (-1 di luar palet); None bila tidak ada.
     pub picked: Option<i32>,
+    /// Anotasi terpilih adalah goresan: toolbar memakai palet pena.
+    pub ink: bool,
     /// Posisi editor komentar (x kiri, y bawah anotasi) di koordinat konten.
     pub note: Option<[f32; 2]>,
 }
@@ -88,6 +92,11 @@ pub struct State {
     color: usize,
     edit: Option<notes::Edit>,
     comments: Rc<VecModel<CommentItem>>,
+    tool: Tool,
+    pen: Option<Pen>,
+    erasing: Option<(f32, f32)>,
+    ink_color: usize,
+    pen_width: usize,
 }
 
 thread_local! {
@@ -129,6 +138,11 @@ impl State {
             color: highlight::DEFAULT,
             edit: None,
             comments: Rc::new(VecModel::default()),
+            tool: Tool::Other,
+            pen: None,
+            erasing: None,
+            ink_color: draw::DEFAULT_COLOR,
+            pen_width: draw::DEFAULT_WIDTH,
         }
     }
 
@@ -159,6 +173,8 @@ impl State {
         self.store = annot::Store::default();
         self.picked = None;
         self.edit = None;
+        self.pen = None;
+        self.erasing = None;
         self.comments.set_vec(Vec::new());
         self.fit = Some(Fit::Width);
         self.images.clear();
@@ -327,6 +343,7 @@ impl State {
             mark: self.mark(),
             bar: self.bar(),
             picked: self.picked_color(),
+            ink: self.picked_is_ink(),
             note: self.editor_at(),
         }
     }

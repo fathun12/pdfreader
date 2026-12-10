@@ -24,6 +24,11 @@ pub enum Kind {
     Note {
         point: [f32; 2],
     },
+    /// Goresan pena: deret titik di ruang PDF (asal kiri-bawah); `width` dalam point.
+    Ink {
+        strokes: Vec<Vec<[f32; 2]>>,
+        width: f32,
+    },
 }
 
 impl Kind {
@@ -37,8 +42,31 @@ impl Kind {
                 right: x + NOTE_SIZE,
                 top: *y,
             }],
+            Self::Ink { strokes, width } => ink_bounds(strokes, *width),
         }
     }
+}
+
+// Kotak pembungkus semua titik, diperbesar setengah tebal garis.
+fn ink_bounds(strokes: &[Vec<[f32; 2]>], width: f32) -> Vec<Quad> {
+    let mut points = strokes.iter().flatten();
+    let Some(&[x0, y0]) = points.next() else {
+        return Vec::new();
+    };
+    let (mut left, mut bottom, mut right, mut top) = (x0, y0, x0, y0);
+    for &[x, y] in points {
+        left = left.min(x);
+        bottom = bottom.min(y);
+        right = right.max(x);
+        top = top.max(y);
+    }
+    let pad = width / 2.0;
+    vec![Quad {
+        left: left - pad,
+        bottom: bottom - pad,
+        right: right + pad,
+        top: top + pad,
+    }]
 }
 
 #[derive(Clone, Debug)]

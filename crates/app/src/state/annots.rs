@@ -6,6 +6,7 @@ use super::{State, Update};
 use crate::app::OverlayItem;
 use crate::bridge;
 use crate::overlay::{self, Mark};
+use crate::tools::draw::{self, Tool};
 use crate::tools::highlight::{self, Marker, PALETTE};
 use crate::tools::select;
 
@@ -19,6 +20,11 @@ impl State {
             "underline" => Some(Marker::Underline),
             _ => None,
         };
+        self.tool = Tool::from_id(tool);
+        self.erasing = None;
+        if self.pen.take().is_some() {
+            self.refresh_overlay();
+        }
     }
 
     pub fn set_color(&mut self, index: usize) {
@@ -38,7 +44,10 @@ impl State {
     }
 
     pub fn recolor_picked(&mut self, index: usize) -> Update {
-        let color = PALETTE.get(index).map(|p| p.1);
+        let color = self
+            .picked_annotation()
+            .and_then(|a| draw::palette(&a.kind).get(index))
+            .map(|p| p.1);
         let page = self
             .picked
             .zip(color)
@@ -118,7 +127,7 @@ impl State {
     pub(super) fn picked_color(&self) -> Option<i32> {
         let a = self.picked_annotation()?;
         Some(
-            PALETTE
+            draw::palette(&a.kind)
                 .iter()
                 .position(|p| p.1 == a.color)
                 .map_or(-1, |i| i as i32),
@@ -196,6 +205,13 @@ impl State {
                     Kind::Highlight { .. } => Mark::Fill(rects),
                     Kind::Underline { .. } => Mark::Line(rects),
                     Kind::Note { .. } => Mark::Note(rects),
+                    Kind::Ink { strokes, width } => Mark::Ink {
+                        strokes: strokes
+                            .iter()
+                            .map(|s| s.iter().map(|&[x, y]| [x, height - y]).collect())
+                            .collect(),
+                        width: *width,
+                    },
                 };
                 (mark, a.color)
             })

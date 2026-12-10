@@ -55,6 +55,13 @@ export component PageList inherits Rectangle {
     in property <bool> bar-picked;
     in property <int> bar-color: -1;
     in property <[SwatchItem]> swatches;
+    in property <[SwatchItem]> ink-swatches;
+    in property <bool> bar-ink;
+    in property <bool> ink-tool;
+    in property <bool> eraser-tool;
+    callback ink-down(length, length);
+    callback ink-move(length, length);
+    callback ink-up();
     in property <bool> note-tool;
     in property <bool> note-visible;
     in property <length> note-x;
@@ -161,7 +168,7 @@ export component PageList inherits Rectangle {
             }
         }
 
-        TouchArea {
+        touch := TouchArea {
             scroll-event(event) => {
                 if event.modifiers.control {
                     root.zoom-wheel(event.delta-y / 1px, self.mouse-x, self.mouse-y);
@@ -170,10 +177,13 @@ export component PageList inherits Rectangle {
                     EventResult.reject
                 }
             }
-            mouse-cursor: root.zoom-tool ? MouseCursor.crosshair : root.select-tool ? MouseCursor.text : root.note-tool ? MouseCursor.pointer : MouseCursor.default;
+            mouse-cursor: root.eraser-tool ? MouseCursor.none : root.zoom-tool || root.ink-tool ? MouseCursor.crosshair : root.select-tool ? MouseCursor.text : root.note-tool ? MouseCursor.pointer : MouseCursor.default;
             moved => {
                 if self.pressed && root.select-tool {
                     root.select-move(self.mouse-x, self.mouse-y);
+                }
+                if self.pressed && root.ink-tool {
+                    root.ink-move(self.mouse-x, self.mouse-y);
                 }
             }
             pointer-event(event) => {
@@ -182,6 +192,12 @@ export component PageList inherits Rectangle {
                     if root.select-tool && event.button == PointerEventButton.left {
                         root.select-down(self.mouse-x, self.mouse-y);
                     }
+                    if root.ink-tool && event.button == PointerEventButton.left {
+                        root.ink-down(self.mouse-x, self.mouse-y);
+                    }
+                }
+                if root.ink-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                    root.ink-up();
                 }
                 if root.select-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
                     root.select-up();
@@ -195,13 +211,23 @@ export component PageList inherits Rectangle {
             }
         }
 
+        if root.eraser-tool && touch.has-hover: Rectangle {
+            x: touch.mouse-x - self.width / 2;
+            y: touch.mouse-y - self.height / 2;
+            width: 24px;
+            height: 24px;
+            border-radius: 12px;
+            border-width: 1.5px;
+            border-color: Theme.text;
+        }
+
         if root.bar-visible: SelectionToolbar {
             x: clamp(root.bar-x + root.scroll-x - self.width / 2, 8px, root.width - self.width - 8px);
             y: max(root.bar-y + root.scroll-y - self.height - 8px, 8px);
             visible: root.bar-y + root.scroll-y > 0px && root.bar-y + root.scroll-y < root.height;
             picked: root.bar-picked;
             active-color: root.bar-color;
-            swatches: root.swatches;
+            swatches: root.bar-ink ? root.ink-swatches : root.swatches;
             copy => {
                 root.copy-selection();
             }
