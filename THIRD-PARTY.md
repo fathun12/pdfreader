@@ -2,9 +2,9 @@
 
 | Komponen | Lisensi | Catatan |
 |---|---|---|
-| Slint 1.19.1 | GPL-3.0-only, Slint Royalty-Free 2.0, atau Slint Software 3.0 (pilih salah satu) | Jalur Royalty-Free mensyaratkan atribusi Slint |
-| PDFium (pdfium.dll) | Periksa berkas LICENSE bawaan unduhan pdfium-binaries | Ditulis di sini setelah diverifikasi |
-| ONNX Runtime (onnxruntime.dll) | MIT | Ada di OCR pack |
+| Slint 1.19.1 | Slint Royalty-free 2.0 | Dipakai lewat jalur royalty-free. Atribusi: badge "Made with Slint" ada di README dan halaman Releases |
+| PDFium (pdfium.dll) | Apache-2.0 atau BSD-3-Clause | Biner dari bblanchon/pdfium-binaries. Lisensi pihak ketiga yang ikut di dalam paket itu tetap berlaku |
+| ONNX Runtime (onnxruntime.dll) | MIT | Ikut di paket |
 | PaddleOCR (model) | Apache-2.0 | Konversi ONNX dari xberg-io/paddleocr-onnx-models di Hugging Face; periksa model card-nya |
 | Lucide (ikon) | ISC | |
 | Crate Rust | Lihat `crates-licenses.txt` di paket | Dibuat otomatis oleh `cargo tree` |

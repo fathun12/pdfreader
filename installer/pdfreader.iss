@@ -19,6 +19,7 @@ WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayIcon={app}\pdfreader.exe
+SetupIconFile=..\assets\app.ico
 
 [Tasks]
 Name: "desktopicon"; Description: "Pintasan di desktop"; Flags: unchecked

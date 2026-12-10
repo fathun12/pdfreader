@@ -5,8 +5,11 @@ PDF reader ringan untuk Windows dengan anotasi (sorot, garis bawah, catatan, gam
 - Anotasi disimpan sebagai anotasi PDF standar, terbaca di Acrobat, Edge, dan reader lain.
 - OCR berjalan di komputer sendiri. Tidak ada dokumen yang dikirim ke mana pun.
 - Tab, tema terang dan gelap, pencarian, thumbnail, daftar isi, undo dan redo, pemulihan draft.
+- Edit halaman: urutkan, putar, hapus, gabung, pecah, ekstrak, kompres.
 
 ## Pasang
+
+Unduh dari halaman [Releases](../../releases):
 
 - Installer: jalankan `pdfreader-setup-<versi>.exe`.
 - Portable: ekstrak zip, jalankan `pdfreader.exe` (`pdfium.dll` harus satu folder dengannya).
@@ -15,7 +18,7 @@ Butuh Windows 10 versi 1803 atau lebih baru (64-bit).
 
 ## OCR
 
-Model OCR tidak ikut di paket. Saat OCR dijalankan pertama kali, aplikasi menawarkan unduhan sekali (puluhan MB) ke `%LOCALAPPDATA%\pdfreader\pack`, memakai `curl.exe` dan `tar.exe` bawaan Windows. Hanya unduhan itu yang memakai internet.
+Model OCR ikut di paket (folder `models` dan `onnxruntime.dll` di samping `pdfreader.exe`). Tidak ada yang perlu diunduh. OCR berjalan di komputer sendiri dan tidak ada dokumen yang dikirim ke mana pun. Pada versi portable, jangan pisahkan folder `models` dari exe.
 
 ## Pintasan
 
@@ -25,6 +28,7 @@ Model OCR tidak ikut di paket. Saat OCR dijalankan pertama kali, aplikasi menawa
 | Ctrl+S / Ctrl+Shift+S | Simpan / Simpan sebagai |
 | Ctrl+Z / Ctrl+Y | Urungkan / Ulangi |
 | Ctrl+F | Cari |
+| Ctrl+K | Palet perintah |
 | Ctrl+W / Ctrl+Tab | Tutup tab / Pindah tab |
 | Ctrl+C | Salin teks terpilih |
 | Ctrl+scroll, Ctrl+plus, Ctrl+minus | Zoom |
@@ -33,4 +37,6 @@ Model OCR tidak ikut di paket. Saat OCR dijalankan pertama kali, aplikasi menawa
 
 ## Lisensi pihak ketiga
 
-Lihat [THIRD-PARTY.md](THIRD-PARTY.md). Antarmuka dibuat dengan [Slint](https://slint.dev).
+Lihat [THIRD-PARTY.md](THIRD-PARTY.md).
+
+[![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev)
