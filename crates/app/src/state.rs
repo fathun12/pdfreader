@@ -17,7 +17,6 @@ use crate::layout::{self, Layout, MARGIN_Y, MAX_SCALE, MIN_SCALE};
 use crate::outline::Outline;
 use crate::thumbs::{self, Thumbs};
 
-const RENDER_STEP: f32 = 64.0;
 const MAX_RENDER_WIDTH: f32 = 2400.0;
 const KEEP_PAGES: usize = 2;
 const RENDER_DELAY: Duration = Duration::from_millis(150);
@@ -285,13 +284,33 @@ impl State {
         let slot = self.layout.slot(page)?;
         let image = self.images.get(&page).map(|(_, image)| image.clone());
         Some(PageItem {
-            x: slot.x,
-            y: slot.y,
-            w: slot.w,
-            h: slot.h,
+            x: self.snap(slot.x),
+            y: self.snap(slot.y),
+            w: self.snap(slot.w),
+            h: self.snap(slot.h),
             ready: image.is_some(),
             source: image.unwrap_or_default(),
         })
+    }
+
+    fn dpr(&self) -> f32 {
+        self.view.dpr.max(1.0)
+    }
+
+    // Halaman jatuh tepat di piksel fisik supaya Slint tidak me-resample bitmap.
+    fn snap(&self, value: f32) -> f32 {
+        let dpr = self.dpr();
+        (value * dpr).round() / dpr
+    }
+
+    // Lebar tepat sama dengan tampilan fisik. Lebar 260 dipakai thumbnail, jadi dihindari.
+    fn pixel_width(&self, logical: f32) -> u32 {
+        let px = (logical * self.dpr()).round().clamp(1.0, MAX_RENDER_WIDTH) as u32;
+        if px == thumbs::WIDTH {
+            px + 1
+        } else {
+            px
+        }
     }
 
     // Selama zoom berjalan, bitmap lama diskalakan; render tajam menunggu zoom berhenti.
@@ -303,14 +322,12 @@ impl State {
 
     fn request_render(&self) {
         let center = self.view.top + self.view.height / 2.0;
-        let dpr = self.view.dpr.max(1.0);
         let mut pages: Vec<(f32, i32, u32)> = self
             .range
             .clone()
             .filter_map(|p| {
                 let slot = self.layout.slot(p)?;
-                let width = ((slot.w * dpr / RENDER_STEP).ceil() * RENDER_STEP)
-                    .min(MAX_RENDER_WIDTH) as u32;
+                let width = self.pixel_width(self.snap(slot.w));
                 Some(((slot.y + slot.h / 2.0 - center).abs(), p as i32, width))
             })
             .collect();
