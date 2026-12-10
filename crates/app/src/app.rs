@@ -5,10 +5,13 @@ use slint::ComponentHandle;
 
 use crate::controllers::{annotation, search, selection};
 use crate::state::{self, Update, View};
+use crate::{autosave, shortcuts};
 
 mod persist;
 
 slint::include_modules!();
+
+const AUTOSAVE_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
 
 pub fn run() -> Result<(), slint::PlatformError> {
     let window = MainWindow::new()?;
@@ -81,6 +84,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     selection::wire(&window);
     annotation::wire(&window);
     persist::wire(&window);
+    shortcuts::wire(&window);
     window.set_thumbs(state::with(|s| s.thumbs_model()));
 
     let weak = window.as_weak();
@@ -96,13 +100,20 @@ pub fn run() -> Result<(), slint::PlatformError> {
         }
     });
 
-    window.run()
+    autosave::start();
+    let timer = slint::Timer::default();
+    timer.start(slint::TimerMode::Repeated, AUTOSAVE_EVERY, autosave::tick);
+
+    window.run()?;
+    autosave::stop();
+    Ok(())
 }
 
 fn handle(window: &slint::Weak<MainWindow>, event: Event) {
     let _ = window.upgrade_in_event_loop(move |window| match event {
         Event::Opened { path, sizes } => {
             let title = format!("{} ({} halaman)", file_name(&path), sizes.len());
+            autosave::tick();
             state::with(|s| s.set_path(path.clone()));
             let update = state::with(|s| s.open(sizes));
             window.set_doc_title(title.into());

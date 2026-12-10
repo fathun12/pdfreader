@@ -14,7 +14,6 @@ pub(crate) struct Stale {
 pub struct Plan {
     pub(crate) writes: Vec<Annotation>,
     pub(crate) drops: Vec<Stale>,
-    pub(crate) edits: u64,
 }
 
 /// Anotasi yang baru ditulis beserta objeknya di file.

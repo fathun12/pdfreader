@@ -4,6 +4,7 @@ mod ink;
 mod notes;
 mod persist;
 mod select;
+mod undo;
 
 pub use persist::Job;
 
@@ -105,6 +106,9 @@ pub struct State {
     path: Option<PathBuf>,
     saving: bool,
     job: Option<Job>,
+    stamp: annot::Stamp,
+    ready: bool,
+    drafted: u64,
 }
 
 thread_local! {
@@ -154,6 +158,9 @@ impl State {
             path: None,
             saving: false,
             job: None,
+            stamp: annot::Stamp::default(),
+            ready: false,
+            drafted: 0,
         }
     }
 

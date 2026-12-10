@@ -26,6 +26,7 @@ impl State {
         match self.tool {
             Tool::Pen => self.pen = self.start_pen(x, y),
             Tool::Eraser => {
+                self.store.begin();
                 self.erasing = None;
                 self.erase_to(x, y);
             }
@@ -109,6 +110,7 @@ impl State {
             strokes: vec![points],
             width: WIDTHS[self.pen_width],
         };
+        self.store.begin();
         self.store.add(pen.page, kind, INKS[self.ink_color].1);
         self.recompose(pen.page);
     }

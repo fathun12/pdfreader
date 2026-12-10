@@ -1,5 +1,6 @@
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+
+use annot::{Draft, Snapshot, Stamp};
 
 use super::{State, Update};
 
@@ -12,9 +13,16 @@ pub struct Job {
 
 impl State {
     pub fn set_path(&mut self, path: PathBuf) {
+        self.stamp = Stamp::of(&path);
         self.path = Some(path);
         self.saving = false;
         self.job = None;
+        self.ready = false;
+        self.drafted = 0;
+    }
+
+    pub fn is_current(&self, path: &Path) -> bool {
+        self.path.as_deref() == Some(path)
     }
 
     pub fn suggested_name(&self) -> String {
@@ -26,40 +34,62 @@ impl State {
 
     /// Anotasi dari file. Diabaikan bila dokumen sudah berganti.
     pub fn import(&mut self, path: &Path, found: Vec<annot::Found>) -> Update {
-        if self.path.as_deref() != Some(path) {
-            return self.steady();
+        if self.is_current(path) {
+            for item in found {
+                self.store.import(item);
+            }
+            self.redraw();
         }
-        let pages: BTreeSet<usize> = found.iter().map(|f| f.page).collect();
-        for item in found {
-            self.store.import(item);
-        }
-        for page in pages {
-            self.recompose(page);
-        }
-        self.refresh_comments();
-        self.refresh_overlay();
         self.steady()
     }
 
-    /// `dest` None = simpan ke file yang sama. Mengembalikan false bila tidak ada yang dikerjakan.
-    pub fn begin_save(&mut self, dest: Option<PathBuf>) -> bool {
-        let Some(src) = self.path.clone() else {
-            return false;
-        };
-        if self.saving {
-            return false;
+    pub fn restore(&mut self, snapshot: Snapshot) -> Update {
+        self.store.restore(snapshot);
+        self.picked = None;
+        self.edit = None;
+        self.redraw();
+        self.steady()
+    }
+
+    /// Draft baru boleh ditulis setelah draft lama diputuskan nasibnya.
+    pub fn draft_ready(&mut self, path: &Path) {
+        if self.is_current(path) {
+            self.ready = true;
         }
+    }
+
+    /// Draft yang perlu ditulis; None di dalam pasangan berarti draft dihapus.
+    pub fn take_draft(&mut self) -> Option<(PathBuf, Option<Draft>)> {
+        let revision = self.store.revision();
+        if !self.ready || revision == self.drafted {
+            return None;
+        }
+        let path = self.path.clone()?;
+        self.drafted = revision;
+        let draft = self.store.dirty().then(|| Draft {
+            stamp: self.stamp,
+            snapshot: self.store.snapshot(),
+        });
+        Some((path, draft))
+    }
+
+    /// `dest` None = simpan ke file yang sama.
+    pub fn begin_save(&mut self, dest: Option<PathBuf>) -> Update {
+        self.close_editor(true);
+        let Some(src) = self.path.clone() else {
+            return self.steady();
+        };
         let dest = dest.unwrap_or_else(|| src.clone());
         let plan = self.store.plan();
-        if plan.is_empty() && dest == src {
-            return false;
+        if self.saving || (plan.is_empty() && dest == src) {
+            return self.steady();
         }
         self.job = Some(Job { src, dest, plan });
         self.saving = true;
         if let Some(worker) = &self.worker {
             worker.detach();
         }
-        true
+        self.steady()
     }
 
     pub fn take_job(&mut self) -> Option<Job> {
@@ -68,6 +98,7 @@ impl State {
 
     pub fn finish_save(&mut self, job: &Job, saved: &[annot::Saved]) -> Update {
         self.store.mark_saved(&job.plan, saved);
+        self.stamp = Stamp::of(&job.dest);
         self.path = Some(job.dest.clone());
         self.saving = false;
         self.reattach(job.dest.clone());
@@ -78,6 +109,15 @@ impl State {
         self.saving = false;
         self.reattach(src.to_path_buf());
         self.steady()
+    }
+
+    fn redraw(&mut self) {
+        let pages: Vec<usize> = self.bitmaps.keys().copied().collect();
+        for page in pages {
+            self.recompose(page);
+        }
+        self.refresh_comments();
+        self.refresh_overlay();
     }
 
     fn reattach(&mut self, path: PathBuf) {

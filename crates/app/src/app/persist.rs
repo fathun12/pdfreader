@@ -4,26 +4,37 @@ use std::thread;
 use slint::ComponentHandle;
 
 use super::{apply, file_name, MainWindow};
+use crate::autosave;
 use crate::state::{self, Job};
 
 pub fn wire(window: &MainWindow) {
-    window.on_save(|| start(false));
-    window.on_save_as(|| start(true));
+    let weak = window.as_weak();
+    window.on_save(move || {
+        if let Some(window) = weak.upgrade() {
+            start(&window, false);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_save_as(move || {
+        if let Some(window) = weak.upgrade() {
+            start(&window, true);
+        }
+    });
 }
 
-/// Anotasi yang sudah ada di file dibaca di thread sendiri, lalu masuk ke store.
+/// Anotasi file dan draft pemulihan dibaca di thread sendiri.
 pub fn load(window: &MainWindow, path: PathBuf) {
     let weak = window.as_weak();
     thread::spawn(move || {
-        let Ok(found) = annot::load(&path) else {
-            return;
-        };
-        if found.is_empty() {
-            return;
-        }
+        let found = annot::load(&path).unwrap_or_default();
+        let draft = autosave::read(&path);
         let _ = weak.upgrade_in_event_loop(move |window| {
             let update = state::with(|s| s.import(&path, found));
             apply(&window, &update);
+            if let Some(draft) = draft {
+                recover(&window, &path, draft);
+            }
+            state::with(|s| s.draft_ready(&path));
         });
     });
 }
@@ -40,7 +51,36 @@ pub fn run(window: &MainWindow) {
     });
 }
 
-fn start(ask: bool) {
+fn recover(window: &MainWindow, path: &Path, draft: annot::Draft) {
+    if !state::with(|s| s.is_current(path)) {
+        return;
+    }
+    if draft.stamp != annot::Stamp::of(path) {
+        if let Some(kept) = autosave::set_aside(path) {
+            let _ = rfd::MessageDialog::new()
+                .set_title("Draft tidak dipulihkan")
+                .set_description(format!(
+                    "File berubah sejak draft dibuat. Draft disimpan di {}",
+                    kept.display()
+                ))
+                .show();
+        }
+        return;
+    }
+    let answer = rfd::MessageDialog::new()
+        .set_title("Pulihkan draft")
+        .set_description("Ada perubahan yang belum disimpan. Pulihkan?")
+        .set_buttons(rfd::MessageButtons::YesNo)
+        .show();
+    if answer == rfd::MessageDialogResult::Yes {
+        let update = state::with(|s| s.restore(draft.snapshot));
+        apply(window, &update);
+    } else {
+        autosave::remove(path);
+    }
+}
+
+fn start(window: &MainWindow, ask: bool) {
     let dest = if ask {
         match pick() {
             Some(path) => Some(path),
@@ -49,7 +89,8 @@ fn start(ask: bool) {
     } else {
         None
     };
-    state::with(|s| s.begin_save(dest));
+    let update = state::with(|s| s.begin_save(dest));
+    apply(window, &update);
 }
 
 fn pick() -> Option<PathBuf> {
@@ -68,6 +109,10 @@ fn finish(window: &MainWindow, job: &Job, result: Result<Vec<annot::Saved>, Stri
     match result {
         Ok(saved) => {
             let update = state::with(|s| s.finish_save(job, &saved));
+            if job.src != job.dest {
+                autosave::remove(&job.src);
+            }
+            autosave::tick();
             window.set_doc_title(title(&job.dest, update.page_count).into());
             apply(window, &update);
         }

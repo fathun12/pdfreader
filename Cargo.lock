@@ -226,6 +226,8 @@ name = "annot"
 version = "0.1.0"
 dependencies = [
  "lopdf",
+ "serde",
+ "serde_json",
  "thiserror 2.0.21",
 ]
 

@@ -1,3 +1,5 @@
+use serde::{Deserialize, Serialize};
+
 pub type Rgb = [u8; 3];
 
 /// Nomor objek dan generasi di file PDF.
@@ -7,7 +9,7 @@ pub type ObjRef = (u32, u16);
 pub const NOTE_SIZE: f32 = 20.0;
 
 /// Kotak di ruang PDF: point, asal kiri-bawah halaman.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Quad {
     pub left: f32,
     pub bottom: f32,
@@ -15,7 +17,7 @@ pub struct Quad {
     pub top: f32,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Kind {
     Highlight {
         quads: Vec<Quad>,
@@ -72,7 +74,7 @@ fn ink_bounds(strokes: &[Vec<[f32; 2]>], width: f32) -> Vec<Quad> {
     }]
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Annotation {
     pub id: u64,
     /// Halaman dari 0.
@@ -84,8 +86,4 @@ pub struct Annotation {
     pub created: u64,
     pub modified: u64,
     pub note: Option<String>,
-    /// Objek anotasi ini di file; None bila belum pernah disimpan.
-    pub origin: Option<ObjRef>,
-    /// Belum sama dengan isi file.
-    pub dirty: bool,
 }

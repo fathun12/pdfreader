@@ -6,6 +6,7 @@ export component TopBar inherits Rectangle {
     callback open-file();
     callback save();
     callback save-as();
+    callback search();
     in property <bool> dirty;
 
     height: Theme.topbar-height;
@@ -32,7 +33,13 @@ export component TopBar inherits Rectangle {
             }
         }
         Rectangle { }
-        IconButton { icon: Icons.search; tip: "Cari"; }
+        IconButton {
+            icon: Icons.search;
+            tip: "Cari";
+            clicked => {
+                root.search();
+            }
+        }
         IconButton {
             icon: Icons.save;
             tip: "Simpan";

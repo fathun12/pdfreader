@@ -1,6 +1,8 @@
 mod appearance;
+mod draft;
 mod error;
 mod geometry;
+mod history;
 mod model;
 mod page;
 mod plan;
@@ -8,10 +10,11 @@ mod reader;
 mod store;
 mod writer;
 
+pub use draft::{Draft, Stamp};
 pub use error::Error;
 pub use geometry::{from_view, to_view};
 pub use model::{Annotation, Kind, ObjRef, Quad, Rgb, NOTE_SIZE};
 pub use plan::{Plan, Saved};
 pub use reader::{load, Found};
-pub use store::Store;
+pub use store::{Snapshot, Store};
 pub use writer::save;

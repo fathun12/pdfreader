@@ -48,6 +48,7 @@ impl State {
             .picked_annotation()
             .and_then(|a| draw::palette(&a.kind).get(index))
             .map(|p| p.1);
+        self.store.begin();
         let page = self
             .picked
             .zip(color)
@@ -61,6 +62,7 @@ impl State {
 
     pub fn delete_picked(&mut self) -> Update {
         if let Some(id) = self.picked {
+            self.store.begin();
             self.remove_annotation(id);
         }
         self.steady()
@@ -86,6 +88,7 @@ impl State {
         let (start, end) = self.selection.range()?;
         let mut first = None;
         let mut touched = Vec::new();
+        self.store.begin();
         for page in start.page..=end.page {
             let Some(&(_, height)) = self.sizes.get(page) else {
                 continue;

@@ -1,38 +1,68 @@
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::model::{Annotation, Kind, Rgb};
+use serde::{Deserialize, Serialize};
+
+use crate::history::{History, States};
+use crate::model::{Annotation, Kind, ObjRef, Rgb};
 use crate::plan::{Plan, Saved, Stale};
 use crate::reader::Found;
 
+/// Anotasi sebagaimana tertulis di file.
+#[derive(Clone, Serialize, Deserialize)]
+struct Filed {
+    origin: ObjRef,
+    annotation: Annotation,
+}
+
+/// Isi store untuk draft pemulihan.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Snapshot {
+    items: Vec<Annotation>,
+    file: Vec<Filed>,
+    last_id: u64,
+}
+
 #[derive(Default)]
 pub struct Store {
+    /// Urut id; yang terakhir digambar paling atas.
     items: Vec<Annotation>,
+    file: BTreeMap<u64, Filed>,
     last_id: u64,
-    removed: Vec<Stale>,
-    edits: u64,
+    revision: u64,
+    history: History,
 }
 
 impl Store {
     pub fn add(&mut self, page: usize, kind: Kind, color: Rgb) -> u64 {
-        self.edits += 1;
-        let found = Found {
-            page,
-            kind,
-            color,
-            author: String::new(),
-            note: None,
-            origin: None,
-        };
-        self.push(found, true)
+        let item = self.create(page, kind, color, String::new(), None);
+        let id = item.id;
+        self.history.record(id, None, Some(item.clone()));
+        self.put(id, Some(item));
+        id
     }
 
-    /// Anotasi dari file: bersih sampai diubah.
-    pub fn import(&mut self, found: Found) -> u64 {
-        self.push(found, false)
+    /// Anotasi dari file: tidak masuk riwayat dan belum dianggap berubah.
+    pub fn import(&mut self, found: Found) {
+        let item = self.create(
+            found.page,
+            found.kind,
+            found.color,
+            found.author,
+            found.note,
+        );
+        if let Some(origin) = found.origin {
+            let filed = Filed {
+                origin,
+                annotation: item.clone(),
+            };
+            self.file.insert(item.id, filed);
+        }
+        self.items.push(item);
     }
 
     pub fn get(&self, id: u64) -> Option<&Annotation> {
-        self.items.iter().find(|a| a.id == id)
+        self.items.get(self.index(id).ok()?)
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &Annotation> {
@@ -40,36 +70,20 @@ impl Store {
     }
 
     pub fn remove(&mut self, id: u64) -> Option<Annotation> {
-        let index = self.items.iter().position(|a| a.id == id)?;
-        let item = self.items.remove(index);
-        self.edits += 1;
-        if let Some(origin) = item.origin {
-            self.removed.push(Stale {
-                page: item.page,
-                origin,
-            });
-        }
+        let item = self.get(id)?.clone();
+        self.history.record(id, Some(item.clone()), None);
+        self.put(id, None);
         Some(item)
     }
 
-    /// Mengembalikan halaman anotasi yang diubah.
+    /// Mengembalikan halaman anotasi bila warnanya berubah.
     pub fn set_color(&mut self, id: u64, color: Rgb) -> Option<usize> {
-        let item = self.items.iter_mut().find(|a| a.id == id)?;
-        item.color = color;
-        item.modified = now();
-        item.dirty = true;
-        self.edits += 1;
-        Some(item.page)
+        self.change(id, |a| a.color = color)
     }
 
-    /// Mengembalikan halaman anotasi yang diubah.
+    /// Mengembalikan halaman anotasi bila komentarnya berubah.
     pub fn set_note(&mut self, id: u64, note: Option<String>) -> Option<usize> {
-        let item = self.items.iter_mut().find(|a| a.id == id)?;
-        item.note = note;
-        item.modified = now();
-        item.dirty = true;
-        self.edits += 1;
-        Some(item.page)
+        self.change(id, |a| a.note = note)
     }
 
     /// Anotasi teratas (terakhir dibuat) di titik ruang PDF.
@@ -93,62 +107,154 @@ impl Store {
         self.items.iter().filter(move |a| a.page == page)
     }
 
+    /// Perubahan berikutnya menjadi satu langkah undo baru.
+    pub fn begin(&mut self) {
+        self.history.begin();
+    }
+
+    /// Mengembalikan halaman yang perlu digambar ulang.
+    pub fn undo(&mut self) -> BTreeSet<usize> {
+        let states = self.history.undo();
+        self.apply(states)
+    }
+
+    pub fn redo(&mut self) -> BTreeSet<usize> {
+        let states = self.history.redo();
+        self.apply(states)
+    }
+
+    /// Naik setiap kali isi atau status simpan berubah.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
     /// Ada perubahan yang belum ada di file.
     pub fn dirty(&self) -> bool {
-        !self.removed.is_empty() || self.items.iter().any(|a| a.dirty)
+        self.items.iter().any(|a| !self.in_file(a))
+            || self.file.keys().any(|&id| self.index(id).is_err())
     }
 
     pub fn plan(&self) -> Plan {
-        let writes: Vec<Annotation> = self.items.iter().filter(|a| a.dirty).cloned().collect();
-        let mut drops = self.removed.clone();
-        drops.extend(writes.iter().filter_map(|a| {
-            a.origin.map(|origin| Stale {
-                page: a.page,
-                origin,
+        let writes = self
+            .items
+            .iter()
+            .filter(|a| !self.in_file(a))
+            .cloned()
+            .collect();
+        let drops = self
+            .file
+            .values()
+            .filter(|f| self.get(f.annotation.id) != Some(&f.annotation))
+            .map(|f| Stale {
+                page: f.annotation.page,
+                origin: f.origin,
             })
-        }));
-        Plan {
-            writes,
-            drops,
-            edits: self.edits,
-        }
+            .collect();
+        Plan { writes, drops }
     }
 
-    /// Dipanggil setelah `save` berhasil. Bila store berubah selama menyimpan,
-    /// anotasi tetap kotor dan ditulis lagi pada simpan berikutnya.
+    /// Dipanggil setelah `save` berhasil.
     pub fn mark_saved(&mut self, plan: &Plan, saved: &[Saved]) {
-        let unchanged = self.edits == plan.edits;
+        self.file.retain(|_, f| !plan.drops_origin(f.origin));
         for s in saved {
-            match self.items.iter_mut().find(|a| a.id == s.id) {
-                Some(item) => {
-                    item.origin = Some(s.origin);
-                    item.dirty = item.dirty && !unchanged;
-                }
-                None => self.removed.push(Stale {
-                    page: s.page,
+            if let Some(a) = plan.writes.iter().find(|a| a.id == s.id) {
+                let filed = Filed {
                     origin: s.origin,
-                }),
+                    annotation: a.clone(),
+                };
+                self.file.insert(s.id, filed);
             }
         }
-        self.removed.retain(|r| !plan.drops_origin(r.origin));
+        self.revision += 1;
     }
 
-    fn push(&mut self, found: Found, dirty: bool) -> u64 {
+    pub fn snapshot(&self) -> Snapshot {
+        Snapshot {
+            items: self.items.clone(),
+            file: self.file.values().cloned().collect(),
+            last_id: self.last_id,
+        }
+    }
+
+    pub fn restore(&mut self, snapshot: Snapshot) {
+        self.items = snapshot.items;
+        self.file = snapshot
+            .file
+            .into_iter()
+            .map(|f| (f.annotation.id, f))
+            .collect();
+        self.last_id = snapshot.last_id;
+        self.history = History::default();
+        self.revision += 1;
+    }
+
+    fn create(
+        &mut self,
+        page: usize,
+        kind: Kind,
+        color: Rgb,
+        author: String,
+        note: Option<String>,
+    ) -> Annotation {
         let now = now();
         self.last_id += 1;
-        self.items.push(Annotation {
+        Annotation {
             id: self.last_id,
-            page: found.page,
-            kind: found.kind,
-            color: found.color,
-            author: found.author,
+            page,
+            kind,
+            color,
+            author,
             created: now,
             modified: now,
-            note: found.note,
-            origin: found.origin,
-            dirty,
-        });
-        self.last_id
+            note,
+        }
+    }
+
+    fn change(&mut self, id: u64, edit: impl FnOnce(&mut Annotation)) -> Option<usize> {
+        let before = self.get(id)?.clone();
+        let mut after = before.clone();
+        edit(&mut after);
+        if after == before {
+            return None;
+        }
+        after.modified = now();
+        let page = after.page;
+        self.history.record(id, Some(before), Some(after.clone()));
+        self.put(id, Some(after));
+        Some(page)
+    }
+
+    fn apply(&mut self, states: States) -> BTreeSet<usize> {
+        states
+            .into_iter()
+            .filter_map(|(id, state)| self.put(id, state))
+            .collect()
+    }
+
+    fn put(&mut self, id: u64, state: Option<Annotation>) -> Option<usize> {
+        self.revision += 1;
+        match (self.index(id), state) {
+            (Ok(i), Some(a)) => {
+                let page = a.page;
+                self.items[i] = a;
+                Some(page)
+            }
+            (Err(i), Some(a)) => {
+                let page = a.page;
+                self.items.insert(i, a);
+                Some(page)
+            }
+            (Ok(i), None) => Some(self.items.remove(i).page),
+            (Err(_), None) => None,
+        }
+    }
+
+    fn index(&self, id: u64) -> Result<usize, usize> {
+        self.items.binary_search_by_key(&id, |a| a.id)
+    }
+
+    fn in_file(&self, a: &Annotation) -> bool {
+        self.file.get(&a.id).is_some_and(|f| f.annotation == *a)
     }
 }
 

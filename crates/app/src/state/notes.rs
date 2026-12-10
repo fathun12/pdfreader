@@ -53,6 +53,7 @@ impl State {
         };
         let half = NOTE_SIZE / 2.0;
         let point = [px - half, height - py + half];
+        self.store.begin();
         let id = self
             .store
             .add(page, Kind::Note { point }, PALETTE[self.color].1);
@@ -104,6 +105,9 @@ impl State {
     /// Catatan dihapus utuh; pada sorotan/garis bawah hanya komentarnya yang dihapus.
     pub fn note_remove(&mut self) -> Update {
         if let Some(edit) = self.edit.take() {
+            if !edit.fresh {
+                self.store.begin();
+            }
             let sticky = self
                 .store
                 .get(edit.id)
@@ -121,6 +125,9 @@ impl State {
     pub(super) fn close_editor(&mut self, save: bool) {
         let Some(edit) = self.edit.take() else { return };
         let text = edit.draft.trim();
+        if !edit.fresh {
+            self.store.begin();
+        }
         if save {
             self.store
                 .set_note(edit.id, (!text.is_empty()).then(|| text.to_string()));
