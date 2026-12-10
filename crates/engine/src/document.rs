@@ -77,21 +77,12 @@ impl Document {
         Ok((render_page(&page, width)?, points))
     }
 
-    /// Halaman (dari 0) yang tidak punya lapisan teks, yaitu hasil scan.
-    pub fn textless(&self) -> Vec<usize> {
-        let pages = self.inner.pages();
-        (0..pages.len())
-            .filter(|&i| {
-                let Ok(page) = pages.get(i) else {
-                    return false;
-                };
-                let Ok(text) = page.text() else {
-                    return false;
-                };
-                text.all().trim().is_empty()
-            })
-            .filter_map(|i| usize::try_from(i).ok())
-            .collect()
+    /// Halaman tanpa lapisan teks, yaitu hasil scan.
+    pub fn is_textless(&self, index: i32) -> bool {
+        let Ok(page) = self.inner.pages().get(index) else {
+            return false;
+        };
+        page.text().is_ok_and(|text| text.all().trim().is_empty())
     }
 
     pub fn outline(&self) -> Vec<OutlineEntry> {

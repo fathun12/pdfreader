@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender, TryRecvError};
 use std::sync::Arc;
@@ -65,6 +66,13 @@ pub enum Event {
     Detached,
 }
 
+/// Pengecekan halaman scan, satu halaman per langkah.
+#[derive(Default)]
+struct TextScan {
+    next: i32,
+    found: Vec<usize>,
+}
+
 #[derive(Clone)]
 pub struct Worker {
     tx: Sender<Command>,
@@ -127,38 +135,49 @@ impl Worker {
     }
 }
 
+// Perintah selalu didahulukan. Saat antrean perintah kosong, dikerjakan satu
+// langkah: render, lalu cek halaman scan, lalu cari.
 fn run(rx: &Receiver<Command>, emit: &dyn Fn(Event)) {
     let engine = Engine::load();
     let mut doc: Option<Document> = None;
     let mut cache = PageCache::new(CACHE_BYTES);
+    let mut queue: VecDeque<(i32, u32)> = VecDeque::new();
+    let mut scan: Option<TextScan> = None;
     let mut job: Option<Job> = None;
-    let mut pending: Option<Command> = None;
     let mut loaded: Option<PathBuf> = None;
     loop {
-        let command = match pending.take() {
-            Some(command) => command,
-            None => match next_command(rx, job.is_some()) {
-                Ok(Some(command)) => command,
-                Ok(None) => {
-                    job = job.and_then(|j| advance(doc.as_ref(), j, emit));
-                    continue;
+        let busy = !queue.is_empty() || (doc.is_some() && (scan.is_some() || job.is_some()));
+        let command = match next_command(rx, busy) {
+            Ok(command) => command,
+            Err(()) => return,
+        };
+        let Some(command) = command else {
+            if let Some((page, width)) = queue.pop_front() {
+                if let Some(open) = &doc {
+                    render(open, &mut cache, page, width, emit);
                 }
-                Err(()) => return,
-            },
+            } else if let Some(open) = &doc {
+                match scan.take() {
+                    Some(task) => scan = step_scan(open, task, emit),
+                    None => job = job.and_then(|j| advance(doc.as_ref(), j, emit)),
+                }
+            }
+            continue;
         };
         match command {
             Command::Open(path) => {
                 cache.clear();
+                queue.clear();
+                scan = None;
                 job = None;
                 doc = open(&engine, &path, emit);
                 loaded = doc.as_ref().map(|_| path);
             }
-            Command::Render(pages) => {
-                pending = render(doc.as_ref(), &mut cache, &pages, rx, emit);
-            }
+            Command::Render(pages) => queue = pages.into(),
             Command::Search(query) => job = start_search(doc.as_ref(), &query),
             Command::Detach => {
                 doc = None;
+                queue.clear();
                 job = None;
                 loaded = None;
                 emit(Event::Detached);
@@ -167,10 +186,7 @@ fn run(rx: &Receiver<Command>, emit: &dyn Fn(Event)) {
                 doc = reopen(&engine, &path, emit);
                 loaded = doc.as_ref().map(|_| path);
             }
-            Command::Textless => {
-                let pages = doc.as_ref().map(Document::textless).unwrap_or_default();
-                emit(Event::Textless(pages));
-            }
+            Command::Textless => scan = Some(TextScan::default()),
             Command::Capture {
                 path,
                 page,
@@ -195,9 +211,9 @@ fn run(rx: &Receiver<Command>, emit: &dyn Fn(Event)) {
     }
 }
 
-// Saat ada pencarian berjalan, antrean kosong berarti `Ok(None)`: lanjutkan pencarian.
-fn next_command(rx: &Receiver<Command>, searching: bool) -> Result<Option<Command>, ()> {
-    if !searching {
+// Saat masih ada pekerjaan, antrean kosong berarti `Ok(None)`: lanjutkan pekerjaan.
+fn next_command(rx: &Receiver<Command>, busy: bool) -> Result<Option<Command>, ()> {
+    if !busy {
         return rx.recv().map(Some).map_err(|_| ());
     }
     match rx.try_recv() {
@@ -278,41 +294,41 @@ fn advance(doc: Option<&Document>, mut job: Job, emit: &dyn Fn(Event)) -> Option
     }
 }
 
-// Mengembalikan perintah baru bila datang di tengah jalan: sisa daftar lama dibuang.
-fn render(
-    doc: Option<&Document>,
-    cache: &mut PageCache,
-    pages: &[(i32, u32)],
-    rx: &Receiver<Command>,
-    emit: &dyn Fn(Event),
-) -> Option<Command> {
-    let doc = doc?;
-    for &(page, width) in pages {
-        if let Ok(command) = rx.try_recv() {
-            return Some(command);
-        }
-        let bitmap = match cache.get((page, width)) {
-            Some(hit) => hit,
-            None => match doc.render(page, width) {
-                Ok(bitmap) => {
-                    let bitmap = Arc::new(bitmap);
-                    cache.insert((page, width), Arc::clone(&bitmap));
-                    bitmap
-                }
-                Err(e) => {
-                    emit(Event::PageFailed {
-                        page,
-                        message: e.to_string(),
-                    });
-                    continue;
-                }
-            },
-        };
-        emit(Event::Rendered {
-            page,
-            width,
-            bitmap,
-        });
+fn step_scan(doc: &Document, mut scan: TextScan, emit: &dyn Fn(Event)) -> Option<TextScan> {
+    if scan.next >= doc.page_count() {
+        emit(Event::Textless(scan.found));
+        return None;
     }
-    None
+    if doc.is_textless(scan.next) {
+        if let Ok(page) = usize::try_from(scan.next) {
+            scan.found.push(page);
+        }
+    }
+    scan.next += 1;
+    Some(scan)
+}
+
+fn render(doc: &Document, cache: &mut PageCache, page: i32, width: u32, emit: &dyn Fn(Event)) {
+    let bitmap = match cache.get((page, width)) {
+        Some(hit) => hit,
+        None => match doc.render(page, width) {
+            Ok(bitmap) => {
+                let bitmap = Arc::new(bitmap);
+                cache.insert((page, width), Arc::clone(&bitmap));
+                bitmap
+            }
+            Err(e) => {
+                emit(Event::PageFailed {
+                    page,
+                    message: e.to_string(),
+                });
+                return;
+            }
+        },
+    };
+    emit(Event::Rendered {
+        page,
+        width,
+        bitmap,
+    });
 }
