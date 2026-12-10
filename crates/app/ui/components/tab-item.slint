@@ -1,0 +1,76 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+
+export struct TabRow {
+    title: string,
+    dirty: bool,
+    active: bool,
+}
+
+export component TabItem inherits Rectangle {
+    in property <string> title;
+    in property <bool> active;
+    in property <bool> dirty;
+    callback picked();
+    callback closed();
+
+    height: 32px;
+    border-radius: Theme.radius-md;
+    background: root.active ? Theme.accent-soft : body.has-hover ? Theme.hover : transparent;
+    animate background {
+        duration: Theme.dur-fast;
+        easing: ease-out;
+    }
+
+    body := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.picked();
+        }
+    }
+
+    Text {
+        x: 12px;
+        width: parent.width - 12px - 34px;
+        height: parent.height;
+        text: root.title;
+        overflow: elide;
+        vertical-alignment: center;
+        font-size: 13px;
+        color: root.active ? Theme.accent : Theme.text;
+    }
+
+    Rectangle {
+        x: parent.width - self.width - 4px;
+        y: (parent.height - self.height) / 2;
+        width: 24px;
+        height: 24px;
+        border-radius: Theme.radius-sm;
+        background: closer.has-hover ? Theme.hover : transparent;
+
+        if root.dirty && !body.has-hover && !closer.has-hover: Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 8px;
+            height: 8px;
+            border-radius: 4px;
+            background: Theme.accent;
+        }
+
+        if !root.dirty || body.has-hover || closer.has-hover: Image {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 14px;
+            height: 14px;
+            source: Icons.close;
+            colorize: Theme.text-muted;
+        }
+
+        closer := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.closed();
+            }
+        }
+    }
+}

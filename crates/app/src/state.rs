@@ -3,12 +3,16 @@ mod hits;
 mod ink;
 mod notes;
 mod persist;
+mod prefs;
 mod scan_results;
 mod scans;
 mod select;
+mod tabs;
 mod undo;
 
 pub use persist::Job;
+use prefs::Prefs;
+use tabs::Tabs;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -21,7 +25,7 @@ use std::time::Duration;
 use engine::{PageBitmap, PageSize, PageText, Worker};
 use slint::{Image, Model, ModelRc, Timer, TimerMode, VecModel};
 
-use crate::app::{CommentItem, OverlayItem, PageItem, ThumbItem};
+use crate::app::{CommentItem, OverlayItem, PageItem, RecentItem, TabRow, ThumbItem};
 use crate::find::Find;
 use crate::layout::{self, Layout, MARGIN_Y, MAX_SCALE, MIN_SCALE};
 use crate::outline::Outline;
@@ -113,6 +117,8 @@ pub struct State {
     ready: bool,
     drafted: u64,
     scans: Scans,
+    tabs: Tabs,
+    prefs: Prefs,
 }
 
 thread_local! {
@@ -166,6 +172,8 @@ impl State {
             ready: false,
             drafted: 0,
             scans: Scans::default(),
+            tabs: Tabs::default(),
+            prefs: Prefs::default(),
         }
     }
 
@@ -177,7 +185,7 @@ impl State {
         ModelRc::from(Rc::clone(&self.model))
     }
 
-    pub fn open_file(&self, path: PathBuf) {
+    pub(super) fn request_open(&self, path: PathBuf) {
         if let Some(worker) = &self.worker {
             worker.open(path);
         }
@@ -355,6 +363,7 @@ impl State {
     }
 
     fn steady(&self) -> Update {
+        self.sync_tabs();
         let (page, _) = self.layout.locate(self.view.top + self.view.height / 2.0);
         Update {
             total: self.layout.total(),

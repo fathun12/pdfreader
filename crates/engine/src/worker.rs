@@ -44,7 +44,10 @@ pub enum Event {
         page: i32,
         message: String,
     },
-    OpenFailed(String),
+    OpenFailed {
+        path: PathBuf,
+        message: String,
+    },
     SearchHits {
         query: String,
         hits: Vec<Hit>,
@@ -224,7 +227,10 @@ fn open(engine: &Result<Engine, Error>, path: &Path, emit: &dyn Fn(Event)) -> Op
             Some(doc)
         }
         Err(message) => {
-            emit(Event::OpenFailed(message));
+            emit(Event::OpenFailed {
+                path: path.to_path_buf(),
+                message,
+            });
             None
         }
     }
@@ -238,7 +244,10 @@ fn reopen(engine: &Result<Engine, Error>, path: &Path, emit: &dyn Fn(Event)) -> 
     match opened {
         Ok(doc) => Some(doc),
         Err(message) => {
-            emit(Event::OpenFailed(message));
+            emit(Event::OpenFailed {
+                path: path.to_path_buf(),
+                message,
+            });
             None
         }
     }

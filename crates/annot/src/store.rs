@@ -30,12 +30,14 @@ pub struct Store {
     file: BTreeMap<u64, Filed>,
     last_id: u64,
     revision: u64,
+    author: String,
     history: History,
 }
 
 impl Store {
     pub fn add(&mut self, page: usize, kind: Kind, color: Rgb) -> u64 {
-        let item = self.create(page, kind, color, String::new(), None);
+        let author = self.author.clone();
+        let item = self.create(page, kind, color, author, None);
         let id = item.id;
         self.history.record(id, None, Some(item.clone()));
         self.put(id, Some(item));
@@ -59,6 +61,11 @@ impl Store {
             self.file.insert(item.id, filed);
         }
         self.items.push(item);
+    }
+
+    /// Penulis untuk anotasi yang dibuat berikutnya.
+    pub fn set_author(&mut self, author: String) {
+        self.author = author;
     }
 
     pub fn get(&self, id: u64) -> Option<&Annotation> {

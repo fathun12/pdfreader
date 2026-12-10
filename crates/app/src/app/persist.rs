@@ -29,6 +29,12 @@ pub fn load(window: &MainWindow, path: PathBuf) {
         let found = annot::load(&path).unwrap_or_default();
         let draft = autosave::read(&path);
         let _ = weak.upgrade_in_event_loop(move |window| {
+            if let Some(snapshot) = state::with(|s| s.take_parked(&path)) {
+                let update = state::with(|s| s.restore(snapshot));
+                apply(&window, &update);
+                state::with(|s| s.draft_ready(&path));
+                return;
+            }
             let update = state::with(|s| s.import(&path, found));
             apply(&window, &update);
             if let Some(draft) = draft {

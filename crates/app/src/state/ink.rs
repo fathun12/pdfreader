@@ -10,12 +10,14 @@ impl State {
     pub fn set_ink_color(&mut self, index: usize) {
         if index < INKS.len() {
             self.ink_color = index;
+            self.tweak(|s| s.ink = index);
         }
     }
 
     pub fn set_width(&mut self, index: usize) {
         if index < WIDTHS.len() {
             self.pen_width = index;
+            self.tweak(|s| s.width = index);
         }
     }
 

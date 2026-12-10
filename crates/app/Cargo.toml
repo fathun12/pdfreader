@@ -9,6 +9,8 @@ arboard = { version = "3.7.0", default-features = false }
 engine = { version = "0.1.0", path = "../engine" }
 ocr = { version = "0.1.0", path = "../ocr" }
 rfd = "0.18.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 slint = "1.19.1"
 tiny-skia = "0.12.0"
 

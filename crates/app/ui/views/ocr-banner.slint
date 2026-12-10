@@ -2,34 +2,7 @@ import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Pill } from "../components/pill.slint";
 import { IconButton } from "../components/icon-button.slint";
-
-component Chip inherits Rectangle {
-    in property <string> label;
-    in property <bool> active;
-    callback clicked();
-
-    width: caption.preferred-width + 20px;
-    height: 28px;
-    border-radius: Theme.radius-sm;
-    border-width: 1px;
-    border-color: root.active ? Theme.accent : Theme.line;
-    background: root.active ? Theme.accent-soft : area.has-hover ? Theme.hover : transparent;
-
-    caption := Text {
-        x: 10px;
-        y: 6px;
-        text: root.label;
-        font-size: 12px;
-        color: root.active ? Theme.accent : Theme.text;
-    }
-
-    area := TouchArea {
-        mouse-cursor: pointer;
-        clicked => {
-            root.clicked();
-        }
-    }
-}
+import { Chip } from "../components/chip.slint";
 
 // Mode: offer (tawaran), running (progres), done (halaman sudah di-OCR), notice (pesan).
 export component OcrBanner inherits Pill {
@@ -37,6 +10,7 @@ export component OcrBanner inherits Pill {
     in property <string> message;
     in property <float> progress;
     in property <string> lang;
+    in property <string> default-lang;
     callback start(string);
     callback redo(string);
     callback cancel();
@@ -99,7 +73,7 @@ export component OcrBanner inherits Pill {
 
                 Chip {
                     label: "Latin";
-                    active: root.mode == "done" && root.lang == "latin";
+                    active: root.mode == "done" ? root.lang == "latin" : root.default-lang == "latin";
                     clicked => {
                         if root.mode == "offer" {
                             root.start("latin");
@@ -111,7 +85,7 @@ export component OcrBanner inherits Pill {
 
                 Chip {
                     label: "Arab";
-                    active: root.mode == "done" && root.lang == "arabic";
+                    active: root.mode == "done" ? root.lang == "arabic" : root.default-lang == "arabic";
                     clicked => {
                         if root.mode == "offer" {
                             root.start("arabic");

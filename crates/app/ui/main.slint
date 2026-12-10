@@ -4,7 +4,7 @@ import { Tooltip } from "components/tooltip.slint";
 import { TopBar } from "views/top-bar.slint";
 import { ToolPalette } from "views/tool-palette.slint";
 import { SideRail } from "views/side-rail.slint";
-import { EmptyState } from "views/empty-state.slint";
+import { EmptyState, RecentItem } from "views/empty-state.slint";
 import { PageList, PageItem, OverlayItem } from "views/page-list.slint";
 import { StatusPill } from "views/status-pill.slint";
 import { ThumbsPanel, ThumbItem } from "views/thumbs-panel.slint";
@@ -15,8 +15,10 @@ import { Popover } from "components/popover.slint";
 import { WidthChip } from "components/width-chip.slint";
 import { CommentsPanel, CommentItem } from "views/comments-panel.slint";
 import { OcrBanner } from "views/ocr-banner.slint";
+import { SettingsPanel } from "views/settings-panel.slint";
+import { TabRow } from "components/tab-item.slint";
 
-export { PageItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem }
+export { PageItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, RecentItem }
 
 export component MainWindow inherits Window {
     callback open-file();
@@ -97,6 +99,27 @@ export component MainWindow inherits Window {
     in-out property <int> width-index: 1;
     in property <bool> bar-ink;
     in property <bool> has-doc;
+    in property <[TabRow]> tabs;
+    callback tab-picked(int);
+    callback tab-closed(int);
+    in property <[RecentItem]> recent;
+    callback open-recent(int);
+    in-out property <string> theme-mode: "system";
+    in-out property <string> author;
+    in-out property <string> default-ocr: "latin";
+    callback theme-changed(string);
+    callback author-changed(string);
+    callback ocr-default-changed(string);
+
+    public function apply-theme(mode: string) {
+        root.theme-mode = mode;
+        Theme.dark = mode == "dark" || (mode == "system" && Palette.color-scheme == ColorScheme.dark);
+    }
+
+    function choose-theme(mode: string) {
+        root.apply-theme(mode);
+        root.theme-changed(mode);
+    }
     in property <string> doc-title;
     in property <string> error;
     in property <string> ocr-mode;
@@ -142,6 +165,19 @@ export component MainWindow inherits Window {
     VerticalLayout {
         TopBar {
             dirty: root.doc-dirty;
+            tabs: root.tabs;
+            tab-picked(index) => {
+                root.tab-picked(index);
+            }
+            tab-closed(index) => {
+                root.tab-closed(index);
+            }
+            settings => {
+                root.panel = root.panel == "settings" ? "" : "settings";
+            }
+            theme => {
+                root.choose-theme(Theme.dark ? "light" : "dark");
+            }
             open-file => {
                 root.open-file();
             }
@@ -159,6 +195,10 @@ export component MainWindow inherits Window {
             EmptyState {
                 visible: !root.has-doc;
                 error: root.error;
+                recent: root.recent;
+                open-recent(index) => {
+                    root.open-recent(index);
+                }
                 open-file => {
                     root.open-file();
                 }
@@ -374,6 +414,37 @@ export component MainWindow inherits Window {
                     root.find-pick(row);
                 }
             }
+            if root.panel == "settings": SettingsPanel {
+                x: parent.width - self.width - Theme.control - 36px;
+                y: 16px;
+                width: Theme.panel-width;
+                height: min(380px, max(parent.height - 84px, 120px));
+                theme: root.theme-mode;
+                author <=> root.author;
+                default-ocr: root.default-ocr;
+                swatches: root.swatches;
+                ink-swatches: root.ink-swatches;
+                color-index: root.color-index;
+                ink-index: root.ink-index;
+                theme-picked(mode) => {
+                    root.choose-theme(mode);
+                }
+                author-edited(text) => {
+                    root.author-changed(text);
+                }
+                color-picked(index) => {
+                    root.color-index = index;
+                    root.color-picked(index);
+                }
+                ink-picked(index) => {
+                    root.ink-index = index;
+                    root.ink-color-picked(index);
+                }
+                ocr-picked(id) => {
+                    root.default-ocr = id;
+                    root.ocr-default-changed(id);
+                }
+            }
             if root.panel == "comments" && root.has-doc: CommentsPanel {
                 x: parent.width - self.width - Theme.control - 36px;
                 y: 16px;
@@ -391,6 +462,7 @@ export component MainWindow inherits Window {
                 message: root.ocr-text;
                 progress: root.ocr-progress;
                 lang: root.ocr-lang;
+                default-lang: root.default-ocr;
                 start(id) => {
                     root.ocr-start(id);
                 }

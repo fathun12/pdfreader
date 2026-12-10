@@ -1,0 +1,189 @@
+import { Theme } from "../theme.slint";
+import { Pill } from "../components/pill.slint";
+import { PanelHeader } from "../components/panel-header.slint";
+import { Chip } from "../components/chip.slint";
+import { Swatch, SwatchItem } from "../components/swatch.slint";
+
+component Section inherits Rectangle {
+    in property <string> title;
+
+    height: 56px;
+
+    Text {
+        height: 14px;
+        text: root.title;
+        font-size: 11px;
+        color: Theme.text-muted;
+    }
+
+    Rectangle {
+        y: 18px;
+        height: 36px;
+
+        @children
+    }
+}
+
+export component SettingsPanel inherits Pill {
+    in property <string> theme;
+    in-out property <string> author;
+    in property <string> default-ocr;
+    in property <[SwatchItem]> swatches;
+    in property <[SwatchItem]> ink-swatches;
+    in property <int> color-index;
+    in property <int> ink-index;
+    callback theme-picked(string);
+    callback author-edited(string);
+    callback color-picked(int);
+    callback ink-picked(int);
+    callback ocr-picked(string);
+
+    clip: true;
+
+    PanelHeader {
+        width: parent.width;
+        title: "Pengaturan";
+    }
+
+    VerticalLayout {
+        x: 16px;
+        y: 52px;
+        width: parent.width - 32px;
+        height: parent.height - 60px;
+        spacing: 10px;
+        alignment: start;
+
+        Section {
+            title: "Tema";
+
+            VerticalLayout {
+                alignment: center;
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+
+                    Chip {
+                        label: "Sistem";
+                        active: root.theme == "system";
+                        clicked => {
+                            root.theme-picked("system");
+                        }
+                    }
+
+                    Chip {
+                        label: "Terang";
+                        active: root.theme == "light";
+                        clicked => {
+                            root.theme-picked("light");
+                        }
+                    }
+
+                    Chip {
+                        label: "Gelap";
+                        active: root.theme == "dark";
+                        clicked => {
+                            root.theme-picked("dark");
+                        }
+                    }
+                }
+            }
+        }
+
+        Section {
+            title: "Penulis anotasi";
+
+            Rectangle {
+                border-radius: Theme.radius-md;
+                border-width: 1px;
+                border-color: field.has-focus ? Theme.accent : Theme.line;
+
+                field := TextInput {
+                    x: 12px;
+                    width: parent.width - 24px;
+                    height: parent.height;
+                    text <=> root.author;
+                    vertical-alignment: center;
+                    font-size: 13px;
+                    color: Theme.text;
+                    edited => {
+                        root.author-edited(self.text);
+                    }
+                }
+            }
+        }
+
+        Section {
+            title: "Warna sorot";
+
+            VerticalLayout {
+                alignment: center;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+
+                    for swatch[index] in root.swatches: Swatch {
+                        fill: swatch.color;
+                        tip: swatch.name;
+                        active: index == root.color-index;
+                        clicked => {
+                            root.color-picked(index);
+                        }
+                    }
+                }
+            }
+        }
+
+        Section {
+            title: "Warna pena";
+
+            VerticalLayout {
+                alignment: center;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+
+                    for swatch[index] in root.ink-swatches: Swatch {
+                        fill: swatch.color;
+                        tip: swatch.name;
+                        active: index == root.ink-index;
+                        clicked => {
+                            root.ink-picked(index);
+                        }
+                    }
+                }
+            }
+        }
+
+        Section {
+            title: "Bahasa OCR utama";
+
+            VerticalLayout {
+                alignment: center;
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+
+                    Chip {
+                        label: "Latin";
+                        active: root.default-ocr == "latin";
+                        clicked => {
+                            root.ocr-picked("latin");
+                        }
+                    }
+
+                    Chip {
+                        label: "Arab";
+                        active: root.default-ocr == "arabic";
+                        clicked => {
+                            root.ocr-picked("arabic");
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

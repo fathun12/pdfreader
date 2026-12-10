@@ -3,7 +3,9 @@ use std::path::{Path, PathBuf};
 use engine::{Event, Worker};
 use slint::ComponentHandle;
 
-use crate::controllers::{annotation, ocr as scan_ui, search, selection};
+use crate::controllers::{
+    annotation, ocr as scan_ui, search, selection, settings as prefs_ui, tabs,
+};
 use crate::state::{self, Update, View};
 use crate::{autosave, shortcuts};
 
@@ -21,9 +23,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     let worker = Worker::spawn(move |event| handle(&events, event));
     state::with(|s| s.attach(worker));
 
-    if let Some(path) = std::env::args_os().nth(1) {
-        state::with(|s| s.open_file(PathBuf::from(path)));
-    }
+    prefs_ui::start(&window, std::env::args_os().nth(1).map(PathBuf::from));
 
     window.on_open_file(|| {
         let picked = rfd::FileDialog::new()
@@ -84,6 +84,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
     selection::wire(&window);
     annotation::wire(&window);
     scan_ui::wire(&window);
+    tabs::wire(&window);
+    prefs_ui::wire(&window);
     persist::wire(&window);
     shortcuts::wire(&window);
     window.set_thumbs(state::with(|s| s.thumbs_model()));
@@ -103,10 +105,14 @@ pub fn run() -> Result<(), slint::PlatformError> {
 
     autosave::start();
     let timer = slint::Timer::default();
-    timer.start(slint::TimerMode::Repeated, AUTOSAVE_EVERY, autosave::tick);
+    timer.start(slint::TimerMode::Repeated, AUTOSAVE_EVERY, || {
+        autosave::tick();
+        prefs_ui::flush(false);
+    });
 
     window.run()?;
     autosave::stop();
+    prefs_ui::flush(true);
     Ok(())
 }
 
@@ -116,7 +122,7 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
             let title = format!("{} ({} halaman)", file_name(&path), sizes.len());
             autosave::tick();
             state::with(|s| s.set_path(path.clone()));
-            let update = state::with(|s| s.open(sizes));
+            let update = state::with(|s| s.open_tab(sizes));
             window.set_doc_title(title.into());
             window.set_error("".into());
             window.set_has_doc(true);
@@ -149,10 +155,21 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
         }
         Event::Detached => persist::run(&window),
         Event::PageFailed { .. } => {}
-        Event::OpenFailed(message) => {
-            window.set_error(message.into());
-            window.set_doc_title("".into());
-            window.set_has_doc(false);
+        Event::OpenFailed { path, message } => {
+            let (update, more) = state::with(|s| s.open_failed(&path));
+            let message = format!("{}: {message}", file_name(&path));
+            if more {
+                let _ = rfd::MessageDialog::new()
+                    .set_level(rfd::MessageLevel::Error)
+                    .set_title("Gagal membuka")
+                    .set_description(message)
+                    .show();
+            } else {
+                window.set_error(message.into());
+                window.set_doc_title("".into());
+                window.set_has_doc(false);
+            }
+            apply(&window, &update);
         }
     });
 }

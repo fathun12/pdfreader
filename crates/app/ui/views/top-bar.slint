@@ -1,13 +1,19 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { IconButton } from "../components/icon-button.slint";
+import { TabItem, TabRow } from "../components/tab-item.slint";
 
 export component TopBar inherits Rectangle {
     callback open-file();
     callback save();
     callback save-as();
     callback search();
+    callback settings();
+    callback theme();
+    callback tab-picked(int);
+    callback tab-closed(int);
     in property <bool> dirty;
+    in property <[TabRow]> tabs;
 
     height: Theme.topbar-height;
     background: Theme.surface;
@@ -32,7 +38,24 @@ export component TopBar inherits Rectangle {
                 root.open-file();
             }
         }
-        Rectangle { }
+        tabs-area := Rectangle {
+            horizontal-stretch: 1;
+
+            for tab[index] in root.tabs: TabItem {
+                x: index * self.width;
+                y: (parent.height - self.height) / 2;
+                width: min(200px, tabs-area.width / max(root.tabs.length, 1));
+                title: tab.title;
+                active: tab.active;
+                dirty: tab.dirty;
+                picked => {
+                    root.tab-picked(index);
+                }
+                closed => {
+                    root.tab-closed(index);
+                }
+            }
+        }
         IconButton {
             icon: Icons.search;
             tip: "Cari";
@@ -58,10 +81,17 @@ export component TopBar inherits Rectangle {
         IconButton { icon: Icons.share; tip: "Bagikan"; }
         IconButton { icon: Icons.print; tip: "Cetak"; }
         IconButton {
+            icon: Icons.sliders;
+            tip: "Pengaturan";
+            clicked => {
+                root.settings();
+            }
+        }
+        IconButton {
             icon: Theme.dark ? Icons.sun : Icons.moon;
             tip: Theme.dark ? "Mode terang" : "Mode gelap";
             clicked => {
-                Theme.dark = !Theme.dark;
+                root.theme();
             }
         }
     }

@@ -30,6 +30,7 @@ impl State {
     pub fn set_color(&mut self, index: usize) {
         if index < PALETTE.len() {
             self.color = index;
+            self.tweak(|s| s.highlight = index);
         }
     }
 

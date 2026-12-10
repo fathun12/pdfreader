@@ -3,6 +3,7 @@
 mod app;
 mod autosave;
 mod bridge;
+mod config;
 mod controllers;
 mod find;
 mod layout;
@@ -10,6 +11,8 @@ mod outline;
 mod overlay;
 mod scan_text;
 mod scans;
+mod session;
+mod settings;
 mod shortcuts;
 mod state;
 mod thumbs;

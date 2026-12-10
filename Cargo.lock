@@ -3628,6 +3628,8 @@ dependencies = [
  "engine",
  "ocr",
  "rfd",
+ "serde",
+ "serde_json",
  "slint",
  "slint-build",
  "tiny-skia 0.12.0",
