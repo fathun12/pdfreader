@@ -1,11 +1,11 @@
 import { Palette } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { Tooltip } from "components/tooltip.slint";
+import { Tooltip, TipState } from "components/tooltip.slint";
 import { TopBar } from "views/top-bar.slint";
 import { ToolPalette } from "views/tool-palette.slint";
 import { SideRail } from "views/side-rail.slint";
 import { EmptyState, RecentItem } from "views/empty-state.slint";
-import { PageList, PageItem, OverlayItem } from "views/page-list.slint";
+import { PageList, PageItem, OverlayItem, BadgeItem } from "views/page-list.slint";
 import { StatusPill } from "views/status-pill.slint";
 import { ThumbsPanel, ThumbItem } from "views/thumbs-panel.slint";
 import { OutlinePanel, OutlineItem } from "views/outline-panel.slint";
@@ -23,7 +23,7 @@ import { MergeView, MergeRow, MergeInfo } from "views/merge-view.slint";
 import { SplitView, SplitInfo } from "views/split-view.slint";
 import { PaletteView, PaletteRow } from "views/palette-view.slint";
 
-export { PageItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, RecentItem, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo, PaletteRow }
+export { PageItem, BadgeItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, RecentItem, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo, PaletteRow }
 
 export component MainWindow inherits Window {
     callback open-file();
@@ -69,6 +69,8 @@ export component MainWindow inherits Window {
     in property <length> mark-w;
     in property <length> mark-h;
     in property <[OverlayItem]> overlays;
+    in property <[BadgeItem]> badges;
+    callback badge-click(int);
     in property <bool> bar-visible;
     in property <length> bar-x;
     in property <length> bar-y;
@@ -208,6 +210,10 @@ export component MainWindow inherits Window {
         root.panel-changed(root.panel);
     }
 
+    changed options-open => {
+        TipState.shown = false;
+    }
+
     changed tool => {
         root.tool-changed(root.tool);
         if root.tool != root.last-tool {
@@ -308,6 +314,10 @@ export component MainWindow inherits Window {
                 mark-w: root.mark-w;
                 mark-h: root.mark-h;
                 overlays: root.overlays;
+                badges: root.badges;
+                badge-click(id) => {
+                    root.badge-click(id);
+                }
                 select-tool: root.tool == "select" || root.tool == "highlight" || root.tool == "underline";
                 bar-picked: root.bar-picked;
                 bar-color: root.bar-color;

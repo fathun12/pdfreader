@@ -1,4 +1,5 @@
 mod annots;
+mod badges;
 mod compress;
 mod hits;
 mod ink;
@@ -34,7 +35,7 @@ use std::time::Duration;
 use engine::{PageBitmap, PageSize, PageText, Worker};
 use slint::{Image, Model, ModelRc, Timer, TimerMode, VecModel};
 
-use crate::app::{CellItem, CommentItem, MergeRow, OverlayItem, PageItem, ThumbItem};
+use crate::app::{BadgeItem, CellItem, CommentItem, MergeRow, OverlayItem, PageItem, ThumbItem};
 use crate::find::Find;
 use crate::layout::{self, Layout, MARGIN_Y, MAX_SCALE, MIN_SCALE};
 use crate::merge::Merger;
@@ -110,6 +111,7 @@ pub struct State {
     selection: Selection,
     dragging: bool,
     overlays: Rc<VecModel<OverlayItem>>,
+    badges: Rc<VecModel<BadgeItem>>,
     store: annot::Store,
     marker: Option<highlight::Marker>,
     picked: Option<u64>,
@@ -175,6 +177,7 @@ impl State {
             selection: Selection::default(),
             dragging: false,
             overlays: Rc::new(VecModel::default()),
+            badges: Rc::new(VecModel::default()),
             store: annot::Store::default(),
             marker: None,
             picked: None,
@@ -234,6 +237,7 @@ impl State {
         self.selection.clear();
         self.dragging = false;
         self.overlays.set_vec(Vec::new());
+        self.badges.set_vec(Vec::new());
         self.store = annot::Store::default();
         self.picked = None;
         self.edit = None;

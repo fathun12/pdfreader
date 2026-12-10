@@ -4,6 +4,8 @@ import { SelectionToolbar } from "selection-toolbar.slint";
 import { NoteEditor } from "note-editor.slint";
 import { SwatchItem } from "../components/swatch.slint";
 import { ScrollBar } from "../components/scrollbar.slint";
+import { CommentBadge } from "../components/comment-badge.slint";
+import { TipState } from "../components/tooltip.slint";
 
 export struct PageItem {
     x: length,
@@ -23,6 +25,12 @@ export struct OverlayItem {
     source: image,
 }
 
+export struct BadgeItem {
+    id: int,
+    x: length,
+    y: length,
+}
+
 export component PageList inherits Rectangle {
     in property <[PageItem]> items;
     in property <length> total-height;
@@ -40,6 +48,8 @@ export component PageList inherits Rectangle {
     in property <length> mark-w;
     in property <length> mark-h;
     in property <[OverlayItem]> overlays;
+    in property <[BadgeItem]> badges;
+    callback badge-click(int);
     in property <bool> select-tool;
     in property <bool> bar-visible;
     in property <length> bar-x;
@@ -90,6 +100,15 @@ export component PageList inherits Rectangle {
 
     init => {
         keys.focus();
+    }
+
+    // Tombol yang dibuang saat disentuh tidak mengirim event hover: tooltip dimatikan di sini.
+    changed bar-visible => {
+        TipState.shown = false;
+    }
+
+    changed bar-picked => {
+        TipState.shown = false;
     }
 
     function report() {
@@ -289,6 +308,14 @@ export component PageList inherits Rectangle {
                 height: 6px;
                 border-radius: 3px;
                 background: Theme.text;
+            }
+        }
+
+        for badge in root.badges: CommentBadge {
+            x: badge.x + root.scroll-x;
+            y: badge.y + root.scroll-y;
+            clicked => {
+                root.badge-click(badge.id);
             }
         }
 

@@ -20,6 +20,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     let window = MainWindow::new()?;
     dialog::bind(&window);
     window.set_pages(state::with(|s| s.model()));
+    window.set_badges(state::with(|s| s.badges_model()));
 
     let events = window.as_weak();
     let worker = Worker::spawn(move |event| handle(&events, event));
@@ -81,6 +82,15 @@ pub fn run() -> Result<(), slint::PlatformError> {
             return;
         };
         let update = state::with(|s| s.goto_page(number.saturating_sub(1)));
+        apply(&window, &update);
+    });
+
+    let weak = window.as_weak();
+    window.on_badge_click(move |id| {
+        let Some(window) = weak.upgrade() else { return };
+        let Ok(id) = u64::try_from(id) else { return };
+        let (update, text) = state::with(|s| s.badge_click(id));
+        window.set_note_text(text.into());
         apply(&window, &update);
     });
 
@@ -210,9 +220,7 @@ pub fn apply(window: &MainWindow, update: &Update) {
     window.set_bar_color(update.picked.unwrap_or(-1));
     window.set_bar_ink(update.ink);
     window.set_doc_dirty(update.dirty);
-    if let Some(text) = state::with(|s| s.take_opened()) {
-        window.set_note_text(text.into());
-    }
+    state::with(|s| s.refresh_badges());
     let [nx, ny] = update.note.unwrap_or_default();
     window.set_note_visible(update.note.is_some());
     window.set_note_x(nx);

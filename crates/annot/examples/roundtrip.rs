@@ -21,9 +21,19 @@ fn main() -> Result<(), Box<dyn Error>> {
     std::fs::copy(&src, &copy)?;
 
     let mut store = load(&copy)?;
-    println!("awal: {} anotasi, komentar {:?}", store.iter().count(), notes(&store));
+    println!(
+        "awal: {} anotasi, komentar {:?}",
+        store.iter().count(),
+        notes(&store)
+    );
 
-    let id = store.add(0, Kind::Note { point: [100.0, 100.0] }, [255, 229, 138]);
+    let id = store.add(
+        0,
+        Kind::Note {
+            point: [100.0, 100.0],
+        },
+        [255, 229, 138],
+    );
     store.set_note(id, Some("satu".to_string()));
     let saved = annot::save(&copy, &copy, &store.plan())?;
     println!("simpan 1: tertulis {}", saved.len());
@@ -45,6 +55,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("simpan 2: tertulis {}", saved.len());
 
     let store = load(&copy)?;
-    println!("akhir: {} anotasi, komentar {:?}", store.iter().count(), notes(&store));
+    println!(
+        "akhir: {} anotasi, komentar {:?}",
+        store.iter().count(),
+        notes(&store)
+    );
     Ok(())
 }

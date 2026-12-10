@@ -1,5 +1,3 @@
-use std::cell::RefCell;
-
 use annot::{Annotation, Kind};
 use engine::PageBitmap;
 use slint::Image;
@@ -14,18 +12,6 @@ use crate::tools::select;
 
 // Toleransi klik anotasi dan jarak bingkai pilihan, dalam point.
 const PICK_PAD: f32 = 2.0;
-
-// Ikon komentar: bulat kecil tepat di ujung kanan anotasi, dalam point.
-const COMMENT_COLOR: [u8; 4] = [0x2f, 0x6d, 0xf6, 0xff];
-const BADGE: f32 = 14.0;
-const BADGE_GAP: f32 = 3.0;
-// Area klik ikon lebih besar dari gambarnya.
-const BADGE_HIT: f32 = 4.0;
-
-thread_local! {
-    // Teks komentar yang baru dibuka lewat ikon; diambil sekali oleh app::apply.
-    static OPENED: RefCell<Option<String>> = const { RefCell::new(None) };
-}
 
 impl State {
     pub fn set_tool(&mut self, tool: &str) {
@@ -138,25 +124,13 @@ impl State {
 
     /// Memilih anotasi teratas di titik layar; seleksi teks dihapus bila kena.
     pub(super) fn pick_at(&mut self, x: f32, y: f32) {
-        let mut badge = None;
         self.picked = self.page_point(x, y).and_then(|(page, px, py)| {
             let &(_, height) = self.sizes.get(page)?;
-            badge = self.badge_at(page, px, py);
-            badge.or_else(|| self.store.hit(page, px, height - py, PICK_PAD))
+            self.store.hit(page, px, height - py, PICK_PAD)
         });
         if self.picked.is_some() {
             self.selection.clear();
         }
-        if badge.is_some() {
-            self.close_editor(true);
-            let (_, text) = self.open_editor(badge, false);
-            OPENED.with(|o| *o.borrow_mut() = Some(text));
-        }
-    }
-
-    /// Teks komentar yang dibuka lewat klik ikon, sekali ambil.
-    pub fn take_opened(&self) -> Option<String> {
-        OPENED.with(|o| o.borrow_mut().take())
     }
 
     /// Indeks palet warna anotasi terpilih; -1 bila warnanya di luar palet.
@@ -222,33 +196,6 @@ impl State {
         self.store.get(self.picked?)
     }
 
-    // Anotasi yang punya komentar (selain catatan tempel) diberi ikon di ujung kanannya.
-    fn comment_icons(&self, page: usize, height: f32) -> Vec<(Mark, [u8; 4])> {
-        let Some(&(width, _)) = self.sizes.get(page) else {
-            return Vec::new();
-        };
-        self.store
-            .on_page(page)
-            .filter_map(|a| badge_rect(a, width, height))
-            .map(|rect| (Mark::Badge(vec![rect]), COMMENT_COLOR))
-            .collect()
-    }
-
-    // Anotasi teratas yang ikon komentarnya ada di titik halaman (point, asal kiri-atas).
-    fn badge_at(&self, page: usize, x: f32, y: f32) -> Option<u64> {
-        let &(width, height) = self.sizes.get(page)?;
-        self.store
-            .on_page(page)
-            .filter(|a| {
-                badge_rect(a, width, height).is_some_and(|[bx, by, bw, bh]| {
-                    (bx - BADGE_HIT..=bx + bw + BADGE_HIT).contains(&x)
-                        && (by - BADGE_HIT..=by + bh + BADGE_HIT).contains(&y)
-                })
-            })
-            .last()
-            .map(|a| a.id)
-    }
-
     // Catatan digambar paling akhir supaya ikonnya di atas sorotan.
     fn page_marks(&self, page: usize) -> Vec<(Mark, [u8; 4])> {
         let Some(&(_, height)) = self.sizes.get(page) else {
@@ -281,19 +228,7 @@ impl State {
                 (mark, [r, g, b, a.style.alpha()])
             })
             .collect();
-        marks.extend(self.comment_icons(page, height));
-        marks.sort_by_key(|(m, _)| matches!(m, Mark::Note(_) | Mark::Badge(_)));
+        marks.sort_by_key(|(m, _)| matches!(m, Mark::Note(_)));
         marks
     }
-}
-
-// Kotak ikon komentar (point, asal kiri-atas): di kanan baris pertama, tetap di dalam halaman.
-fn badge_rect(a: &Annotation, width: f32, height: f32) -> Option<[f32; 4]> {
-    if a.note.is_none() || matches!(a.kind, Kind::Note { .. }) {
-        return None;
-    }
-    let [bx, by, bw, bh] = annot::to_view(a.kind.bounds().first()?, height);
-    let x = (bx + bw + BADGE_GAP).min(width - BADGE).max(0.0);
-    let y = (by + (bh - BADGE) / 2.0).max(0.0);
-    Some([x, y, BADGE, BADGE])
 }
