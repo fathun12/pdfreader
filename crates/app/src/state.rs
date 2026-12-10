@@ -110,6 +110,12 @@ impl State {
         }
     }
 
+    pub fn probe_text(&self, page: i32) {
+        if let Some(worker) = &self.worker {
+            worker.text(page);
+        }
+    }
+
     pub fn open(&mut self, sizes: Vec<PageSize>) -> Update {
         self.extent = layout::extent(&sizes);
         self.sizes = sizes;

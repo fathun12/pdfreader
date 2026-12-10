@@ -6,6 +6,7 @@ use crate::error::Error;
 use crate::outline::{self, OutlineEntry};
 use crate::render::{render_page, PageBitmap};
 use crate::search::{self, Hit};
+use crate::text::{self, PageText};
 
 pub struct Engine {
     pdfium: &'static Pdfium,
@@ -71,5 +72,10 @@ impl Document {
 
     pub(crate) fn search_page(&self, index: i32, query: &str) -> Result<Vec<Hit>, Error> {
         search::page_hits(&self.inner, index, query)
+    }
+
+    pub fn page_text(&self, index: i32) -> Result<PageText, Error> {
+        let page = self.inner.pages().get(index)?;
+        text::read(&page)
     }
 }

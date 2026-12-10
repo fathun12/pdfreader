@@ -9,6 +9,7 @@ use crate::outline::OutlineEntry;
 use crate::page_cache::PageCache;
 use crate::render::PageBitmap;
 use crate::search::{Hit, Job};
+use crate::text::PageText;
 
 const CACHE_BYTES: usize = 128 * 1024 * 1024;
 
@@ -16,6 +17,7 @@ enum Command {
     Open(PathBuf),
     Render(Vec<(i32, u32)>),
     Search(String),
+    Text(i32),
 }
 
 pub enum Event {
@@ -40,6 +42,10 @@ pub enum Event {
     },
     SearchDone {
         query: String,
+    },
+    PageText {
+        page: i32,
+        text: Arc<PageText>,
     },
 }
 
@@ -66,6 +72,11 @@ impl Worker {
     /// Cari di seluruh dokumen. Teks kosong membatalkan pencarian yang berjalan.
     pub fn search(&self, query: String) {
         let _ = self.tx.send(Command::Search(query));
+    }
+
+    /// Minta teks satu halaman (dari 0). Hasil datang sebagai `Event::PageText`.
+    pub fn text(&self, page: i32) {
+        let _ = self.tx.send(Command::Text(page));
     }
 }
 
@@ -97,6 +108,14 @@ fn run(rx: &Receiver<Command>, emit: &dyn Fn(Event)) {
                 pending = render(doc.as_ref(), &mut cache, &pages, rx, emit);
             }
             Command::Search(query) => job = start_search(doc.as_ref(), &query),
+            Command::Text(page) => {
+                if let Some(text) = doc.as_ref().and_then(|d| d.page_text(page).ok()) {
+                    emit(Event::PageText {
+                        page,
+                        text: Arc::new(text),
+                    });
+                }
+            }
         }
     }
 }

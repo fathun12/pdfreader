@@ -104,6 +104,7 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
             window.set_has_doc(true);
             apply(&window, &update);
             search::sync(&window);
+            state::with(|s| s.probe_text(0));
         }
         Event::Rendered {
             page,
@@ -119,6 +120,22 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
         Event::SearchDone { query } => {
             state::with(|s| s.find.finish(&query));
             search::sync(&window);
+        }
+        Event::PageText { page, text } => {
+            let first = text.lines.first().map_or_else(String::new, |r| {
+                text.glyphs[r.clone()]
+                    .iter()
+                    .map(|g| g.ch)
+                    .collect::<String>()
+            });
+            eprintln!(
+                "teks hal {}: {} karakter, {} baris, kotak 1 {:?}, baris 1: {}",
+                page + 1,
+                text.glyphs.len(),
+                text.lines.len(),
+                text.glyphs.first().map(|g| g.rect),
+                first
+            );
         }
         Event::PageFailed { .. } => {}
         Event::OpenFailed(message) => {
