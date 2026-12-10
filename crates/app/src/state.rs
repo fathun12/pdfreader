@@ -1,21 +1,24 @@
 mod hits;
+mod select;
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
-use engine::{PageBitmap, PageSize, Worker};
+use engine::{PageBitmap, PageSize, PageText, Worker};
 use slint::{Image, Model, ModelRc, Timer, TimerMode, VecModel};
 
-use crate::app::{PageItem, ThumbItem};
+use crate::app::{OverlayItem, PageItem, ThumbItem};
 use crate::bridge;
 use crate::find::Find;
 use crate::layout::{self, Layout, MARGIN_Y, MAX_SCALE, MIN_SCALE};
 use crate::outline::Outline;
 use crate::thumbs::{self, Thumbs};
+use crate::tools::select::Selection;
 
 const MAX_RENDER_WIDTH: f32 = 2400.0;
 const KEEP_PAGES: usize = 2;
@@ -48,6 +51,7 @@ pub struct Update {
     pub zoom_percent: i32,
     pub thumbs_total: f32,
     pub mark: Option<[f32; 4]>,
+    pub bar: Option<[f32; 2]>,
 }
 
 pub struct State {
@@ -65,6 +69,11 @@ pub struct State {
     thumbs: Thumbs,
     pub find: Find,
     pub outline: Outline,
+    texts: HashMap<usize, Arc<PageText>>,
+    asked: HashSet<usize>,
+    selection: Selection,
+    dragging: bool,
+    overlays: Rc<VecModel<OverlayItem>>,
 }
 
 thread_local! {
@@ -93,6 +102,11 @@ impl State {
             thumbs: Thumbs::default(),
             find: Find::default(),
             outline: Outline::default(),
+            texts: HashMap::new(),
+            asked: HashSet::new(),
+            selection: Selection::default(),
+            dragging: false,
+            overlays: Rc::new(VecModel::default()),
         }
     }
 
@@ -110,17 +124,16 @@ impl State {
         }
     }
 
-    pub fn probe_text(&self, page: i32) {
-        if let Some(worker) = &self.worker {
-            worker.text(page);
-        }
-    }
-
     pub fn open(&mut self, sizes: Vec<PageSize>) -> Update {
         self.extent = layout::extent(&sizes);
         self.sizes = sizes;
         self.thumbs.reset(&self.sizes);
         self.find.clear();
+        self.texts.clear();
+        self.asked.clear();
+        self.selection.clear();
+        self.dragging = false;
+        self.overlays.set_vec(Vec::new());
         self.fit = Some(Fit::Width);
         self.images.clear();
         self.model.set_vec(Vec::new());
@@ -276,14 +289,21 @@ impl State {
             zoom_percent: (self.scale * PERCENT_PER_SCALE).round() as i32,
             thumbs_total: self.thumbs.total(),
             mark: self.mark(),
+            bar: self.bar(),
         }
     }
 
     fn rebuild(&mut self) {
         let keep = self.range.start.saturating_sub(KEEP_PAGES)..self.range.end + KEEP_PAGES;
         self.images.retain(|page, _| keep.contains(page));
+        let selected = self.selected_pages();
+        self.texts
+            .retain(|page, _| keep.contains(page) || selected.contains(page));
+        self.asked
+            .retain(|page| keep.contains(page) || selected.contains(page));
         let rows: Vec<PageItem> = self.range.clone().filter_map(|p| self.row(p)).collect();
         self.model.set_vec(rows);
+        self.refresh_overlay();
     }
 
     fn row(&self, page: usize) -> Option<PageItem> {
@@ -326,7 +346,8 @@ impl State {
         });
     }
 
-    fn request_render(&self) {
+    fn request_render(&mut self) {
+        self.request_texts();
         let center = self.view.top + self.view.height / 2.0;
         let mut pages: Vec<(f32, i32, u32)> = self
             .range

@@ -5,13 +5,13 @@ import { TopBar } from "views/top-bar.slint";
 import { ToolPalette } from "views/tool-palette.slint";
 import { SideRail } from "views/side-rail.slint";
 import { EmptyState } from "views/empty-state.slint";
-import { PageList, PageItem } from "views/page-list.slint";
+import { PageList, PageItem, OverlayItem } from "views/page-list.slint";
 import { StatusPill } from "views/status-pill.slint";
 import { ThumbsPanel, ThumbItem } from "views/thumbs-panel.slint";
 import { OutlinePanel, OutlineItem } from "views/outline-panel.slint";
 import { SearchPanel, HitItem } from "views/search-panel.slint";
 
-export { PageItem, ThumbItem, OutlineItem, HitItem }
+export { PageItem, ThumbItem, OutlineItem, HitItem, OverlayItem }
 
 export component MainWindow inherits Window {
     callback open-file();
@@ -47,6 +47,15 @@ export component MainWindow inherits Window {
     in property <length> mark-y;
     in property <length> mark-w;
     in property <length> mark-h;
+    in property <[OverlayItem]> overlays;
+    in property <bool> bar-visible;
+    in property <length> bar-x;
+    in property <length> bar-y;
+    callback select-down(length, length);
+    callback select-move(length, length);
+    callback select-up();
+    callback select-clear();
+    callback copy-selection();
     in property <bool> has-doc;
     in property <string> doc-title;
     in property <string> error;
@@ -103,6 +112,26 @@ export component MainWindow inherits Window {
                 mark-y: root.mark-y;
                 mark-w: root.mark-w;
                 mark-h: root.mark-h;
+                overlays: root.overlays;
+                select-tool: root.tool == "select";
+                bar-visible: root.bar-visible;
+                bar-x: root.bar-x;
+                bar-y: root.bar-y;
+                select-down(x, y) => {
+                    root.select-down(x, y);
+                }
+                select-move(x, y) => {
+                    root.select-move(x, y);
+                }
+                select-up() => {
+                    root.select-up();
+                }
+                select-clear() => {
+                    root.select-clear();
+                }
+                copy-selection() => {
+                    root.copy-selection();
+                }
                 zoom-click(x, y, out) => {
                     root.zoom-click(x, y, out);
                 }

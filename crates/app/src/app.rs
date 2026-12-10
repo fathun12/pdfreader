@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use engine::{Event, Worker};
 use slint::ComponentHandle;
 
-use crate::controllers::search;
+use crate::controllers::{search, selection};
 use crate::state::{self, Update, View};
 
 slint::include_modules!();
@@ -76,6 +76,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     });
 
     search::wire(&window);
+    selection::wire(&window);
     window.set_thumbs(state::with(|s| s.thumbs_model()));
 
     let weak = window.as_weak();
@@ -104,7 +105,6 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
             window.set_has_doc(true);
             apply(&window, &update);
             search::sync(&window);
-            state::with(|s| s.probe_text(0));
         }
         Event::Rendered {
             page,
@@ -121,22 +121,7 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
             state::with(|s| s.find.finish(&query));
             search::sync(&window);
         }
-        Event::PageText { page, text } => {
-            let first = text.lines.first().map_or_else(String::new, |r| {
-                text.glyphs[r.clone()]
-                    .iter()
-                    .map(|g| g.ch)
-                    .collect::<String>()
-            });
-            eprintln!(
-                "teks hal {}: {} karakter, {} baris, kotak 1 {:?}, baris 1: {}",
-                page + 1,
-                text.glyphs.len(),
-                text.lines.len(),
-                text.glyphs.first().map(|g| g.rect),
-                first
-            );
-        }
+        Event::PageText { page, text } => state::with(|s| s.text_arrived(page, text)),
         Event::PageFailed { .. } => {}
         Event::OpenFailed(message) => {
             window.set_error(message.into());
@@ -159,6 +144,10 @@ pub fn apply(window: &MainWindow, update: &Update) {
     window.set_mark_y(y);
     window.set_mark_w(w);
     window.set_mark_h(h);
+    let [bx, by] = update.bar.unwrap_or_default();
+    window.set_bar_visible(update.bar.is_some());
+    window.set_bar_x(bx);
+    window.set_bar_y(by);
     if let Some((left, top)) = update.scroll_to {
         window.set_scroll_x(-left);
         window.set_scroll_y(-top);

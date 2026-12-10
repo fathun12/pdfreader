@@ -3404,10 +3404,12 @@ version = "0.1.0"
 name = "pdfreader"
 version = "0.1.0"
 dependencies = [
+ "arboard",
  "engine",
  "rfd",
  "slint",
  "slint-build",
+ "tiny-skia 0.12.0",
 ]
 
 [[package]]

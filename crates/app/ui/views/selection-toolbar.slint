@@ -1,0 +1,25 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Pill } from "../components/pill.slint";
+import { IconButton } from "../components/icon-button.slint";
+
+export component SelectionToolbar inherits Pill {
+    callback copy();
+
+    width: Theme.control + 8px;
+    height: Theme.control + 8px;
+
+    TouchArea { }
+
+    HorizontalLayout {
+        padding: 4px;
+
+        IconButton {
+            icon: Icons.copy;
+            tip: "Salin";
+            clicked => {
+                root.copy();
+            }
+        }
+    }
+}

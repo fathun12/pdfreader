@@ -1,5 +1,6 @@
 import { Theme } from "../theme.slint";
 import { PageView } from "page-view.slint";
+import { SelectionToolbar } from "selection-toolbar.slint";
 
 export struct PageItem {
     x: length,
@@ -8,6 +9,14 @@ export struct PageItem {
     h: length,
     source: image,
     ready: bool,
+}
+
+export struct OverlayItem {
+    x: length,
+    y: length,
+    w: length,
+    h: length,
+    source: image,
 }
 
 export component PageList inherits Rectangle {
@@ -26,6 +35,16 @@ export component PageList inherits Rectangle {
     in property <length> mark-y;
     in property <length> mark-w;
     in property <length> mark-h;
+    in property <[OverlayItem]> overlays;
+    in property <bool> select-tool;
+    in property <bool> bar-visible;
+    in property <length> bar-x;
+    in property <length> bar-y;
+    callback select-down(length, length);
+    callback select-move(length, length);
+    callback select-up();
+    callback select-clear();
+    callback copy-selection();
 
     clip: true;
 
@@ -42,10 +61,16 @@ export component PageList inherits Rectangle {
         height: parent.height;
 
         key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.select-clear();
+                return EventResult.accept;
+            }
             if !event.modifiers.control {
                 return EventResult.reject;
             }
-            if event.text == "=" || event.text == "+" {
+            if event.text == "c" {
+                root.copy-selection();
+            } else if event.text == "=" || event.text == "+" {
                 root.zoom-key("in");
             } else if event.text == "-" {
                 root.zoom-key("out");
@@ -90,6 +115,14 @@ export component PageList inherits Rectangle {
                 ready: item.ready;
             }
 
+            for overlay in root.overlays: Image {
+                x: overlay.x;
+                y: overlay.y;
+                width: overlay.w;
+                height: overlay.h;
+                source: overlay.source;
+            }
+
             if root.mark-visible: Rectangle {
                 x: root.mark-x - 2px;
                 y: root.mark-y - 1px;
@@ -111,14 +144,34 @@ export component PageList inherits Rectangle {
                     EventResult.reject
                 }
             }
-            mouse-cursor: root.zoom-tool ? MouseCursor.crosshair : MouseCursor.default;
+            mouse-cursor: root.zoom-tool ? MouseCursor.crosshair : root.select-tool ? MouseCursor.text : MouseCursor.default;
+            moved => {
+                if self.pressed && root.select-tool {
+                    root.select-move(self.mouse-x, self.mouse-y);
+                }
+            }
             pointer-event(event) => {
                 if event.kind == PointerEventKind.down {
                     keys.focus();
+                    if root.select-tool && event.button == PointerEventButton.left {
+                        root.select-down(self.mouse-x, self.mouse-y);
+                    }
+                }
+                if root.select-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                    root.select-up();
                 }
                 if root.zoom-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
                     root.zoom-click(self.mouse-x, self.mouse-y, event.modifiers.shift);
                 }
+            }
+        }
+
+        if root.bar-visible: SelectionToolbar {
+            x: clamp(root.bar-x + root.scroll-x - self.width / 2, 8px, root.width - self.width - 8px);
+            y: max(root.bar-y + root.scroll-y - self.height - 8px, 8px);
+            visible: root.bar-y + root.scroll-y > 0px && root.bar-y + root.scroll-y < root.height;
+            copy => {
+                root.copy-selection();
             }
         }
 
