@@ -29,6 +29,10 @@ pub struct Scans {
     pub center: usize,
     pub notice: Option<String>,
     pub declined: bool,
+    /// Bahasa yang menunggu OCR pack terpasang.
+    pub pack_wait: Option<Lang>,
+    /// Kemajuan unduhan OCR pack: (byte diterima, byte total).
+    pub fetch: Option<(u64, u64)>,
 }
 
 impl Scans {
@@ -57,6 +61,7 @@ impl Scans {
         self.center = 0;
         self.notice = None;
         self.declined = false;
+        self.pack_wait = None;
     }
 
     /// File berganti nama setelah Simpan sebagai; OCR yang berjalan mengikuti.

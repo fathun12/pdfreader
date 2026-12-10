@@ -4,7 +4,8 @@ import { Pill } from "../components/pill.slint";
 import { IconButton } from "../components/icon-button.slint";
 import { Chip } from "../components/chip.slint";
 
-// Mode: offer (tawaran), running (progres), done (halaman sudah di-OCR), notice (pesan).
+// Mode: offer (tawaran), running (progres), done (halaman sudah di-OCR), notice (pesan),
+// pack (tawaran unduh OCR pack), fetch (progres unduh).
 export component OcrBanner inherits Pill {
     in property <string> mode;
     in property <string> message;
@@ -15,6 +16,7 @@ export component OcrBanner inherits Pill {
     callback redo(string);
     callback cancel();
     callback dismiss();
+    callback fetch();
 
     width: row.preferred-width;
     height: Theme.control + 8px;
@@ -46,7 +48,7 @@ export component OcrBanner inherits Pill {
             color: Theme.text;
         }
 
-        if root.mode == "running": VerticalLayout {
+        if root.mode == "running" || root.mode == "fetch": VerticalLayout {
             alignment: center;
 
             Rectangle {
@@ -61,6 +63,18 @@ export component OcrBanner inherits Pill {
                     height: parent.height;
                     border-radius: 2px;
                     background: Theme.accent;
+                }
+            }
+        }
+
+        if root.mode == "pack": VerticalLayout {
+            alignment: center;
+
+            Chip {
+                label: "Unduh";
+                active: true;
+                clicked => {
+                    root.fetch();
                 }
             }
         }
@@ -105,7 +119,7 @@ export component OcrBanner inherits Pill {
             }
         }
 
-        if root.mode != "running": IconButton {
+        if root.mode != "running" && root.mode != "fetch": IconButton {
             icon: Icons.close;
             tip: root.mode == "notice" ? "Tutup" : "Sembunyikan";
             clicked => {

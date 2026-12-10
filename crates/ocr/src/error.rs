@@ -10,6 +10,8 @@ pub enum Error {
     Io(#[from] std::io::Error),
     #[error("gambar halaman tidak tersedia atau tidak valid")]
     BadScan,
+    #[error("unduhan: {0}")]
+    Download(String),
 }
 
 impl Error {

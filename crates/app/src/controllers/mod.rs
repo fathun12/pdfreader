@@ -1,4 +1,5 @@
 pub mod annotation;
+pub mod dropped;
 pub mod ocr;
 pub mod search;
 pub mod selection;

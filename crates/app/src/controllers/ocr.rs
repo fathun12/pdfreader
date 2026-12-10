@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::thread;
 
-use ::ocr::{Event, Lang, Pack, Scan, Worker, RENDER_WIDTH};
+use ::ocr::{Error, Event, Lang, Pack, Scan, Worker, RENDER_WIDTH};
 use slint::{ComponentHandle, Weak};
 
 use super::search;
@@ -40,6 +40,12 @@ pub fn wire(window: &MainWindow) {
         let update = state::with(|s| s.scan_dismiss());
         apply(&window, &update);
     });
+
+    let weak = window.as_weak();
+    window.on_ocr_fetch(move || {
+        let Some(window) = weak.upgrade() else { return };
+        fetch(&window);
+    });
 }
 
 pub fn sync(window: &MainWindow) {
@@ -51,6 +57,11 @@ pub fn sync(window: &MainWindow) {
 }
 
 fn start(window: &MainWindow, lang: Lang) {
+    if !state::with(|s| s.scan_ready()) && matches!(Pack::find(), Err(Error::Missing(_))) {
+        let update = state::with(|s| s.scan_pack_missing(lang));
+        apply(window, &update);
+        return;
+    }
     if let Err(message) = ensure_worker(window) {
         let update = state::with(|s| s.scan_notice(message));
         apply(window, &update);
@@ -74,12 +85,38 @@ fn start(window: &MainWindow, lang: Lang) {
     });
 }
 
+/// Mengunduh OCR pack di thread sendiri; bila berhasil, OCR yang tertunda dimulai.
+fn fetch(window: &MainWindow) {
+    if state::with(|s| s.scan_fetching()) {
+        return;
+    }
+    let update = state::with(|s| s.scan_fetch_begin());
+    apply(window, &update);
+    let weak = window.as_weak();
+    thread::spawn(move || {
+        let reporter = weak.clone();
+        let result = ::ocr::install_pack(move |done, total| {
+            let _ = reporter.upgrade_in_event_loop(move |window| {
+                let update = state::with(|s| s.scan_fetch_progress(done, total));
+                apply(&window, &update);
+            });
+        });
+        let failure = result.err().map(|e| e.to_string());
+        let _ = weak.upgrade_in_event_loop(move |window| {
+            let (update, lang) = state::with(|s| s.scan_fetch_end(failure));
+            apply(&window, &update);
+            if let Some(lang) = lang {
+                start(&window, lang);
+            }
+        });
+    });
+}
+
 fn ensure_worker(window: &MainWindow) -> Result<(), String> {
     if state::with(|s| s.scan_ready()) {
         return Ok(());
     }
-    let pack = Pack::find()
-        .map_err(|e| format!("{e}. Salin file itu ke folder vendor di samping aplikasi."))?;
+    let pack = Pack::find().map_err(|e| e.to_string())?;
     let engine = state::with(|s| s.engine()).ok_or("Tidak ada dokumen terbuka")?;
     let path = state::with(|s| s.scan_path());
     let weak = window.as_weak();

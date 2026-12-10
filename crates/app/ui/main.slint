@@ -130,6 +130,7 @@ export component MainWindow inherits Window {
     callback ocr-redo(string);
     callback ocr-cancel();
     callback ocr-dismiss();
+    callback ocr-fetch();
 
     title: root.doc-title == "" ? "PDF Reader" : root.doc-title + " - PDF Reader";
     icon: @image-url("../../../assets/app-small.svg");
@@ -474,6 +475,9 @@ export component MainWindow inherits Window {
                 }
                 dismiss => {
                     root.ocr-dismiss();
+                }
+                fetch => {
+                    root.ocr-fetch();
                 }
             }
             StatusPill {

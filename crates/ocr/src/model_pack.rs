@@ -17,7 +17,7 @@ pub struct Pack {
 }
 
 impl Pack {
-    /// Dicari di samping exe, lalu di `vendor`.
+    /// Dicari di samping exe, di folder unduhan, lalu di `vendor`.
     pub fn find() -> Result<Self, Error> {
         let beside_exe = std::env::current_exe()
             .ok()
@@ -25,11 +25,11 @@ impl Pack {
         let vendor = PathBuf::from("vendor");
         let complete = beside_exe
             .into_iter()
-            .chain([vendor.clone()])
+            .chain([local_dir(), vendor])
             .find(|dir| missing(dir).is_empty());
         match complete {
             Some(root) => Ok(Self { root }),
-            None => Err(Error::Missing(missing(&vendor).join(", "))),
+            None => Err(Error::Missing(missing(&local_dir()).join(", "))),
         }
     }
 
@@ -42,7 +42,13 @@ impl Pack {
     }
 }
 
-fn missing(dir: &Path) -> Vec<&'static str> {
+/// Tempat OCR pack hasil unduhan.
+pub(crate) fn local_dir() -> PathBuf {
+    let base = std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from);
+    base.join("pdfreader").join("pack")
+}
+
+pub(crate) fn missing(dir: &Path) -> Vec<&'static str> {
     FILES
         .into_iter()
         .filter(|f| !dir.join(f).is_file())

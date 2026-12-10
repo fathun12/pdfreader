@@ -26,6 +26,27 @@ impl Banner {
     }
 }
 
+const MB: u64 = 1024 * 1024;
+
+fn pack_text() -> String {
+    match ocr::PACK_BYTES {
+        0 => "OCR pack belum terpasang dan alamat unduhan belum diatur.".into(),
+        bytes => format!(
+            "OCR pack belum terpasang ({} MB). Unduh sekarang:",
+            bytes / MB
+        ),
+    }
+}
+
+fn fetch_banner(done: u64, total: u64) -> Banner {
+    let text = format!("Mengunduh OCR pack · {} / {} MB", done / MB, total / MB);
+    let mut banner = Banner::new("fetch", text);
+    if total > 0 {
+        banner.progress = done as f32 / total as f32;
+    }
+    banner
+}
+
 impl State {
     pub fn scan_event(&mut self, event: Event) -> Update {
         match event {
@@ -66,6 +87,12 @@ impl State {
 
     pub fn scan_banner(&self) -> Banner {
         let s = &self.scans;
+        if let Some((done, total)) = s.fetch {
+            return fetch_banner(done, total);
+        }
+        if s.pack_wait.is_some() {
+            return Banner::new("pack", pack_text());
+        }
         if s.running {
             let name = s.lang.map_or("", lang_name);
             if s.preparing || s.total == 0 {

@@ -2,18 +2,22 @@ mod bidi;
 mod cache;
 mod detect;
 mod error;
+mod fetch;
 mod input;
 mod layout;
 mod model_pack;
 mod pipeline;
 mod recognize;
+mod source;
 mod worker;
 
 use serde::{Deserialize, Serialize};
 
 pub use cache::{cached_key, carry, file_key, forget};
 pub use error::Error;
+pub use fetch::install as install_pack;
 pub use model_pack::Pack;
+pub use source::BYTES as PACK_BYTES;
 pub use worker::{Event, Worker};
 
 /// Lebar render halaman (px) yang dipakai untuk OCR.

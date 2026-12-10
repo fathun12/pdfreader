@@ -28,6 +28,38 @@ impl State {
         self.steady()
     }
 
+    pub fn scan_pack_missing(&mut self, lang: Lang) -> Update {
+        self.scans.pack_wait = Some(lang);
+        self.steady()
+    }
+
+    pub fn scan_fetching(&self) -> bool {
+        self.scans.fetch.is_some()
+    }
+
+    pub fn scan_fetch_begin(&mut self) -> Update {
+        self.scans.fetch = Some((0, 0));
+        self.steady()
+    }
+
+    pub fn scan_fetch_progress(&mut self, done: u64, total: u64) -> Update {
+        self.scans.fetch = Some((done, total));
+        self.steady()
+    }
+
+    /// Unduhan selesai. Bila berhasil, mengembalikan bahasa OCR yang tertunda.
+    pub fn scan_fetch_end(&mut self, failure: Option<String>) -> (Update, Option<Lang>) {
+        self.scans.fetch = None;
+        let lang = self.scans.pack_wait.take();
+        match failure {
+            Some(message) => {
+                self.scans.notice = Some(message);
+                (self.steady(), None)
+            }
+            None => (self.steady(), lang),
+        }
+    }
+
     /// Mulai menyiapkan OCR. Mengembalikan file yang harus di-hash untuk kunci cache.
     pub fn scan_begin(&mut self, lang: Lang) -> Option<PathBuf> {
         let path = self.path.clone()?;
@@ -75,7 +107,7 @@ impl State {
 
     /// Pada pemberitahuan: menutupnya. Pada tawaran atau hasil: menyembunyikan banner.
     pub fn scan_dismiss(&mut self) -> Update {
-        if self.scans.notice.take().is_none() {
+        if self.scans.pack_wait.take().is_none() && self.scans.notice.take().is_none() {
             self.scans.declined = true;
         }
         self.steady()
