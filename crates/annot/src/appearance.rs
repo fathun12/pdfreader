@@ -58,7 +58,12 @@ fn underline(quads: &[Quad], frame: &Frame, rgb: [f32; 3]) -> Option<Appearance>
         let x1 = (q.right - lw / 2.0).max(x0);
         let (a, b) = (frame.to_user([x0, y]), frame.to_user([x1, y]));
         content += &format!("{} w\n{} m\n{} l\nS\n", num(lw), nums(&a), nums(&b));
-        rects.push([a[0].min(b[0]), a[1].min(b[1]), a[0].max(b[0]), a[1].max(b[1])]);
+        rects.push([
+            a[0].min(b[0]),
+            a[1].min(b[1]),
+            a[0].max(b[0]),
+            a[1].max(b[1]),
+        ]);
         widest = widest.max(lw);
     }
     Some(Appearance {
@@ -77,17 +82,16 @@ fn note(rect: [f32; 4], rgb: [f32; 3]) -> String {
     out += "B\n1 1 1 RG\n1.2 w\n1 J\n";
     for k in 1..=3 {
         let y = b + h * (0.2 + 0.18 * k as f32);
-        out += &format!("{} m\n{} l\nS\n", nums(&[l + w * 0.25, y]), nums(&[r - w * 0.25, y]));
+        out += &format!(
+            "{} m\n{} l\nS\n",
+            nums(&[l + w * 0.25, y]),
+            nums(&[r - w * 0.25, y])
+        );
     }
     out
 }
 
-fn ink(
-    strokes: &[Vec<[f32; 2]>],
-    width: f32,
-    frame: &Frame,
-    rgb: [f32; 3],
-) -> Option<Appearance> {
+fn ink(strokes: &[Vec<[f32; 2]>], width: f32, frame: &Frame, rgb: [f32; 3]) -> Option<Appearance> {
     let mut content = format!("{} RG\n{} w\n1 J\n1 j\n", nums(&rgb), num(width));
     let mut rects = Vec::new();
     for stroke in strokes {
@@ -132,7 +136,12 @@ fn curve(from: [f32; 2], ctrl: [f32; 2], to: [f32; 2]) -> String {
             a[1] + 2.0 / 3.0 * (ctrl[1] - a[1]),
         ]
     };
-    format!("{} {} {} c\n", nums(&lift(from)), nums(&lift(to)), nums(&to))
+    format!(
+        "{} {} {} c\n",
+        nums(&lift(from)),
+        nums(&lift(to)),
+        nums(&to)
+    )
 }
 
 fn round_rect(x: f32, y: f32, w: f32, h: f32, radius: f32) -> String {
@@ -157,7 +166,12 @@ fn round_rect(x: f32, y: f32, w: f32, h: f32, radius: f32) -> String {
 fn union(rects: &[[f32; 4]], pad: f32) -> Option<[f32; 4]> {
     let first = *rects.first()?;
     let [l, b, r, t] = rects.iter().fold(first, |u, q| {
-        [u[0].min(q[0]), u[1].min(q[1]), u[2].max(q[2]), u[3].max(q[3])]
+        [
+            u[0].min(q[0]),
+            u[1].min(q[1]),
+            u[2].max(q[2]),
+            u[3].max(q[3]),
+        ]
     });
     Some([l - pad, b - pad, r + pad, t + pad])
 }

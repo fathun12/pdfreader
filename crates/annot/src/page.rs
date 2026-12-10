@@ -32,7 +32,7 @@ impl Frame {
     }
 
     /// Titik ruang tampil ke ruang PDF.
-    pub fn to_user(&self, [x, y]: [f32; 2]) -> [f32; 2] {
+    pub fn to_user(self, [x, y]: [f32; 2]) -> [f32; 2] {
         let (w, h) = (self.width, self.height);
         let [ux, uy] = match self.rotate {
             90 => [w - y, x],
@@ -44,7 +44,7 @@ impl Frame {
     }
 
     /// Titik ruang PDF ke ruang tampil.
-    pub fn to_view(&self, [x, y]: [f32; 2]) -> [f32; 2] {
+    pub fn to_view(self, [x, y]: [f32; 2]) -> [f32; 2] {
         let (w, h) = (self.width, self.height);
         let (ux, uy) = (x - self.left, y - self.bottom);
         match self.rotate {
@@ -59,7 +59,12 @@ impl Frame {
     pub fn rect_to_user(&self, q: &Quad) -> [f32; 4] {
         let a = self.to_user([q.left, q.bottom]);
         let b = self.to_user([q.right, q.top]);
-        [a[0].min(b[0]), a[1].min(b[1]), a[0].max(b[0]), a[1].max(b[1])]
+        [
+            a[0].min(b[0]),
+            a[1].min(b[1]),
+            a[0].max(b[0]),
+            a[1].max(b[1]),
+        ]
     }
 
     /// Kotak ruang PDF [kiri, bawah, kanan, atas] ke kotak tampil.

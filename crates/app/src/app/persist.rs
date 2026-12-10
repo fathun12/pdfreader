@@ -7,7 +7,6 @@ use super::{apply, file_name, MainWindow};
 use crate::state::{self, Job};
 
 pub fn wire(window: &MainWindow) {
-    let weak = window.as_weak();
     window.on_save(|| start(false));
     window.on_save_as(|| start(true));
 }

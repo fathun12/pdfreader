@@ -48,7 +48,11 @@ pub fn load(path: &Path) -> Result<Vec<Found>, Error> {
 
 fn strip(id: ObjRef, object: &mut Object) -> Option<(ObjRef, Object)> {
     if let Object::Stream(stream) = object {
-        let kind = stream.dict.get(b"Type").and_then(Object::as_name).unwrap_or_default();
+        let kind = stream
+            .dict
+            .get(b"Type")
+            .and_then(Object::as_name)
+            .unwrap_or_default();
         if kind != b"ObjStm" && kind != b"XRef" {
             stream.content = Vec::new();
         }
@@ -56,9 +60,18 @@ fn strip(id: ObjRef, object: &mut Object) -> Option<(ObjRef, Object)> {
     Some((id, std::mem::replace(object, Object::Null)))
 }
 
-fn read(doc: &Document, frame: &Frame, page: usize, origin: ObjRef, d: &Dictionary) -> Option<Found> {
+fn read(
+    doc: &Document,
+    frame: &Frame,
+    page: usize,
+    origin: ObjRef,
+    d: &Dictionary,
+) -> Option<Found> {
     let subtype = d.get(b"Subtype").and_then(Object::as_name).ok()?;
-    let hidden = d.get(b"F").and_then(Object::as_i64).is_ok_and(|f| f & INVISIBLE != 0);
+    let hidden = d
+        .get(b"F")
+        .and_then(Object::as_i64)
+        .is_ok_and(|f| f & INVISIBLE != 0);
     if d.has(b"IRT") || hidden {
         return None;
     }
@@ -88,7 +101,9 @@ fn read(doc: &Document, frame: &Frame, page: usize, origin: ObjRef, d: &Dictiona
 fn quads(doc: &Document, frame: &Frame, d: &Dictionary) -> Option<Vec<Quad>> {
     let points = page::numbers(doc, d.get(b"QuadPoints").ok()?)?;
     let quads: Vec<Quad> = points
-        .chunks_exact(8)
+        .as_chunks::<8>()
+        .0
+        .iter()
         .map(|c| {
             let (l, r) = span([c[0], c[2], c[4], c[6]]);
             let (b, t) = span([c[1], c[3], c[5], c[7]]);
@@ -111,11 +126,22 @@ fn note_point(doc: &Document, frame: &Frame, d: &Dictionary) -> Option<[f32; 2]>
 }
 
 fn ink(doc: &Document, frame: &Frame, d: &Dictionary) -> Option<Kind> {
-    let list = doc.dereference(d.get(b"InkList").ok()?).ok()?.1.as_array().ok()?;
+    let list = doc
+        .dereference(d.get(b"InkList").ok()?)
+        .ok()?
+        .1
+        .as_array()
+        .ok()?;
     let strokes: Vec<Vec<[f32; 2]>> = list
         .iter()
         .filter_map(|s| page::numbers(doc, s))
-        .map(|v| v.chunks_exact(2).map(|c| frame.to_view([c[0], c[1]])).collect::<Vec<_>>())
+        .map(|v| {
+            v.as_chunks::<2>()
+                .0
+                .iter()
+                .map(|c| frame.to_view([c[0], c[1]]))
+                .collect::<Vec<_>>()
+        })
         .filter(|s| !s.is_empty())
         .collect();
     (!strokes.is_empty()).then(|| Kind::Ink {
@@ -148,10 +174,10 @@ fn color(doc: &Document, d: &Dictionary) -> Rgb {
         .and_then(|o| page::numbers(doc, o))
         .unwrap_or_default();
     let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-    match c.as_slice() {
-        &[g] => [byte(g); 3],
-        &[r, g, b] => [byte(r), byte(g), byte(b)],
-        &[c, m, y, k] => [
+    match *c.as_slice() {
+        [g] => [byte(g); 3],
+        [r, g, b] => [byte(r), byte(g), byte(b)],
+        [c, m, y, k] => [
             byte((1.0 - c) * (1.0 - k)),
             byte((1.0 - m) * (1.0 - k)),
             byte((1.0 - y) * (1.0 - k)),

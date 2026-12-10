@@ -85,7 +85,11 @@ fn add_annotation(
     let mut appearance = Dictionary::new();
     appearance.set("N", stream);
 
-    let flags = if matches!(a.kind, Kind::Note { .. }) { 28 } else { 4 };
+    let flags = if matches!(a.kind, Kind::Note { .. }) {
+        28
+    } else {
+        4
+    };
     let mut d = Dictionary::new();
     d.set("Type", "Annot");
     d.set("Subtype", subtype(&a.kind));
