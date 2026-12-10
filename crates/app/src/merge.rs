@@ -1,10 +1,9 @@
-pub mod ranges;
-
 use std::path::{Path, PathBuf};
 
 use pdfops::Part;
 
 use crate::app::{file_name, MergeRow};
+use crate::ranges;
 
 struct Item {
     path: PathBuf,

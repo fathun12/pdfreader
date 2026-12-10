@@ -14,4 +14,6 @@ pub enum Error {
     Duplicate(usize),
     #[error("hasil punya {found} halaman, seharusnya {expected}")]
     Mismatch { found: usize, expected: usize },
+    #[error("file sudah ada: {0}")]
+    Exists(String),
 }

@@ -152,7 +152,7 @@ fn pick(folder: PathBuf) -> Option<PathBuf> {
     Some(path)
 }
 
-fn alert(title: &str, text: String) {
+pub fn alert(title: &str, text: String) {
     let _ = rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Error)
         .set_title(title)

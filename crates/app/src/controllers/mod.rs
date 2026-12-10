@@ -6,4 +6,5 @@ pub mod organize;
 pub mod search;
 pub mod selection;
 pub mod settings;
+pub mod split;
 pub mod tabs;

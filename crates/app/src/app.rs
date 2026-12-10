@@ -5,7 +5,7 @@ use slint::ComponentHandle;
 
 use crate::controllers::{
     annotation, dropped, merge, ocr as scan_ui, organize, search, selection, settings as prefs_ui,
-    tabs,
+    split, tabs,
 };
 use crate::state::{self, Update, View};
 use crate::{autosave, shortcuts};
@@ -88,6 +88,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     tabs::wire(&window);
     organize::wire(&window);
     merge::wire(&window);
+    split::wire(&window);
     dropped::wire(&window);
     prefs_ui::wire(&window);
     persist::wire(&window);
@@ -213,6 +214,7 @@ pub fn apply(window: &MainWindow, update: &Update) {
     scan_ui::sync(window);
     organize::sync(window);
     merge::sync(window);
+    split::sync(window);
 }
 
 pub fn file_name(path: &Path) -> String {

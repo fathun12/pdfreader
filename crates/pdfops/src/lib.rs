@@ -2,8 +2,12 @@ mod error;
 mod info;
 mod merge;
 mod pages;
+mod split;
+#[cfg(test)]
+mod testing;
 
 pub use error::Error;
 pub use info::page_count;
 pub use merge::{merge, Part};
 pub use pages::{rearrange, Page};
+pub use split::{by_count, by_starts, extract, split};

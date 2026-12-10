@@ -19,8 +19,9 @@ import { SettingsPanel } from "views/settings-panel.slint";
 import { TabRow } from "components/tab-item.slint";
 import { OrganizeView, CellItem, OrgInfo } from "views/organize-view.slint";
 import { MergeView, MergeRow, MergeInfo } from "views/merge-view.slint";
+import { SplitView, SplitInfo } from "views/split-view.slint";
 
-export { PageItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, RecentItem, CellItem, OrgInfo, MergeRow, MergeInfo }
+export { PageItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, RecentItem, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo }
 
 export component MainWindow inherits Window {
     callback open-file();
@@ -126,6 +127,13 @@ export component MainWindow inherits Window {
     callback merge-range(int, string);
     callback merge-apply();
     callback merge-cancel();
+    in property <bool> splitting;
+    in property <SplitInfo> split-info;
+    callback split();
+    callback split-mode(string);
+    callback split-edited(string);
+    callback split-apply();
+    callback split-cancel();
     in property <[TabRow]> tabs;
     callback tab-picked(int);
     callback tab-closed(int);
@@ -206,6 +214,10 @@ export component MainWindow inherits Window {
             merging: root.merging;
             merge => {
                 root.merge();
+            }
+            splitting: root.splitting;
+            split => {
+                root.split();
             }
             tabs: root.tabs;
             tab-picked(index) => {
@@ -596,6 +608,23 @@ export component MainWindow inherits Window {
                 }
                 cancel() => {
                     root.merge-cancel();
+                }
+            }
+            if root.splitting: SplitView {
+                width: parent.width;
+                height: parent.height;
+                info: root.split-info;
+                mode-picked(id) => {
+                    root.split-mode(id);
+                }
+                edited(text) => {
+                    root.split-edited(text);
+                }
+                apply() => {
+                    root.split-apply();
+                }
+                cancel() => {
+                    root.split-cancel();
                 }
             }
         }

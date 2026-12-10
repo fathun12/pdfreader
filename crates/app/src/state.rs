@@ -9,6 +9,7 @@ mod prefs;
 mod scan_results;
 mod scans;
 mod select;
+mod split;
 mod tabs;
 mod undo;
 
@@ -16,6 +17,7 @@ pub use merge::MergeJob;
 pub use organize::Apply;
 pub use persist::Job;
 use prefs::Prefs;
+pub use split::{SplitJob, SplitTarget};
 use tabs::Tabs;
 
 use std::cell::RefCell;
@@ -36,6 +38,7 @@ use crate::merge::Merger;
 use crate::organize::Organizer;
 use crate::outline::Outline;
 use crate::scans::Scans;
+use crate::split::Splitter;
 use crate::thumbs::{self, Thumbs};
 use crate::tools::draw::{self, Pen, Tool};
 use crate::tools::highlight;
@@ -130,6 +133,7 @@ pub struct State {
     applying: Option<Apply>,
     merger: Option<Merger>,
     merge_rows: Rc<VecModel<MergeRow>>,
+    splitter: Option<Splitter>,
 }
 
 thread_local! {
@@ -190,6 +194,7 @@ impl State {
             applying: None,
             merger: None,
             merge_rows: Rc::new(VecModel::default()),
+            splitter: None,
         }
     }
 

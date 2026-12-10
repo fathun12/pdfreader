@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use engine::OutlineEntry;
-use slint::{ModelRc, VecModel};
+use slint::{Model, ModelRc, VecModel};
 
 use crate::app::OutlineItem;
 
@@ -26,5 +26,14 @@ impl Outline {
             })
             .collect();
         self.model.set_vec(rows);
+    }
+
+    /// Halaman tujuan (dari 0) bookmark tingkat atas yang punya tujuan.
+    pub fn tops(&self) -> Vec<usize> {
+        self.model
+            .iter()
+            .filter(|item| item.depth == 0)
+            .filter_map(|item| usize::try_from(item.page).ok()?.checked_sub(1))
+            .collect()
     }
 }

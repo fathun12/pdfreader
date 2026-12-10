@@ -10,6 +10,7 @@ export component TopBar inherits Rectangle {
     callback search();
     callback organize();
     callback merge();
+    callback split();
     callback settings();
     callback theme();
     callback tab-picked(int);
@@ -17,6 +18,7 @@ export component TopBar inherits Rectangle {
     in property <bool> dirty;
     in property <bool> organizing;
     in property <bool> merging;
+    in property <bool> splitting;
     in property <[TabRow]> tabs;
 
     height: Theme.topbar-height;
@@ -74,6 +76,14 @@ export component TopBar inherits Rectangle {
             active: root.merging;
             clicked => {
                 root.merge();
+            }
+        }
+        IconButton {
+            icon: Icons.split;
+            tip: "Pecah atau ekstrak PDF";
+            active: root.splitting;
+            clicked => {
+                root.split();
             }
         }
         IconButton {

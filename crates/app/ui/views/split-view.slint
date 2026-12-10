@@ -1,0 +1,236 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Pill } from "../components/pill.slint";
+import { IconButton } from "../components/icon-button.slint";
+import { Chip } from "../components/chip.slint";
+
+export struct SplitInfo {
+    mode: string,
+    files: int,
+    pages: int,
+    error: string,
+    hint: bool,
+    ready: bool,
+    busy: bool,
+}
+
+export component SplitView inherits Rectangle {
+    in property <SplitInfo> info;
+    in-out property <string> entry;
+    callback mode-picked(string);
+    callback edited(string);
+    callback apply();
+    callback cancel();
+
+    property <bool> bookmarks: root.info.mode == "bookmarks";
+    property <string> title: root.info.mode == "ranges" ? "Pecah per rentang" : root.info.mode == "count" ? "Pecah per jumlah halaman" : root.bookmarks ? "Pecah per bookmark" : "Ekstrak halaman";
+    property <string> about: root.info.mode == "ranges" ? "Tiap rentang menjadi satu file, dipisah koma. Contoh: 1-3, 4-6, 7-." : root.info.mode == "count" ? "Setiap file berisi sejumlah halaman yang sama; sisanya masuk file terakhir." : root.bookmarks ? "Satu file per bookmark tingkat atas. Halaman sebelum bookmark pertama menjadi file sendiri." : "Halaman yang ditulis digabung menjadi satu file baru, sesuai urutan tulisan.";
+    property <string> placeholder: root.info.mode == "ranges" ? "1-3, 4-6, 7-" : root.info.mode == "count" ? "Halaman per file, mis. 10" : "Halaman, mis. 1-3, 5";
+
+    background: Theme.bg;
+    clip: true;
+
+    init => {
+        field.focus();
+    }
+
+    function pick(mode: string) {
+        root.entry = "";
+        root.mode-picked(mode);
+        field.focus();
+    }
+
+    TouchArea { }
+
+    keys := FocusScope {
+        width: parent.width;
+        height: parent.height;
+
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.cancel();
+                return EventResult.accept;
+            }
+            EventResult.reject
+        }
+
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: 84px;
+            width: min(parent.width - 32px, 560px);
+            height: root.bookmarks ? 124px : 172px;
+            border-radius: Theme.radius-md;
+            border-width: 1px;
+            border-color: Theme.line;
+            background: Theme.surface;
+
+            Text {
+                x: 16px;
+                y: 14px;
+                width: parent.width - 32px;
+                text: root.title;
+                font-size: 14px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+
+            Text {
+                x: 16px;
+                y: 38px;
+                width: parent.width - 32px;
+                height: 34px;
+                text: root.about;
+                wrap: word-wrap;
+                font-size: 12px;
+                color: Theme.text-muted;
+            }
+
+            Rectangle {
+                visible: !root.bookmarks;
+                x: 16px;
+                y: 80px;
+                width: parent.width - 32px;
+                height: 36px;
+                border-radius: Theme.radius-md;
+                border-width: 1px;
+                border-color: field.has-focus ? Theme.accent : root.info.error != "" && !root.info.hint ? Theme.danger : Theme.line;
+
+                field := TextInput {
+                    x: 12px;
+                    width: parent.width - 24px;
+                    height: parent.height;
+                    text <=> root.entry;
+                    vertical-alignment: center;
+                    font-size: 13px;
+                    color: Theme.text;
+                    edited => {
+                        root.edited(self.text);
+                    }
+                    accepted => {
+                        if root.info.ready {
+                            root.apply();
+                        }
+                    }
+                }
+
+                Text {
+                    visible: root.entry == "";
+                    x: 12px;
+                    height: parent.height;
+                    text: root.placeholder;
+                    vertical-alignment: center;
+                    font-size: 13px;
+                    color: Theme.text-muted;
+                }
+            }
+
+            Text {
+                x: 16px;
+                y: root.bookmarks ? 84px : 128px;
+                width: parent.width - 32px;
+                text: root.info.error != "" ? root.info.error : "Hasil: \{root.info.files} file · \{root.info.pages} halaman";
+                font-size: 12px;
+                color: root.info.error == "" ? Theme.text : root.info.hint ? Theme.text-muted : Theme.danger;
+            }
+        }
+
+        Pill {
+            x: (parent.width - self.width) / 2;
+            y: 12px;
+            width: bar.preferred-width;
+            height: Theme.control + 8px;
+
+            TouchArea { }
+
+            bar := HorizontalLayout {
+                padding: 4px;
+                padding-left: 8px;
+                spacing: 4px;
+
+                VerticalLayout {
+                    alignment: center;
+
+                    Chip {
+                        label: "Rentang";
+                        active: root.info.mode == "ranges";
+                        clicked => {
+                            root.pick("ranges");
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+
+                    Chip {
+                        label: "Jumlah";
+                        active: root.info.mode == "count";
+                        clicked => {
+                            root.pick("count");
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+
+                    Chip {
+                        label: "Bookmark";
+                        active: root.bookmarks;
+                        clicked => {
+                            root.pick("bookmarks");
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+
+                    Chip {
+                        label: "Ekstrak";
+                        active: root.info.mode == "extract";
+                        clicked => {
+                            root.pick("extract");
+                        }
+                    }
+                }
+
+                IconButton {
+                    icon: Icons.check;
+                    tip: root.info.mode == "extract" ? "Ekstrak…" : "Pecah…";
+                    active: root.info.ready;
+                    opacity: root.info.ready ? 1 : 0.4;
+                    clicked => {
+                        root.apply();
+                    }
+                }
+
+                IconButton {
+                    icon: Icons.close;
+                    tip: "Batal";
+                    clicked => {
+                        root.cancel();
+                    }
+                }
+            }
+        }
+
+        if root.info.busy: Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: #00000080;
+
+            TouchArea { }
+
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: "Memproses…";
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                font-size: 14px;
+                color: #ffffff;
+            }
+        }
+    }
+}

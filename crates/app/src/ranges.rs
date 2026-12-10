@@ -7,17 +7,23 @@ pub fn parse(text: &str, count: usize) -> Result<Vec<usize>, String> {
     if text.is_empty() {
         return Ok((0..count).collect());
     }
-    let mut pages = Vec::new();
-    for part in text.split(',') {
-        let (from, to) = bounds(part.trim(), count)?;
-        pages.extend(from - 1..to);
-    }
+    let pages = groups(text, count)?.concat();
     let mut seen = HashSet::new();
     let repeated = pages.iter().find(|&&page| !seen.insert(page)).copied();
     match repeated {
         Some(page) => Err(format!("halaman {} terulang", page + 1)),
         None => Ok(pages),
     }
+}
+
+/// Tiap bagian yang dipisah koma menjadi satu kelompok halaman (dari 0).
+pub fn groups(text: &str, count: usize) -> Result<Vec<Vec<usize>>, String> {
+    text.split(',')
+        .map(|part| -> Result<Vec<usize>, String> {
+            let (from, to) = bounds(part.trim(), count)?;
+            Ok((from - 1..to).collect())
+        })
+        .collect()
 }
 
 fn bounds(part: &str, count: usize) -> Result<(usize, usize), String> {
@@ -39,7 +45,7 @@ fn bounds(part: &str, count: usize) -> Result<(usize, usize), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::parse;
+    use super::{groups, parse};
 
     #[test]
     fn reads_ranges() {
@@ -55,5 +61,14 @@ mod tests {
         for text in ["0", "6", "4-2", "1-9", "1,1", "2-3,3", "a", "1,", "-3"] {
             assert!(parse(text, 5).is_err(), "{text}");
         }
+    }
+
+    #[test]
+    fn keeps_each_part_apart() {
+        assert_eq!(groups("1-2, 5", 6), Ok(vec![vec![0, 1], vec![4]]));
+        assert_eq!(
+            groups("1-3, 2-4", 4),
+            Ok(vec![vec![0, 1, 2], vec![1, 2, 3]])
+        );
     }
 }
