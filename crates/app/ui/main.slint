@@ -7,8 +7,9 @@ import { SideRail } from "views/side-rail.slint";
 import { EmptyState } from "views/empty-state.slint";
 import { PageList, PageItem } from "views/page-list.slint";
 import { StatusPill } from "views/status-pill.slint";
+import { ThumbsPanel, ThumbItem } from "views/thumbs-panel.slint";
 
-export { PageItem }
+export { PageItem, ThumbItem }
 
 export component MainWindow inherits Window {
     callback open-file();
@@ -27,6 +28,10 @@ export component MainWindow inherits Window {
     in property <int> current-page: 1;
     in property <int> page-count;
     in property <int> zoom-percent: 100;
+    in property <[ThumbItem]> thumbs;
+    in property <length> thumbs-total;
+    callback thumbs-view(length, length);
+    callback panel-changed(string);
     in property <bool> has-doc;
     in property <string> doc-title;
     in property <string> error;
@@ -41,6 +46,10 @@ export component MainWindow inherits Window {
 
     init => {
         Theme.dark = Palette.color-scheme == ColorScheme.dark;
+    }
+
+    changed panel => {
+        root.panel-changed(root.panel);
     }
 
     VerticalLayout {
@@ -87,6 +96,21 @@ export component MainWindow inherits Window {
                 x: parent.width - self.width - 16px;
                 y: 16px;
                 value <=> root.panel;
+            }
+            if root.panel == "thumbs" && root.has-doc: ThumbsPanel {
+                x: parent.width - self.width - Theme.control - 36px;
+                y: 16px;
+                width: 200px;
+                height: max(parent.height - 84px, 120px);
+                items: root.thumbs;
+                total-height: root.thumbs-total;
+                current: root.current-page;
+                view-changed(top, h) => {
+                    root.thumbs-view(top, h);
+                }
+                picked(page) => {
+                    root.goto-page("\{page}");
+                }
             }
             StatusPill {
                 visible: root.has-doc;

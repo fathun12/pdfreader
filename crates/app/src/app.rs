@@ -74,6 +74,21 @@ pub fn run() -> Result<(), slint::PlatformError> {
         apply(&window, &update);
     });
 
+    window.set_thumbs(state::with(|s| s.thumbs_model()));
+
+    let weak = window.as_weak();
+    window.on_thumbs_view(move |top, height| {
+        let Some(window) = weak.upgrade() else { return };
+        let update = state::with(|s| s.thumbs_view(top, height));
+        apply(&window, &update);
+    });
+
+    window.on_panel_changed(|panel| {
+        if panel.as_str() != "thumbs" {
+            state::with(|s| s.thumbs_close());
+        }
+    });
+
     window.run()
 }
 
@@ -107,6 +122,7 @@ fn apply(window: &MainWindow, update: &Update) {
     window.set_current_page(update.page);
     window.set_page_count(update.page_count);
     window.set_zoom_percent(update.zoom_percent);
+    window.set_thumbs_total(update.thumbs_total);
     if let Some((left, top)) = update.scroll_to {
         window.set_scroll_x(-left);
         window.set_scroll_y(-top);

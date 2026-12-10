@@ -8,9 +8,10 @@ use std::time::Duration;
 use engine::{PageBitmap, PageSize, Worker};
 use slint::{Image, Model, ModelRc, Timer, TimerMode, VecModel};
 
-use crate::app::PageItem;
+use crate::app::{PageItem, ThumbItem};
 use crate::bridge;
 use crate::layout::{self, Layout, MARGIN_Y, MAX_SCALE, MIN_SCALE};
+use crate::thumbs::{self, Thumbs};
 
 const RENDER_STEP: f32 = 64.0;
 const MAX_RENDER_WIDTH: f32 = 2400.0;
@@ -42,6 +43,7 @@ pub struct Update {
     pub page: i32,
     pub page_count: i32,
     pub zoom_percent: i32,
+    pub thumbs_total: f32,
 }
 
 pub struct State {
@@ -56,6 +58,7 @@ pub struct State {
     images: HashMap<usize, (u32, Image)>,
     model: Rc<VecModel<PageItem>>,
     timer: Timer,
+    thumbs: Thumbs,
 }
 
 thread_local! {
@@ -81,6 +84,7 @@ impl State {
             images: HashMap::new(),
             model: Rc::new(VecModel::default()),
             timer: Timer::default(),
+            thumbs: Thumbs::default(),
         }
     }
 
@@ -101,6 +105,7 @@ impl State {
     pub fn open(&mut self, sizes: Vec<PageSize>) -> Update {
         self.extent = layout::extent(&sizes);
         self.sizes = sizes;
+        self.thumbs.reset(&self.sizes);
         self.fit = Some(Fit::Width);
         self.images.clear();
         self.model.set_vec(Vec::new());
@@ -151,6 +156,21 @@ impl State {
         }
     }
 
+    pub fn thumbs_model(&self) -> ModelRc<ThumbItem> {
+        self.thumbs.model()
+    }
+
+    pub fn thumbs_view(&mut self, top: f32, height: f32) -> Update {
+        if self.thumbs.set_view(top, height) {
+            self.request_render();
+        }
+        self.steady()
+    }
+
+    pub fn thumbs_close(&mut self) {
+        self.thumbs.close();
+    }
+
     pub fn zoom_click(&mut self, anchor: (f32, f32), out: bool) -> Update {
         let factor = if out { 1.0 / KEY_ZOOM } else { KEY_ZOOM };
         self.zoom_by(factor, anchor)
@@ -169,6 +189,10 @@ impl State {
         let Ok(page) = usize::try_from(page) else {
             return;
         };
+        if width == thumbs::WIDTH {
+            self.thumbs.rendered(page, bitmap);
+            return;
+        }
         let current = self.images.get(&page).is_some_and(|(w, _)| *w == width);
         if current || !self.range.contains(&page) {
             return;
@@ -235,6 +259,7 @@ impl State {
             page: page as i32 + 1,
             page_count: self.sizes.len() as i32,
             zoom_percent: (self.scale * PERCENT_PER_SCALE).round() as i32,
+            thumbs_total: self.thumbs.total(),
         }
     }
 
@@ -279,8 +304,10 @@ impl State {
             })
             .collect();
         pages.sort_by(|a, b| a.0.total_cmp(&b.0));
-        if let (Some(worker), false) = (&self.worker, pages.is_empty()) {
-            worker.render(pages.into_iter().map(|(_, p, w)| (p, w)).collect());
+        let mut wanted: Vec<(i32, u32)> = pages.into_iter().map(|(_, p, w)| (p, w)).collect();
+        wanted.extend(self.thumbs.wanted());
+        if let (Some(worker), false) = (&self.worker, wanted.is_empty()) {
+            worker.render(wanted);
         }
     }
 }

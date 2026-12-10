@@ -1,0 +1,84 @@
+import { Theme } from "../theme.slint";
+import { Pill } from "../components/pill.slint";
+
+export struct ThumbItem {
+    y: length,
+    w: length,
+    h: length,
+    page: int,
+    source: image,
+    ready: bool,
+}
+
+export component ThumbsPanel inherits Pill {
+    in property <[ThumbItem]> items;
+    in property <length> total-height;
+    in property <int> current;
+    callback view-changed(length, length);
+    callback picked(int);
+
+    clip: true;
+
+    function report() {
+        root.view-changed(-flick.content-y, flick.height);
+    }
+
+    init => {
+        root.report();
+    }
+
+    flick := Flickable {
+        width: root.width;
+        height: root.height;
+        content-width: root.width;
+        content-height: root.total-height;
+
+        changed content-y => {
+            root.report();
+        }
+        changed height => {
+            root.report();
+        }
+        changed content-height => {
+            root.report();
+        }
+
+        for item in root.items: Rectangle {
+            x: (root.width - item.w) / 2;
+            y: item.y;
+            width: item.w;
+            height: item.h + 22px;
+
+            Rectangle {
+                width: parent.width;
+                height: item.h;
+                background: Theme.surface;
+                border-width: item.page == root.current ? 2px : 1px;
+                border-color: item.page == root.current ? Theme.accent : Theme.line;
+                clip: true;
+
+                if item.ready: Image {
+                    source: item.source;
+                    width: parent.width;
+                    height: parent.height;
+                }
+            }
+
+            Text {
+                y: item.h + 4px;
+                width: parent.width;
+                text: "\{item.page}";
+                horizontal-alignment: center;
+                font-size: 12px;
+                color: item.page == root.current ? Theme.accent : Theme.text-muted;
+            }
+
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.picked(item.page);
+                }
+            }
+        }
+    }
+}
