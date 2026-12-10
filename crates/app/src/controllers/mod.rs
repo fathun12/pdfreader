@@ -1,5 +1,6 @@
 pub mod annotation;
 pub mod dropped;
+pub mod merge;
 pub mod ocr;
 pub mod organize;
 pub mod search;

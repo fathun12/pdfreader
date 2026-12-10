@@ -1,6 +1,7 @@
 mod annots;
 mod hits;
 mod ink;
+mod merge;
 mod notes;
 mod organize;
 mod persist;
@@ -11,6 +12,7 @@ mod select;
 mod tabs;
 mod undo;
 
+pub use merge::MergeJob;
 pub use organize::Apply;
 pub use persist::Job;
 use prefs::Prefs;
@@ -27,9 +29,10 @@ use std::time::Duration;
 use engine::{PageBitmap, PageSize, PageText, Worker};
 use slint::{Image, Model, ModelRc, Timer, TimerMode, VecModel};
 
-use crate::app::{CellItem, CommentItem, OverlayItem, PageItem, ThumbItem};
+use crate::app::{CellItem, CommentItem, MergeRow, OverlayItem, PageItem, ThumbItem};
 use crate::find::Find;
 use crate::layout::{self, Layout, MARGIN_Y, MAX_SCALE, MIN_SCALE};
+use crate::merge::Merger;
 use crate::organize::Organizer;
 use crate::outline::Outline;
 use crate::scans::Scans;
@@ -125,6 +128,8 @@ pub struct State {
     organizer: Option<Organizer>,
     org_cells: Rc<VecModel<CellItem>>,
     applying: Option<Apply>,
+    merger: Option<Merger>,
+    merge_rows: Rc<VecModel<MergeRow>>,
 }
 
 thread_local! {
@@ -183,6 +188,8 @@ impl State {
             organizer: None,
             org_cells: Rc::new(VecModel::default()),
             applying: None,
+            merger: None,
+            merge_rows: Rc::new(VecModel::default()),
         }
     }
 

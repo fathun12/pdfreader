@@ -18,8 +18,9 @@ import { OcrBanner } from "views/ocr-banner.slint";
 import { SettingsPanel } from "views/settings-panel.slint";
 import { TabRow } from "components/tab-item.slint";
 import { OrganizeView, CellItem, OrgInfo } from "views/organize-view.slint";
+import { MergeView, MergeRow, MergeInfo } from "views/merge-view.slint";
 
-export { PageItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, RecentItem, CellItem, OrgInfo }
+export { PageItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, RecentItem, CellItem, OrgInfo, MergeRow, MergeInfo }
 
 export component MainWindow inherits Window {
     callback open-file();
@@ -115,6 +116,16 @@ export component MainWindow inherits Window {
     callback org-select-all();
     callback org-apply(bool);
     callback org-cancel();
+    in property <bool> merging;
+    in property <[MergeRow]> merge-rows;
+    in property <MergeInfo> merge-info;
+    callback merge();
+    callback merge-add();
+    callback merge-remove(int);
+    callback merge-shift(int, int);
+    callback merge-range(int, string);
+    callback merge-apply();
+    callback merge-cancel();
     in property <[TabRow]> tabs;
     callback tab-picked(int);
     callback tab-closed(int);
@@ -191,6 +202,10 @@ export component MainWindow inherits Window {
             organizing: root.organizing;
             organize => {
                 root.organize();
+            }
+            merging: root.merging;
+            merge => {
+                root.merge();
             }
             tabs: root.tabs;
             tab-picked(index) => {
@@ -557,6 +572,30 @@ export component MainWindow inherits Window {
                 }
                 cancel() => {
                     root.org-cancel();
+                }
+            }
+            if root.merging: MergeView {
+                width: parent.width;
+                height: parent.height;
+                rows: root.merge-rows;
+                info: root.merge-info;
+                add() => {
+                    root.merge-add();
+                }
+                remove(index) => {
+                    root.merge-remove(index);
+                }
+                shift(index, delta) => {
+                    root.merge-shift(index, delta);
+                }
+                edited(index, text) => {
+                    root.merge-range(index, text);
+                }
+                apply() => {
+                    root.merge-apply();
+                }
+                cancel() => {
+                    root.merge-cancel();
                 }
             }
         }

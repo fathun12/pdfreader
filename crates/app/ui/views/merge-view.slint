@@ -1,0 +1,284 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Pill } from "../components/pill.slint";
+import { IconButton } from "../components/icon-button.slint";
+
+export struct MergeRow {
+    name: string,
+    pages: int,
+    range: string,
+    count: int,
+    error: string,
+}
+
+export struct MergeInfo {
+    files: int,
+    pages: int,
+    ready: bool,
+    busy: bool,
+}
+
+component MergeItem inherits Rectangle {
+    in property <MergeRow> item;
+    in property <int> index;
+    in property <bool> last;
+    callback edited(string);
+    callback up();
+    callback down();
+    callback remove();
+
+    height: 72px;
+
+    Rectangle {
+        y: 4px;
+        height: 64px;
+        border-radius: Theme.radius-md;
+        border-width: 1px;
+        border-color: Theme.line;
+        background: Theme.surface;
+
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 8px;
+            spacing: 8px;
+
+            Text {
+                width: 24px;
+                text: "\{root.index + 1}";
+                vertical-alignment: center;
+                font-size: 13px;
+                color: Theme.text-muted;
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 2px;
+
+                Text {
+                    text: root.item.name;
+                    overflow: elide;
+                    font-size: 13px;
+                    color: Theme.text;
+                }
+
+                Text {
+                    text: root.item.error != "" ? root.item.error : root.item.count == root.item.pages ? "\{root.item.pages} halaman" : "\{root.item.count} dari \{root.item.pages} halaman";
+                    overflow: elide;
+                    font-size: 11px;
+                    color: root.item.error != "" ? Theme.danger : Theme.text-muted;
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+
+                Rectangle {
+                    width: 148px;
+                    height: 32px;
+                    border-radius: Theme.radius-sm;
+                    border-width: 1px;
+                    border-color: field.has-focus ? Theme.accent : root.item.error != "" ? Theme.danger : Theme.line;
+
+                    field := TextInput {
+                        x: 10px;
+                        width: parent.width - 20px;
+                        height: parent.height;
+                        text: root.item.range;
+                        vertical-alignment: center;
+                        font-size: 13px;
+                        color: Theme.text;
+                        edited => {
+                            root.edited(self.text);
+                        }
+                    }
+
+                    Text {
+                        visible: field.text == "";
+                        x: 10px;
+                        height: parent.height;
+                        text: "Semua halaman";
+                        vertical-alignment: center;
+                        font-size: 13px;
+                        color: Theme.text-muted;
+                    }
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+
+                IconButton {
+                    icon: Icons.chevron-up;
+                    tip: "Naik";
+                    opacity: root.index == 0 ? 0.4 : 1;
+                    clicked => {
+                        root.up();
+                    }
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+
+                IconButton {
+                    icon: Icons.chevron-down;
+                    tip: "Turun";
+                    opacity: root.last ? 0.4 : 1;
+                    clicked => {
+                        root.down();
+                    }
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+
+                IconButton {
+                    icon: Icons.trash;
+                    tip: "Keluarkan";
+                    clicked => {
+                        root.remove();
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component MergeView inherits Rectangle {
+    in property <[MergeRow]> rows;
+    in property <MergeInfo> info;
+    callback add();
+    callback remove(int);
+    callback shift(int, int);
+    callback edited(int, string);
+    callback apply();
+    callback cancel();
+
+    background: Theme.bg;
+    clip: true;
+
+    init => {
+        keys.focus();
+    }
+
+    TouchArea { }
+
+    keys := FocusScope {
+        width: parent.width;
+        height: parent.height;
+
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.cancel();
+                return EventResult.accept;
+            }
+            EventResult.reject
+        }
+
+        if root.rows.length == 0: Text {
+            y: 72px;
+            width: parent.width;
+            height: parent.height - 72px;
+            text: "Tambah file PDF dengan tombol +";
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-size: 14px;
+            color: Theme.text-muted;
+        }
+
+        ListView {
+            x: (parent.width - self.width) / 2;
+            y: 72px;
+            width: min(parent.width - 32px, 720px);
+            height: parent.height - 84px;
+
+            for row[index] in root.rows: MergeItem {
+                item: row;
+                index: index;
+                last: index == root.rows.length - 1;
+                edited(text) => {
+                    root.edited(index, text);
+                }
+                up() => {
+                    root.shift(index, -1);
+                }
+                down() => {
+                    root.shift(index, 1);
+                }
+                remove() => {
+                    root.remove(index);
+                }
+            }
+        }
+
+        Pill {
+            x: (parent.width - self.width) / 2;
+            y: 12px;
+            width: bar.preferred-width;
+            height: Theme.control + 8px;
+
+            TouchArea { }
+
+            bar := HorizontalLayout {
+                padding: 4px;
+                spacing: 2px;
+
+                IconButton {
+                    icon: Icons.plus;
+                    tip: "Tambah PDF";
+                    clicked => {
+                        root.add();
+                    }
+                }
+
+                Text {
+                    width: 170px;
+                    text: "\{root.info.files} file · \{root.info.pages} halaman";
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    font-size: 13px;
+                    color: Theme.text-muted;
+                }
+
+                IconButton {
+                    icon: Icons.check;
+                    tip: "Gabung…";
+                    active: root.info.ready;
+                    opacity: root.info.ready ? 1 : 0.4;
+                    clicked => {
+                        root.apply();
+                    }
+                }
+
+                IconButton {
+                    icon: Icons.close;
+                    tip: "Batal";
+                    clicked => {
+                        root.cancel();
+                    }
+                }
+            }
+        }
+
+        if root.info.busy: Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: #00000080;
+
+            TouchArea { }
+
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: "Menggabungkan…";
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                font-size: 14px;
+                color: #ffffff;
+            }
+        }
+    }
+}

@@ -28,7 +28,7 @@ impl State {
 
     /// Tab dan penyimpanan dikunci selama susunan halaman dibuka atau ditulis.
     pub fn locked(&self) -> bool {
-        self.saving || self.organizer.is_some()
+        self.saving || self.organizer.is_some() || self.merger.is_some()
     }
 
     pub fn organize_changed(&self) -> bool {

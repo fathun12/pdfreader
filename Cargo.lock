@@ -3631,6 +3631,7 @@ dependencies = [
  "arboard",
  "engine",
  "ocr",
+ "pdfops",
  "rfd",
  "serde",
  "serde_json",

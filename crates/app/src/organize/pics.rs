@@ -49,7 +49,8 @@ fn turned(source: &PageBitmap, turn: i32) -> PageBitmap {
     let (w, h) = (source.width as usize, source.height as usize);
     let (nw, nh) = if turn % 180 == 0 { (w, h) } else { (h, w) };
     let mut rgba = vec![0_u8; nw * nh * 4];
-    for (i, pixel) in source.rgba.chunks_exact(4).take(w * h).enumerate() {
+    let (pixels, _) = source.rgba.as_chunks::<4>();
+    for (i, pixel) in pixels.iter().take(w * h).enumerate() {
         let (x, y) = (i % w, i / w);
         let (nx, ny) = match turn {
             90 => (h - 1 - y, x),

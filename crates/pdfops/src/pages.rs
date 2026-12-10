@@ -67,7 +67,12 @@ fn pages_root(doc: &Document) -> Result<ObjectId, Error> {
 }
 
 // Halaman dipindah ke simpul akar, jadi atribut dari simpul perantara disalin ke halaman.
-fn prepare(doc: &mut Document, id: ObjectId, root: ObjectId, turn: i32) -> Result<(), Error> {
+pub(crate) fn prepare(
+    doc: &mut Document,
+    id: ObjectId,
+    root: ObjectId,
+    turn: i32,
+) -> Result<(), Error> {
     let mut copies = Vec::new();
     for key in INHERITED {
         if let Some((owner, value)) = lookup(doc, id, key) {
@@ -117,7 +122,7 @@ fn blank(doc: &mut Document, root: ObjectId, width: f32, height: f32) -> Result<
     Ok(doc.try_add_object(page)?)
 }
 
-fn write(doc: &mut Document, dest: &Path, expected: usize) -> Result<(), Error> {
+pub(crate) fn write(doc: &mut Document, dest: &Path, expected: usize) -> Result<(), Error> {
     let tmp = dest.with_extension("pdf.tmp");
     let built = save(doc, &tmp).and_then(|()| check(&tmp, expected));
     if let Err(e) = built {

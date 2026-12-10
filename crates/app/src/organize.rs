@@ -180,8 +180,7 @@ impl Organizer {
     }
 
     fn visible(&self) -> Range<usize> {
-        self.grid
-            .visible(self.top, self.height, self.entries.len())
+        self.grid.visible(self.top, self.height, self.entries.len())
     }
 
     fn visible_entries(&self) -> &[Entry] {
