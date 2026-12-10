@@ -13,8 +13,7 @@ use crate::tools::select;
 // Toleransi klik anotasi dan jarak bingkai pilihan, dalam point.
 const PICK_PAD: f32 = 2.0;
 
-// Ikon komentar di tepi kanan halaman, dalam point.
-const COMMENT_GAP: f32 = 4.0;
+// Ikon komentar di ujung kanan sorotan.
 const COMMENT_COLOR: [u8; 4] = [0x2f, 0x6d, 0xf6, 0xff];
 
 impl State {
@@ -205,7 +204,6 @@ impl State {
         let Some(&(width, _)) = self.sizes.get(page) else {
             return Vec::new();
         };
-        let x = (width - NOTE_SIZE - COMMENT_GAP).max(0.0);
         self.store
             .on_page(page)
             .filter(|a| a.note.is_some())
@@ -213,7 +211,9 @@ impl State {
             .filter_map(|a| {
                 let bounds = a.kind.bounds();
                 let first = bounds.first()?;
-                let [_, y, _, _] = annot::to_view(first, height);
+                let [bx, by, bw, _] = annot::to_view(first, height);
+                let x = (bx + bw - NOTE_SIZE / 2.0).min(width - NOTE_SIZE).max(0.0);
+                let y = (by - NOTE_SIZE / 2.0).max(0.0);
                 Some((
                     Mark::Note(vec![[x, y, NOTE_SIZE, NOTE_SIZE]]),
                     COMMENT_COLOR,
