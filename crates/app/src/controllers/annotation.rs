@@ -1,10 +1,10 @@
 use std::rc::Rc;
 
-use slint::{Color, ComponentHandle, ModelRc, VecModel};
+use slint::{Color, ComponentHandle, ModelRc, VecModel, Weak};
 
 use super::selection::run;
 use crate::app::{self, MainWindow, SwatchItem};
-use crate::state::{self, State};
+use crate::state::{self, State, Update};
 use crate::tools::highlight::PALETTE;
 
 pub fn wire(window: &MainWindow) {
@@ -16,6 +16,7 @@ pub fn wire(window: &MainWindow) {
         })
         .collect();
     window.set_swatches(ModelRc::from(Rc::new(VecModel::from(swatches))));
+    window.set_comments(state::with(|s| s.comments_model()));
 
     window.on_tool_changed(|tool| state::with(|s| s.set_tool(tool.as_str())));
 
@@ -27,10 +28,8 @@ pub fn wire(window: &MainWindow) {
 
     let weak = window.as_weak();
     window.on_highlight_selection(move || run(&weak, State::highlight_selection));
-
     let weak = window.as_weak();
     window.on_underline_selection(move || run(&weak, State::underline_selection));
-
     let weak = window.as_weak();
     window.on_delete_annotation(move || run(&weak, State::delete_picked));
 
@@ -42,4 +41,27 @@ pub fn wire(window: &MainWindow) {
         let update = state::with(|s| s.recolor_picked(index));
         app::apply(&window, &update);
     });
+
+    let weak = window.as_weak();
+    window.on_comment_selection(move || open(&weak, State::comment_selection));
+    let weak = window.as_weak();
+    window.on_comment_picked(move || open(&weak, State::comment_picked));
+    let weak = window.as_weak();
+    window.on_note_click(move |x, y| open(&weak, |s| s.note_click(x, y)));
+    let weak = window.as_weak();
+    window.on_comment_pick(move |id| open(&weak, |s| s.comment_focus(id)));
+
+    window.on_note_changed(|text| state::with(|s| s.note_changed(text.as_str())));
+    let weak = window.as_weak();
+    window.on_note_save(move || run(&weak, State::note_save));
+    let weak = window.as_weak();
+    window.on_note_remove(move || run(&weak, State::note_remove));
+}
+
+/// Membuka editor: teks diisi sekali saat dibuka, sesudah itu milik TextEdit.
+fn open(weak: &Weak<MainWindow>, f: impl FnOnce(&mut State) -> (Update, String)) {
+    let Some(window) = weak.upgrade() else { return };
+    let (update, text) = state::with(f);
+    window.set_note_text(text.into());
+    app::apply(&window, &update);
 }

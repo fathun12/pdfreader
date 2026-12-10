@@ -1,6 +1,8 @@
 export component PageView inherits Rectangle {
     in property <image> source;
     in property <bool> ready;
+    // Bitmap seukuran tampilan fisik digambar tanpa filter supaya teks tidak lembek.
+    in property <bool> sharp;
 
     background: #ffffff;
     border-width: 1px;
@@ -11,5 +13,6 @@ export component PageView inherits Rectangle {
         height: parent.height;
         source: root.source;
         image-fit: fill;
+        image-rendering: root.sharp ? ImageRendering.pixelated : ImageRendering.smooth;
     }
 }

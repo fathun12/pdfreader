@@ -35,6 +35,7 @@ impl State {
     }
 
     pub fn select_down(&mut self, x: f32, y: f32) -> Update {
+        self.close_editor(true);
         self.dragging = true;
         self.press = Some((x, y));
         self.picked = None;
@@ -75,6 +76,7 @@ impl State {
     }
 
     pub fn select_clear(&mut self) -> Update {
+        self.close_editor(true);
         self.dragging = false;
         self.press = None;
         self.picked = None;
@@ -110,7 +112,7 @@ impl State {
 
     /// Posisi toolbar (x tengah, y atas) di koordinat konten; hilang saat drag.
     pub(super) fn bar(&self) -> Option<[f32; 2]> {
-        if self.dragging {
+        if self.dragging || self.edit.is_some() {
             return None;
         }
         if self.picked.is_some() {

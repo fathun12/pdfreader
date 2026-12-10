@@ -1,5 +1,6 @@
 mod annots;
 mod hits;
+mod notes;
 mod select;
 
 use std::cell::RefCell;
@@ -13,7 +14,7 @@ use std::time::Duration;
 use engine::{PageBitmap, PageSize, PageText, Worker};
 use slint::{Image, Model, ModelRc, Timer, TimerMode, VecModel};
 
-use crate::app::{OverlayItem, PageItem, ThumbItem};
+use crate::app::{CommentItem, OverlayItem, PageItem, ThumbItem};
 use crate::find::Find;
 use crate::layout::{self, Layout, MARGIN_Y, MAX_SCALE, MIN_SCALE};
 use crate::outline::Outline;
@@ -55,6 +56,8 @@ pub struct Update {
     pub bar: Option<[f32; 2]>,
     /// Indeks palet anotasi terpilih (-1 di luar palet); None bila tidak ada.
     pub picked: Option<i32>,
+    /// Posisi editor komentar (x kiri, y bawah anotasi) di koordinat konten.
+    pub note: Option<[f32; 2]>,
 }
 
 pub struct State {
@@ -83,6 +86,8 @@ pub struct State {
     picked: Option<u64>,
     press: Option<(f32, f32)>,
     color: usize,
+    edit: Option<notes::Edit>,
+    comments: Rc<VecModel<CommentItem>>,
 }
 
 thread_local! {
@@ -122,6 +127,8 @@ impl State {
             picked: None,
             press: None,
             color: highlight::DEFAULT,
+            edit: None,
+            comments: Rc::new(VecModel::default()),
         }
     }
 
@@ -151,6 +158,8 @@ impl State {
         self.overlays.set_vec(Vec::new());
         self.store = annot::Store::default();
         self.picked = None;
+        self.edit = None;
+        self.comments.set_vec(Vec::new());
         self.fit = Some(Fit::Width);
         self.images.clear();
         self.bitmaps.clear();
@@ -318,6 +327,7 @@ impl State {
             mark: self.mark(),
             bar: self.bar(),
             picked: self.picked_color(),
+            note: self.editor_at(),
         }
     }
 
@@ -335,16 +345,28 @@ impl State {
         self.refresh_overlay();
     }
 
+    // Bitmap dengan lebar yang diminta tampil 1:1 (ukuran aslinya): tidak di-resample.
+    // Bitmap lama selama zoom diregangkan ke slot sampai render tajam datang.
     fn row(&self, page: usize) -> Option<PageItem> {
         let slot = self.layout.slot(page)?;
-        let image = self.images.get(&page).map(|(_, image)| image.clone());
+        let image = self.images.get(&page);
+        let wanted = self.pixel_width(self.snap(slot.w));
+        let dpr = self.dpr();
+        let (w, h, sharp) = match image {
+            Some((width, img)) if *width == wanted => {
+                let size = img.size();
+                (size.width as f32 / dpr, size.height as f32 / dpr, true)
+            }
+            _ => (self.snap(slot.w), self.snap(slot.h), false),
+        };
         Some(PageItem {
             x: self.snap(slot.x),
             y: self.snap(slot.y),
-            w: self.snap(slot.w),
-            h: self.snap(slot.h),
+            w,
+            h,
+            sharp,
             ready: image.is_some(),
-            source: image.unwrap_or_default(),
+            source: image.map(|(_, img)| img.clone()).unwrap_or_default(),
         })
     }
 

@@ -29,6 +29,10 @@ impl Store {
         self.items.iter().find(|a| a.id == id)
     }
 
+    pub fn iter(&self) -> impl Iterator<Item = &Annotation> {
+        self.items.iter()
+    }
+
     pub fn remove(&mut self, id: u64) -> Option<Annotation> {
         let index = self.items.iter().position(|a| a.id == id)?;
         Some(self.items.remove(index))
@@ -42,12 +46,20 @@ impl Store {
         Some(item.page)
     }
 
+    /// Mengembalikan halaman anotasi yang diubah.
+    pub fn set_note(&mut self, id: u64, note: Option<String>) -> Option<usize> {
+        let item = self.items.iter_mut().find(|a| a.id == id)?;
+        item.note = note;
+        item.modified = now();
+        Some(item.page)
+    }
+
     /// Anotasi teratas (terakhir dibuat) di titik ruang PDF.
     pub fn hit(&self, page: usize, x: f32, y: f32, pad: f32) -> Option<u64> {
         self.items
             .iter()
             .rev()
-            .find(|a| a.page == page && a.kind.quads().iter().any(|q| q.contains(x, y, pad)))
+            .find(|a| a.page == page && a.kind.bounds().iter().any(|q| q.contains(x, y, pad)))
             .map(|a| a.id)
     }
 

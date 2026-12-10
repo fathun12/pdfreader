@@ -12,8 +12,9 @@ import { OutlinePanel, OutlineItem } from "views/outline-panel.slint";
 import { SearchPanel, HitItem } from "views/search-panel.slint";
 import { Swatch, SwatchItem } from "components/swatch.slint";
 import { Popover } from "components/popover.slint";
+import { CommentsPanel, CommentItem } from "views/comments-panel.slint";
 
-export { PageItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem }
+export { PageItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem }
 
 export component MainWindow inherits Window {
     callback open-file();
@@ -64,6 +65,18 @@ export component MainWindow inherits Window {
     callback recolor-annotation(int);
     in property <bool> bar-picked;
     in property <int> bar-color: -1;
+    in property <[CommentItem]> comments;
+    in property <bool> note-visible;
+    in property <length> note-x;
+    in property <length> note-y;
+    in-out property <string> note-text;
+    callback note-click(length, length);
+    callback note-changed(string);
+    callback note-save();
+    callback note-remove();
+    callback comment-selection();
+    callback comment-picked();
+    callback comment-pick(int);
     callback tool-changed(string);
     callback color-picked(int);
     in property <[SwatchItem]> swatches;
@@ -134,6 +147,29 @@ export component MainWindow inherits Window {
                 bar-picked: root.bar-picked;
                 bar-color: root.bar-color;
                 swatches: root.swatches;
+                note-tool: root.tool == "note";
+                note-visible: root.note-visible;
+                note-x: root.note-x;
+                note-y: root.note-y;
+                note-text <=> root.note-text;
+                note-click(x, y) => {
+                    root.note-click(x, y);
+                }
+                note-changed(text) => {
+                    root.note-changed(text);
+                }
+                note-save() => {
+                    root.note-save();
+                }
+                note-remove() => {
+                    root.note-remove();
+                }
+                comment-selection() => {
+                    root.comment-selection();
+                }
+                comment-picked() => {
+                    root.comment-picked();
+                }
                 bar-visible: root.bar-visible;
                 bar-x: root.bar-x;
                 bar-y: root.bar-y;
@@ -178,7 +214,7 @@ export component MainWindow inherits Window {
                 y: 16px;
                 value <=> root.panel;
             }
-            if (root.tool == "highlight" || root.tool == "underline") && root.has-doc: Popover {
+            if (root.tool == "highlight" || root.tool == "underline" || root.tool == "note") && root.has-doc: Popover {
                 x: 72px;
                 y: 94px;
                 width: root.swatches.length * 24px + (root.swatches.length - 1) * 8px + 20px;
@@ -241,6 +277,16 @@ export component MainWindow inherits Window {
                 }
                 picked(row) => {
                     root.find-pick(row);
+                }
+            }
+            if root.panel == "comments" && root.has-doc: CommentsPanel {
+                x: parent.width - self.width - Theme.control - 36px;
+                y: 16px;
+                width: Theme.panel-width;
+                height: max(parent.height - 84px, 120px);
+                items: root.comments;
+                picked(id) => {
+                    root.comment-pick(id);
                 }
             }
             StatusPill {

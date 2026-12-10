@@ -9,7 +9,14 @@ pub struct PageBitmap {
 }
 
 pub(crate) fn render_page(page: &PdfPage, width: u32) -> Result<PageBitmap, Error> {
-    let config = PdfRenderConfig::new().set_target_width(width as i32);
+    // Teks LCD (subpiksel) membuat huruf kecil tajam di layar.
+    let config = PdfRenderConfig::new()
+        .set_target_width(width as i32)
+        .render_annotations(true)
+        .use_lcd_text_rendering(true)
+        .set_text_smoothing(true)
+        .set_image_smoothing(true)
+        .set_path_smoothing(true);
     let bitmap = page.render_with_config(&config)?;
     Ok(PageBitmap {
         width: bitmap.width() as u32,

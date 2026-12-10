@@ -36,6 +36,7 @@ pub const PICKED: Style = Style {
 pub enum Mark {
     Fill(Vec<[f32; 4]>),
     Line(Vec<[f32; 4]>),
+    Note(Vec<[f32; 4]>),
 }
 
 /// Menggambar semua kotak (koordinat konten logis) jadi satu gambar transparan
@@ -101,6 +102,7 @@ pub fn composite(bitmap: &PageBitmap, marks: &[(Mark, [u8; 3])], scale: f32) -> 
         match mark {
             Mark::Fill(rects) => fill_rounded(&mut pixmap, rects, scale, &paint),
             Mark::Line(rects) => underline(&mut pixmap, rects, scale, &paint),
+            Mark::Note(rects) => notes(&mut pixmap, rects, scale, [*r, *g, *b]),
         }
     }
     Some(pixmap)
@@ -134,6 +136,47 @@ fn underline(pixmap: &mut Pixmap, rects: &[[f32; 4]], scale: f32, paint: &Paint)
             ..Stroke::default()
         };
         pixmap.stroke_path(&path, paint, &stroke, Transform::identity(), None);
+    }
+}
+
+// Ikon catatan digambar biasa (bukan Multiply) supaya tetap pekat di atas teks.
+fn notes(pixmap: &mut Pixmap, rects: &[[f32; 4]], scale: f32, [r, g, b]: [u8; 3]) {
+    const DARK: f32 = 0.55;
+    let dark = |c: u8| (f32::from(c) * DARK) as u8;
+    let mut fill = Paint::default();
+    fill.set_color_rgba8(r, g, b, 255);
+    fill.anti_alias = true;
+    let mut ink = Paint::default();
+    ink.set_color_rgba8(dark(r), dark(g), dark(b), 255);
+    ink.anti_alias = true;
+    for &[x, y, w, h] in rects {
+        let rect = [x * scale, y * scale, w * scale, h * scale];
+        let mut builder = PathBuilder::new();
+        rounded(&mut builder, rect, rect[3] * 0.2);
+        let Some(body) = builder.finish() else {
+            continue;
+        };
+        pixmap.fill_path(&body, &fill, FillRule::Winding, Transform::identity(), None);
+        let edge = Stroke {
+            width: scale.max(1.0),
+            ..Stroke::default()
+        };
+        pixmap.stroke_path(&body, &ink, &edge, Transform::identity(), None);
+        let mut lines = PathBuilder::new();
+        for frac in [0.35, 0.5, 0.65] {
+            let ly = rect[1] + rect[3] * frac;
+            lines.move_to(rect[0] + rect[2] * 0.25, ly);
+            lines.line_to(rect[0] + rect[2] * 0.75, ly);
+        }
+        let Some(lines) = lines.finish() else {
+            continue;
+        };
+        let pen = Stroke {
+            width: (1.5 * scale).max(1.0),
+            line_cap: LineCap::Round,
+            ..Stroke::default()
+        };
+        pixmap.stroke_path(&lines, &ink, &pen, Transform::identity(), None);
     }
 }
 

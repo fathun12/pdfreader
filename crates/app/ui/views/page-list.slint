@@ -1,6 +1,7 @@
 import { Theme } from "../theme.slint";
 import { PageView } from "page-view.slint";
 import { SelectionToolbar } from "selection-toolbar.slint";
+import { NoteEditor } from "note-editor.slint";
 import { SwatchItem } from "../components/swatch.slint";
 
 export struct PageItem {
@@ -10,6 +11,7 @@ export struct PageItem {
     h: length,
     source: image,
     ready: bool,
+    sharp: bool,
 }
 
 export struct OverlayItem {
@@ -53,6 +55,17 @@ export component PageList inherits Rectangle {
     in property <bool> bar-picked;
     in property <int> bar-color: -1;
     in property <[SwatchItem]> swatches;
+    in property <bool> note-tool;
+    in property <bool> note-visible;
+    in property <length> note-x;
+    in property <length> note-y;
+    in-out property <string> note-text;
+    callback note-click(length, length);
+    callback note-changed(string);
+    callback note-save();
+    callback note-remove();
+    callback comment-selection();
+    callback comment-picked();
 
     clip: true;
 
@@ -125,6 +138,7 @@ export component PageList inherits Rectangle {
                 height: item.h;
                 source: item.source;
                 ready: item.ready;
+                sharp: item.sharp;
             }
 
             for overlay in root.overlays: Image {
@@ -156,7 +170,7 @@ export component PageList inherits Rectangle {
                     EventResult.reject
                 }
             }
-            mouse-cursor: root.zoom-tool ? MouseCursor.crosshair : root.select-tool ? MouseCursor.text : MouseCursor.default;
+            mouse-cursor: root.zoom-tool ? MouseCursor.crosshair : root.select-tool ? MouseCursor.text : root.note-tool ? MouseCursor.pointer : MouseCursor.default;
             moved => {
                 if self.pressed && root.select-tool {
                     root.select-move(self.mouse-x, self.mouse-y);
@@ -174,6 +188,9 @@ export component PageList inherits Rectangle {
                 }
                 if root.zoom-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
                     root.zoom-click(self.mouse-x, self.mouse-y, event.modifiers.shift);
+                }
+                if root.note-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                    root.note-click(self.mouse-x, self.mouse-y);
                 }
             }
         }
@@ -194,11 +211,33 @@ export component PageList inherits Rectangle {
             underline => {
                 root.underline-selection();
             }
+            comment => {
+                if root.bar-picked {
+                    root.comment-picked();
+                } else {
+                    root.comment-selection();
+                }
+            }
             recolor(index) => {
                 root.recolor-annotation(index);
             }
             remove => {
                 root.delete-annotation();
+            }
+        }
+
+        if root.note-visible: NoteEditor {
+            x: clamp(root.note-x + root.scroll-x, 8px, root.width - self.width - 8px);
+            y: clamp(root.note-y + root.scroll-y + 6px, 8px, root.height - self.height - 8px);
+            text <=> root.note-text;
+            edited(value) => {
+                root.note-changed(value);
+            }
+            save => {
+                root.note-save();
+            }
+            remove => {
+                root.note-remove();
             }
         }
 

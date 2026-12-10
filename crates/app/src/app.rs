@@ -151,6 +151,10 @@ pub fn apply(window: &MainWindow, update: &Update) {
     window.set_bar_y(by);
     window.set_bar_picked(update.picked.is_some());
     window.set_bar_color(update.picked.unwrap_or(-1));
+    let [nx, ny] = update.note.unwrap_or_default();
+    window.set_note_visible(update.note.is_some());
+    window.set_note_x(nx);
+    window.set_note_y(ny);
     if let Some((left, top)) = update.scroll_to {
         window.set_scroll_x(-left);
         window.set_scroll_y(-top);

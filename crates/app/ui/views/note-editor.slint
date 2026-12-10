@@ -1,0 +1,61 @@
+import { TextEdit } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { IconButton } from "../components/icon-button.slint";
+
+export component NoteEditor inherits Rectangle {
+    in-out property <string> text;
+    callback edited(string);
+    callback save();
+    callback remove();
+
+    width: 280px;
+    height: 176px;
+    background: Theme.surface;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.line;
+    drop-shadow-blur: 16px;
+    drop-shadow-color: Theme.shadow;
+
+    init => {
+        input.focus();
+    }
+
+    TouchArea { }
+
+    VerticalLayout {
+        padding: 8px;
+        spacing: 6px;
+
+        input := TextEdit {
+            text <=> root.text;
+            wrap: word-wrap;
+            font-size: 14px;
+            edited(value) => {
+                root.edited(value);
+            }
+        }
+
+        HorizontalLayout {
+            alignment: end;
+            spacing: 2px;
+
+            IconButton {
+                icon: Icons.trash;
+                tip: "Hapus";
+                clicked => {
+                    root.remove();
+                }
+            }
+
+            IconButton {
+                icon: Icons.save;
+                tip: "Simpan";
+                clicked => {
+                    root.save();
+                }
+            }
+        }
+    }
+}

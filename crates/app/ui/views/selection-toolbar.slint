@@ -4,7 +4,7 @@ import { Pill } from "../components/pill.slint";
 import { IconButton } from "../components/icon-button.slint";
 import { Swatch, SwatchItem } from "../components/swatch.slint";
 
-// Dua mode: seleksi teks (sorot, garis bawah, salin) dan anotasi terpilih (warna, hapus).
+// Dua mode: seleksi teks (sorot, garis bawah, komentar, salin) dan anotasi terpilih (warna, komentar, hapus).
 export component SelectionToolbar inherits Pill {
     in property <bool> picked;
     in property <int> active-color: -1;
@@ -12,10 +12,11 @@ export component SelectionToolbar inherits Pill {
     callback copy();
     callback highlight();
     callback underline();
+    callback comment();
     callback recolor(int);
     callback remove();
 
-    width: root.picked ? root.swatches.length * 30px + Theme.control + 14px : 3 * Theme.control + 12px;
+    width: root.picked ? root.swatches.length * 30px + 2 * Theme.control + 20px : 4 * Theme.control + 14px;
     height: Theme.control + 8px;
 
     TouchArea { }
@@ -37,6 +38,14 @@ export component SelectionToolbar inherits Pill {
             tip: "Garis bawah";
             clicked => {
                 root.underline();
+            }
+        }
+
+        IconButton {
+            icon: Icons.comments;
+            tip: "Komentar";
+            clicked => {
+                root.comment();
             }
         }
 
@@ -66,6 +75,14 @@ export component SelectionToolbar inherits Pill {
                 clicked => {
                     root.recolor(index);
                 }
+            }
+        }
+
+        IconButton {
+            icon: Icons.comments;
+            tip: "Komentar";
+            clicked => {
+                root.comment();
             }
         }
 

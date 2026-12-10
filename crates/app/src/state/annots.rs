@@ -45,24 +45,37 @@ impl State {
             .and_then(|(id, c)| self.store.set_color(id, c));
         if let Some(page) = page {
             self.recompose(page);
+            self.refresh_comments();
         }
         self.steady()
     }
 
     pub fn delete_picked(&mut self) -> Update {
-        let removed = self.picked.take().and_then(|id| self.store.remove(id));
-        if let Some(a) = removed {
-            self.recompose(a.page);
+        if let Some(id) = self.picked {
+            self.remove_annotation(id);
         }
-        self.refresh_overlay();
         self.steady()
     }
 
+    pub(super) fn remove_annotation(&mut self, id: u64) {
+        if self.edit.as_ref().is_some_and(|e| e.id == id) {
+            self.edit = None;
+        }
+        if self.picked == Some(id) {
+            self.picked = None;
+        }
+        if let Some(a) = self.store.remove(id) {
+            self.recompose(a.page);
+        }
+        self.refresh_overlay();
+        self.refresh_comments();
+    }
+
     /// Menandai seleksi dengan warna terpilih, lalu menghapus seleksi.
-    pub(super) fn apply_marker(&mut self, marker: Marker) {
-        let Some((start, end)) = self.selection.range() else {
-            return;
-        };
+    /// Mengembalikan id anotasi pertama yang dibuat.
+    pub(super) fn apply_marker(&mut self, marker: Marker) -> Option<u64> {
+        let (start, end) = self.selection.range()?;
+        let mut first = None;
         let mut touched = Vec::new();
         for page in start.page..=end.page {
             let Some(&(_, height)) = self.sizes.get(page) else {
@@ -77,7 +90,8 @@ impl State {
             let quads = highlight::quads(text, from, to, height);
             if !quads.is_empty() {
                 let color = PALETTE[self.color].1;
-                self.store.add(page, marker.kind(quads), color);
+                let id = self.store.add(page, marker.kind(quads), color);
+                first.get_or_insert(id);
                 touched.push(page);
             }
         }
@@ -86,6 +100,7 @@ impl State {
             self.recompose(page);
         }
         self.refresh_overlay();
+        first
     }
 
     /// Memilih anotasi teratas di titik layar; seleksi teks dihapus bila kena.
@@ -112,7 +127,7 @@ impl State {
 
     pub(super) fn picked_bar(&self) -> Option<[f32; 2]> {
         let a = self.picked_annotation()?;
-        let [x, y, w, _] = self.picked_rects(a, 0.0)?.into_iter().next()?;
+        let [x, y, w, _] = self.annotation_rects(a, 0.0)?.into_iter().next()?;
         Some([x + w / 2.0, y])
     }
 
@@ -121,11 +136,11 @@ impl State {
         if !self.range.contains(&a.page) {
             return None;
         }
-        let rects = self.picked_rects(a, PICK_PAD)?;
+        let rects = self.annotation_rects(a, PICK_PAD)?;
         overlay::render(&rects, dpr, overlay::PICKED)
     }
 
-    /// Gambar halaman = bitmap pdfium + tanda anotasi (Multiply).
+    /// Gambar halaman = bitmap pdfium + tanda anotasi.
     pub(super) fn page_image(&self, page: usize, bitmap: &PageBitmap) -> Image {
         let scale = self
             .sizes
@@ -135,16 +150,12 @@ impl State {
             .map_or_else(|| bridge::to_image(bitmap), |p| bridge::from_pixmap(&p))
     }
 
-    fn picked_annotation(&self) -> Option<&Annotation> {
-        self.store.get(self.picked?)
-    }
-
     /// Kotak anotasi di koordinat konten, diperbesar `pad` point.
-    fn picked_rects(&self, a: &Annotation, pad: f32) -> Option<Vec<[f32; 4]>> {
+    pub(super) fn annotation_rects(&self, a: &Annotation, pad: f32) -> Option<Vec<[f32; 4]>> {
         let &(_, height) = self.sizes.get(a.page)?;
         let rects = a
             .kind
-            .quads()
+            .bounds()
             .iter()
             .map(|q| {
                 let [x, y, w, h] = annot::to_view(q, height);
@@ -154,7 +165,7 @@ impl State {
         self.content_rects(a.page, rects)
     }
 
-    fn recompose(&mut self, page: usize) {
+    pub(super) fn recompose(&mut self, page: usize) {
         let Some((width, bitmap)) = self.bitmaps.get(&page).cloned() else {
             return;
         };
@@ -162,25 +173,34 @@ impl State {
         self.set_image(page, width, image);
     }
 
+    fn picked_annotation(&self) -> Option<&Annotation> {
+        self.store.get(self.picked?)
+    }
+
+    // Catatan digambar paling akhir supaya ikonnya di atas sorotan.
     fn page_marks(&self, page: usize) -> Vec<(Mark, [u8; 3])> {
         let Some(&(_, height)) = self.sizes.get(page) else {
             return Vec::new();
         };
-        self.store
+        let mut marks: Vec<(Mark, [u8; 3])> = self
+            .store
             .on_page(page)
             .map(|a| {
                 let rects = a
                     .kind
-                    .quads()
+                    .bounds()
                     .iter()
                     .map(|q| annot::to_view(q, height))
                     .collect();
                 let mark = match &a.kind {
                     Kind::Highlight { .. } => Mark::Fill(rects),
                     Kind::Underline { .. } => Mark::Line(rects),
+                    Kind::Note { .. } => Mark::Note(rects),
                 };
                 (mark, a.color)
             })
-            .collect()
+            .collect();
+        marks.sort_by_key(|(m, _)| matches!(m, Mark::Note(_)));
+        marks
     }
 }
