@@ -1,17 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <rect x="132" y="30" width="96" height="196" rx="26" fill="#2f6df6"/>
-  <rect x="132" y="40" width="84" height="176" rx="18" fill="#ffffff"/>
-  <g fill="none" stroke="#7ab0ff" stroke-width="5" stroke-linecap="round">
-    <path d="M182 58 C187 100 183 156 188 198"/>
-    <path d="M194 56 C199 100 195 156 200 200"/>
-    <path d="M206 60 C209 102 206 154 209 196"/>
+  <path d="M140 40.6 L190 45.1 Q210 47 210 67 L210 190 Q210 210 190 212.7 L140 219.3 Q120 222 120 202 L120 60 Q120 38.8 140 40.6 Z" fill="#2f6df6"/>
+  <path d="M134 47.1 L186 51.6 Q200 52.8 200 66.8 L200 192 Q200 206 186 207.7 L134 214.3 Q120 216 120 202 L120 61 Q120 45.9 134 47.1 Z" fill="#ffffff"/>
+  <g fill="none" stroke="#7ab0ff" stroke-width="4" stroke-linecap="round">
+    <path d="M174 62 C179 100 176 160 178 198"/>
+    <path d="M184 63 C189 102 186 158 188 196"/>
+    <path d="M193 65 C197 104 194 156 195 194"/>
   </g>
-  <rect x="34" y="26" width="140" height="204" rx="26" fill="#ffffff"/>
-  <rect x="28" y="26" width="140" height="204" rx="26" fill="#2f6df6"/>
-  <g fill="#ffffff">
-    <rect x="54" y="70" width="84" height="16" rx="8"/>
-    <rect x="54" y="102" width="60" height="16" rx="8"/>
-    <rect x="54" y="134" width="78" height="16" rx="8"/>
-    <rect x="54" y="166" width="52" height="16" rx="8"/>
+  <path d="M63.9 45.3 L140.1 36.7 Q164 34 164 58 L164 202 Q164 226 140.3 222.6 L63.8 211.5 Q40 208 40 184 L40 72 Q40 48 63.9 45.3 Z" fill="#2f6df6"/>
+  <g fill="none" stroke="#ffffff" stroke-width="16" stroke-linecap="round">
+    <path d="M72 89.6 L136 86.7"/>
+    <path d="M72 115.2 L116 115"/>
+    <path d="M72 140.8 L132 143"/>
+    <path d="M72 166.4 L112 169.5"/>
   </g>
 </svg>
