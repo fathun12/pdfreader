@@ -3419,14 +3419,14 @@ dependencies = [
 [[package]]
 name = "ocr"
 version = "0.1.0"
-
-[[package]]
-name = "ocr-spike"
-version = "0.1.0"
 dependencies = [
  "engine",
  "image",
  "ort",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
