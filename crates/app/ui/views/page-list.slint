@@ -1,0 +1,67 @@
+import { PageView } from "page-view.slint";
+
+export struct PageItem {
+    x: length,
+    y: length,
+    w: length,
+    h: length,
+    source: image,
+    ready: bool,
+}
+
+export component PageList inherits Rectangle {
+    in property <[PageItem]> items;
+    in property <length> total-height;
+    in-out property <length> scroll-y;
+    callback view-changed(length, length, length);
+
+    clip: true;
+
+    function report() {
+        root.view-changed(-flick.viewport-y, flick.width, flick.height);
+    }
+
+    flick := Flickable {
+        viewport-y <=> root.scroll-y;
+        viewport-width: self.width;
+        viewport-height: root.total-height;
+        interactive: false;
+
+        changed viewport-y => {
+            root.report();
+        }
+        changed width => {
+            root.report();
+        }
+        changed height => {
+            root.report();
+        }
+
+        for item in root.items: PageView {
+            x: item.x;
+            y: item.y;
+            width: item.w;
+            height: item.h;
+            source: item.source;
+            ready: item.ready;
+        }
+    }
+
+    thumb := Rectangle {
+        visible: root.total-height > root.height;
+        x: parent.width - self.width - 4px;
+        y: (root.height - self.height) * (-root.scroll-y / max(root.total-height - root.height, 1px));
+        width: 8px;
+        height: max(32px, root.height * root.height / max(root.total-height, 1px));
+        border-radius: 4px;
+        background: #80808080;
+
+        TouchArea {
+            moved => {
+                if self.pressed {
+                    root.scroll-y = -clamp((thumb.y + (self.mouse-y - self.pressed-y)) / (root.height - thumb.height), 0, 1) * (root.total-height - root.height);
+                }
+            }
+        }
+    }
+}

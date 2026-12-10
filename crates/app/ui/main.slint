@@ -5,13 +5,18 @@ import { TopBar } from "views/top-bar.slint";
 import { ToolPalette } from "views/tool-palette.slint";
 import { SideRail } from "views/side-rail.slint";
 import { EmptyState } from "views/empty-state.slint";
-import { PageView } from "views/page-view.slint";
+import { PageList, PageItem } from "views/page-list.slint";
+
+export { PageItem }
 
 export component MainWindow inherits Window {
     callback open-file();
     in-out property <string> tool: "select";
     in-out property <string> panel;
-    in property <image> page-image;
+    in property <[PageItem]> pages;
+    in property <length> total-height;
+    in-out property <length> scroll-y;
+    callback view-changed(length, length, length);
     in property <bool> has-doc;
     in property <string> doc-title;
     in property <string> error;
@@ -42,9 +47,14 @@ export component MainWindow inherits Window {
                     root.open-file();
                 }
             }
-            PageView {
+            PageList {
                 visible: root.has-doc;
-                source: root.page-image;
+                items: root.pages;
+                total-height: root.total-height;
+                scroll-y <=> root.scroll-y;
+                view-changed(top, w, h) => {
+                    root.view-changed(top, w, h);
+                }
             }
             ToolPalette {
                 x: 16px;

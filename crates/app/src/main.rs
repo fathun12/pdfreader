@@ -2,6 +2,8 @@
 
 mod app;
 mod bridge;
+mod layout;
+mod state;
 
 fn main() -> Result<(), slint::PlatformError> {
     app::run()
