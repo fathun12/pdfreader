@@ -106,10 +106,7 @@ impl State {
     }
 
     fn overlay_rows(&self) -> Vec<OverlayItem> {
-        let dpr = self.dpr();
-        let mut rows = self.highlight_rows(dpr);
-        rows.extend(self.selection_rows(dpr));
-        rows
+        self.selection_rows(self.dpr())
     }
 
     fn selection_rows(&self, dpr: f32) -> Vec<OverlayItem> {

@@ -1,7 +1,9 @@
-use annot::{Annotation, Kind};
+use annot::Kind;
+use engine::PageBitmap;
+use slint::Image;
 
 use super::{State, Update};
-use crate::app::OverlayItem;
+use crate::bridge;
 use crate::overlay;
 use crate::tools::highlight::{self, PALETTE};
 use crate::tools::select;
@@ -27,6 +29,7 @@ impl State {
         let Some((start, end)) = self.selection.range() else {
             return;
         };
+        let mut touched = Vec::new();
         for page in start.page..=end.page {
             let Some(&(_, height)) = self.sizes.get(page) else {
                 continue;
@@ -41,25 +44,45 @@ impl State {
             if !quads.is_empty() {
                 let color = PALETTE[self.color].1;
                 self.store.add(page, Kind::Highlight { quads }, color);
+                touched.push(page);
             }
         }
         self.selection.clear();
+        for page in touched {
+            self.recompose(page);
+        }
         self.refresh_overlay();
     }
 
-    pub(super) fn highlight_rows(&self, dpr: f32) -> Vec<OverlayItem> {
-        self.range
-            .clone()
-            .flat_map(|page| self.store.on_page(page))
-            .filter_map(|a| self.annot_item(a, dpr))
-            .collect()
+    /// Gambar halaman = bitmap pdfium + highlight (Multiply).
+    pub(super) fn page_image(&self, page: usize, bitmap: &PageBitmap) -> Image {
+        let scale = self
+            .sizes
+            .get(page)
+            .map_or(1.0, |s| bitmap.width as f32 / s.0.max(1.0));
+        overlay::composite(bitmap, &self.page_highlights(page), scale)
+            .map_or_else(|| bridge::to_image(bitmap), |p| bridge::from_pixmap(&p))
     }
 
-    fn annot_item(&self, a: &Annotation, dpr: f32) -> Option<OverlayItem> {
-        let &(_, height) = self.sizes.get(a.page)?;
-        let Kind::Highlight { quads } = &a.kind;
-        let rects = quads.iter().map(|q| annot::to_view(q, height)).collect();
-        let rects = self.content_rects(a.page, rects)?;
-        overlay::render(&rects, dpr, overlay::highlight(a.color))
+    fn recompose(&mut self, page: usize) {
+        let Some((width, bitmap)) = self.bitmaps.get(&page).cloned() else {
+            return;
+        };
+        let image = self.page_image(page, &bitmap);
+        self.set_image(page, width, image);
+    }
+
+    fn page_highlights(&self, page: usize) -> Vec<(Vec<[f32; 4]>, [u8; 3])> {
+        let Some(&(_, height)) = self.sizes.get(page) else {
+            return Vec::new();
+        };
+        self.store
+            .on_page(page)
+            .map(|a| {
+                let Kind::Highlight { quads } = &a.kind;
+                let rects = quads.iter().map(|q| annot::to_view(q, height)).collect();
+                (rects, a.color)
+            })
+            .collect()
     }
 }

@@ -14,7 +14,6 @@ use engine::{PageBitmap, PageSize, PageText, Worker};
 use slint::{Image, Model, ModelRc, Timer, TimerMode, VecModel};
 
 use crate::app::{OverlayItem, PageItem, ThumbItem};
-use crate::bridge;
 use crate::find::Find;
 use crate::layout::{self, Layout, MARGIN_Y, MAX_SCALE, MIN_SCALE};
 use crate::outline::Outline;
@@ -66,6 +65,7 @@ pub struct State {
     fit: Option<Fit>,
     range: Range<usize>,
     images: HashMap<usize, (u32, Image)>,
+    bitmaps: HashMap<usize, (u32, Arc<PageBitmap>)>,
     model: Rc<VecModel<PageItem>>,
     timer: Timer,
     thumbs: Thumbs,
@@ -102,6 +102,7 @@ impl State {
             fit: Some(Fit::Width),
             range: 0..0,
             images: HashMap::new(),
+            bitmaps: HashMap::new(),
             model: Rc::new(VecModel::default()),
             timer: Timer::default(),
             thumbs: Thumbs::default(),
@@ -145,6 +146,7 @@ impl State {
         self.store = annot::Store::default();
         self.fit = Some(Fit::Width);
         self.images.clear();
+        self.bitmaps.clear();
         self.model.set_vec(Vec::new());
         let view = View {
             top: 0.0,
@@ -222,19 +224,28 @@ impl State {
         self.settle(View { top, ..self.view })
     }
 
-    pub fn page_rendered(&mut self, page: i32, width: u32, bitmap: &PageBitmap) {
+    pub fn page_rendered(&mut self, page: i32, width: u32, bitmap: Arc<PageBitmap>) {
         let Ok(page) = usize::try_from(page) else {
             return;
         };
         if width == thumbs::WIDTH {
-            self.thumbs.rendered(page, bitmap);
+            self.thumbs.rendered(page, &bitmap);
             return;
         }
         let current = self.images.get(&page).is_some_and(|(w, _)| *w == width);
         if current || !self.range.contains(&page) {
             return;
         }
-        self.images.insert(page, (width, bridge::to_image(bitmap)));
+        let image = self.page_image(page, &bitmap);
+        self.bitmaps.insert(page, (width, bitmap));
+        self.set_image(page, width, image);
+    }
+
+    fn set_image(&mut self, page: usize, width: u32, image: Image) {
+        self.images.insert(page, (width, image));
+        if !self.range.contains(&page) {
+            return;
+        }
         if let Some(item) = self.row(page) {
             self.model.set_row_data(page - self.range.start, item);
         }
@@ -305,6 +316,7 @@ impl State {
     fn rebuild(&mut self) {
         let keep = self.range.start.saturating_sub(KEEP_PAGES)..self.range.end + KEEP_PAGES;
         self.images.retain(|page, _| keep.contains(page));
+        self.bitmaps.retain(|page, _| keep.contains(page));
         let selected = self.selected_pages();
         self.texts
             .retain(|page, _| keep.contains(page) || selected.contains(page));
