@@ -10,13 +10,15 @@ use slint::{Image, Model, ModelRc, Timer, TimerMode, VecModel};
 
 use crate::app::PageItem;
 use crate::bridge;
-use crate::layout::{self, Layout, MAX_SCALE, MIN_SCALE};
+use crate::layout::{self, Layout, MARGIN_Y, MAX_SCALE, MIN_SCALE};
 
 const RENDER_STEP: f32 = 64.0;
 const MAX_RENDER_WIDTH: f32 = 2400.0;
 const KEEP_PAGES: usize = 2;
 const RENDER_DELAY: Duration = Duration::from_millis(150);
 const KEY_ZOOM: f32 = 1.25;
+// 100% = 96 dpi, yaitu 96/72 piksel per point.
+const PERCENT_PER_SCALE: f32 = 75.0;
 
 #[derive(Clone, Copy, Default)]
 pub struct View {
@@ -37,6 +39,9 @@ pub struct Update {
     pub total: f32,
     pub width: f32,
     pub scroll_to: Option<(f32, f32)>,
+    pub page: i32,
+    pub page_count: i32,
+    pub zoom_percent: i32,
 }
 
 pub struct State {
@@ -146,6 +151,20 @@ impl State {
         }
     }
 
+    pub fn zoom_click(&mut self, anchor: (f32, f32), out: bool) -> Update {
+        let factor = if out { 1.0 / KEY_ZOOM } else { KEY_ZOOM };
+        self.zoom_by(factor, anchor)
+    }
+
+    pub fn goto_page(&mut self, page: usize) -> Update {
+        let Some(slot) = self.layout.slot(page) else {
+            return self.steady();
+        };
+        let max_top = (self.layout.total() - self.view.height).max(0.0);
+        let top = (slot.y - MARGIN_Y).clamp(0.0, max_top);
+        self.settle(View { top, ..self.view })
+    }
+
     pub fn page_rendered(&mut self, page: i32, width: u32, bitmap: &PageBitmap) {
         let Ok(page) = usize::try_from(page) else {
             return;
@@ -208,10 +227,14 @@ impl State {
     }
 
     fn steady(&self) -> Update {
+        let (page, _) = self.layout.locate(self.view.top + self.view.height / 2.0);
         Update {
             total: self.layout.total(),
             width: self.layout.width(),
             scroll_to: None,
+            page: page as i32 + 1,
+            page_count: self.sizes.len() as i32,
+            zoom_percent: (self.scale * PERCENT_PER_SCALE).round() as i32,
         }
     }
 
@@ -237,10 +260,9 @@ impl State {
 
     // Selama zoom berjalan, bitmap lama diskalakan; render tajam menunggu zoom berhenti.
     fn schedule_render(&self) {
-        self.timer
-            .start(TimerMode::SingleShot, RENDER_DELAY, || {
-                with(|s| s.request_render());
-            });
+        self.timer.start(TimerMode::SingleShot, RENDER_DELAY, || {
+            with(|s| s.request_render());
+        });
     }
 
     fn request_render(&self) {

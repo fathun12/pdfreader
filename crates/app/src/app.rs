@@ -57,6 +57,23 @@ pub fn run() -> Result<(), slint::PlatformError> {
         apply(&window, &update);
     });
 
+    let weak = window.as_weak();
+    window.on_zoom_click(move |x, y, out| {
+        let Some(window) = weak.upgrade() else { return };
+        let update = state::with(|s| s.zoom_click((x, y), out));
+        apply(&window, &update);
+    });
+
+    let weak = window.as_weak();
+    window.on_goto_page(move |text| {
+        let Some(window) = weak.upgrade() else { return };
+        let Ok(number) = text.trim().parse::<usize>() else {
+            return;
+        };
+        let update = state::with(|s| s.goto_page(number.saturating_sub(1)));
+        apply(&window, &update);
+    });
+
     window.run()
 }
 
@@ -87,6 +104,9 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
 fn apply(window: &MainWindow, update: &Update) {
     window.set_total_height(update.total);
     window.set_content_width(update.width);
+    window.set_current_page(update.page);
+    window.set_page_count(update.page_count);
+    window.set_zoom_percent(update.zoom_percent);
     if let Some((left, top)) = update.scroll_to {
         window.set_scroll_x(-left);
         window.set_scroll_y(-top);

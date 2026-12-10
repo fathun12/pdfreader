@@ -1,0 +1,142 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Pill } from "../components/pill.slint";
+import { IconButton } from "../components/icon-button.slint";
+
+component Divider inherits Rectangle {
+    width: 9px;
+
+    Rectangle {
+        x: 4px;
+        y: (parent.height - self.height) / 2;
+        width: 1px;
+        height: 20px;
+        background: Theme.line;
+    }
+}
+
+export component StatusPill inherits Pill {
+    in property <int> page: 1;
+    in property <int> page-count;
+    in property <int> zoom-percent: 100;
+    callback goto-page(string);
+    callback zoom-key(string);
+
+    property <bool> awake: true;
+
+    width: row.preferred-width;
+    height: Theme.control + 8px;
+    opacity: root.awake || hover.has-hover || input.has-focus ? 1 : 0;
+    animate opacity {
+        duration: Theme.dur-slow;
+        easing: ease-out;
+    }
+
+    function wake() {
+        root.awake = true;
+        idle.running = false;
+        idle.running = true;
+    }
+
+    changed page => {
+        input.text = "\{root.page}";
+        root.wake();
+    }
+    changed zoom-percent => {
+        root.wake();
+    }
+
+    idle := Timer {
+        interval: 2500ms;
+        running: true;
+        triggered => {
+            root.awake = false;
+            self.running = false;
+        }
+    }
+
+    hover := TouchArea { }
+
+    row := HorizontalLayout {
+        padding: 4px;
+        spacing: 2px;
+
+        Rectangle {
+            width: 40px;
+            border-radius: Theme.radius-sm;
+            background: input.has-focus ? Theme.accent-soft : transparent;
+
+            input := TextInput {
+                width: parent.width;
+                height: parent.height;
+                text: "\{root.page}";
+                input-type: InputType.number;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                font-size: 13px;
+                color: Theme.text;
+                accepted => {
+                    root.goto-page(self.text);
+                    self.text = "\{root.page}";
+                    self.clear-focus();
+                }
+            }
+        }
+
+        Text {
+            text: "/ \{root.page-count}";
+            vertical-alignment: center;
+            font-size: 13px;
+            color: Theme.text-muted;
+        }
+
+        Divider { }
+
+        IconButton {
+            icon: Icons.minus;
+            tip: "Perkecil";
+            tip-side: "top";
+            clicked => {
+                root.zoom-key("out");
+            }
+        }
+
+        Text {
+            width: 48px;
+            text: "\{root.zoom-percent}%";
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-size: 13px;
+            color: Theme.text;
+        }
+
+        IconButton {
+            icon: Icons.plus;
+            tip: "Perbesar";
+            tip-side: "top";
+            clicked => {
+                root.zoom-key("in");
+            }
+        }
+
+        Divider { }
+
+        IconButton {
+            icon: Icons.fit-width;
+            tip: "Lebar halaman";
+            tip-side: "top";
+            clicked => {
+                root.zoom-key("fit-width");
+            }
+        }
+
+        IconButton {
+            icon: Icons.fit-page;
+            tip: "Satu halaman";
+            tip-side: "top";
+            clicked => {
+                root.zoom-key("fit-page");
+            }
+        }
+    }
+}

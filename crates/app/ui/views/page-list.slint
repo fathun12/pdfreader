@@ -18,6 +18,8 @@ export component PageList inherits Rectangle {
     callback view-changed(length, length, length, length);
     callback zoom-wheel(float, length, length);
     callback zoom-key(string);
+    callback zoom-click(length, length, bool);
+    in property <bool> zoom-tool;
 
     clip: true;
 
@@ -92,8 +94,14 @@ export component PageList inherits Rectangle {
                     EventResult.reject
                 }
             }
-            clicked => {
-                keys.focus();
+            mouse-cursor: root.zoom-tool ? MouseCursor.zoom-in : MouseCursor.default;
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.down {
+                    keys.focus();
+                }
+                if root.zoom-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                    root.zoom-click(self.mouse-x, self.mouse-y, event.modifiers.shift);
+                }
             }
         }
 

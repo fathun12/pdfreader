@@ -6,6 +6,7 @@ import { ToolPalette } from "views/tool-palette.slint";
 import { SideRail } from "views/side-rail.slint";
 import { EmptyState } from "views/empty-state.slint";
 import { PageList, PageItem } from "views/page-list.slint";
+import { StatusPill } from "views/status-pill.slint";
 
 export { PageItem }
 
@@ -21,6 +22,11 @@ export component MainWindow inherits Window {
     callback view-changed(length, length, length, length);
     callback zoom-wheel(float, length, length);
     callback zoom-key(string);
+    callback zoom-click(length, length, bool);
+    callback goto-page(string);
+    in property <int> current-page: 1;
+    in property <int> page-count;
+    in property <int> zoom-percent: 100;
     in property <bool> has-doc;
     in property <string> doc-title;
     in property <string> error;
@@ -67,6 +73,10 @@ export component MainWindow inherits Window {
                 zoom-key(key) => {
                     root.zoom-key(key);
                 }
+                zoom-tool: root.tool == "zoom";
+                zoom-click(x, y, out) => {
+                    root.zoom-click(x, y, out);
+                }
             }
             ToolPalette {
                 x: 16px;
@@ -77,6 +87,20 @@ export component MainWindow inherits Window {
                 x: parent.width - self.width - 16px;
                 y: 16px;
                 value <=> root.panel;
+            }
+            StatusPill {
+                visible: root.has-doc;
+                x: (parent.width - self.width) / 2;
+                y: parent.height - self.height - 16px;
+                page: root.current-page;
+                page-count: root.page-count;
+                zoom-percent: root.zoom-percent;
+                goto-page(text) => {
+                    root.goto-page(text);
+                }
+                zoom-key(key) => {
+                    root.zoom-key(key);
+                }
             }
         }
     }
