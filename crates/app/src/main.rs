@@ -3,6 +3,7 @@
 mod app;
 mod autosave;
 mod bridge;
+mod commands;
 mod config;
 mod controllers;
 mod find;

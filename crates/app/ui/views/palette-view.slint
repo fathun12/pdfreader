@@ -1,0 +1,168 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Popover } from "../components/popover.slint";
+
+export struct PaletteRow {
+    id: string,
+    name: string,
+    keys: string,
+}
+
+export component PaletteView inherits Rectangle {
+    in property <[PaletteRow]> rows;
+    callback typed(string);
+    callback chosen(string);
+    callback closed();
+
+    property <int> current: 0;
+
+    background: #00000040;
+
+    init => {
+        root.typed("");
+        field.focus();
+    }
+
+    function reveal() {
+        if root.current * 40px < -list.viewport-y {
+            list.viewport-y = -root.current * 40px;
+        } else if (root.current + 1) * 40px > -list.viewport-y + list.height {
+            list.viewport-y = -((root.current + 1) * 40px - list.height);
+        }
+    }
+
+    function choose() {
+        if root.rows.length > 0 {
+            root.chosen(root.rows[root.current].id);
+        }
+    }
+
+    TouchArea {
+        clicked => {
+            root.closed();
+        }
+    }
+
+    FocusScope {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+
+        capture-key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.closed();
+                return EventResult.accept;
+            }
+            if event.text == Key.DownArrow {
+                root.current = max(min(root.current + 1, root.rows.length - 1), 0);
+                root.reveal();
+                return EventResult.accept;
+            }
+            if event.text == Key.UpArrow {
+                root.current = max(root.current - 1, 0);
+                root.reveal();
+                return EventResult.accept;
+            }
+            EventResult.reject
+        }
+
+        Popover {
+            x: (parent.width - self.width) / 2;
+            y: 72px;
+            width: min(parent.width - 32px, 520px);
+            height: min(parent.height - 96px, 400px);
+            clip: true;
+
+            Rectangle {
+                x: 12px;
+                y: 12px;
+                width: parent.width - 24px;
+                height: 40px;
+                border-radius: Theme.radius-md;
+                border-width: 1px;
+                border-color: field.has-focus ? Theme.accent : Theme.line;
+
+                field := TextInput {
+                    x: 12px;
+                    y: 0px;
+                    width: parent.width - 24px;
+                    height: parent.height;
+                    vertical-alignment: center;
+                    font-size: 14px;
+                    color: Theme.text;
+                    edited => {
+                        root.current = 0;
+                        list.viewport-y = 0px;
+                        root.typed(self.text);
+                    }
+                    accepted => {
+                        root.choose();
+                    }
+                }
+
+                Text {
+                    visible: field.text == "";
+                    x: 12px;
+                    y: 0px;
+                    height: parent.height;
+                    text: "Ketik perintah…";
+                    vertical-alignment: center;
+                    font-size: 14px;
+                    color: Theme.text-muted;
+                }
+            }
+
+            if root.rows.length == 0: Text {
+                x: 16px;
+                y: 68px;
+                text: "Tidak ada perintah";
+                font-size: 13px;
+                color: Theme.text-muted;
+            }
+
+            list := ListView {
+                x: 0px;
+                y: 60px;
+                width: parent.width;
+                height: parent.height - 60px;
+
+                for row[index] in root.rows: Rectangle {
+                    height: 40px;
+                    background: index == root.current ? Theme.accent-soft : area.has-hover ? Theme.hover : transparent;
+
+                    Text {
+                        x: 16px;
+                        y: 0px;
+                        width: parent.width - 156px;
+                        height: parent.height;
+                        text: row.name;
+                        overflow: elide;
+                        vertical-alignment: center;
+                        font-size: 13px;
+                        color: Theme.text;
+                    }
+
+                    Text {
+                        x: parent.width - 140px;
+                        y: 0px;
+                        width: 124px;
+                        height: parent.height;
+                        text: row.keys;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                        font-size: 12px;
+                        color: Theme.text-muted;
+                    }
+
+                    area := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.chosen(row.id);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

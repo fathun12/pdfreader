@@ -10,6 +10,9 @@ component Section inherits Rectangle {
     height: 56px;
 
     Text {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
         height: 14px;
         text: root.title;
         font-size: 11px;
@@ -17,7 +20,9 @@ component Section inherits Rectangle {
     }
 
     Rectangle {
+        x: 0px;
         y: 18px;
+        width: parent.width;
         height: 36px;
 
         @children
@@ -41,6 +46,8 @@ export component SettingsPanel inherits Pill {
     clip: true;
 
     PanelHeader {
+        x: 0px;
+        y: 0px;
         width: parent.width;
         title: "Pengaturan";
     }

@@ -4,8 +4,8 @@ use engine::{Event, Worker};
 use slint::ComponentHandle;
 
 use crate::controllers::{
-    annotation, dropped, merge, ocr as scan_ui, organize, search, selection, settings as prefs_ui,
-    split, tabs,
+    annotation, dropped, merge, ocr as scan_ui, organize, palette, search, selection,
+    settings as prefs_ui, split, tabs,
 };
 use crate::state::{self, Update, View};
 use crate::{autosave, shortcuts};
@@ -89,6 +89,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     organize::wire(&window);
     merge::wire(&window);
     split::wire(&window);
+    palette::wire(&window);
     dropped::wire(&window);
     prefs_ui::wire(&window);
     persist::wire(&window);

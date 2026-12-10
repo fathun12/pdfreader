@@ -26,8 +26,19 @@ export component SearchPanel inherits Pill {
     }
 
     PanelHeader {
+        x: 0px;
+        y: 0px;
         width: parent.width;
         title: "Cari";
+    }
+
+    delay := Timer {
+        interval: 350ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.submit(field.text);
+        }
     }
 
     Rectangle {
@@ -47,7 +58,12 @@ export component SearchPanel inherits Pill {
             vertical-alignment: center;
             font-size: 13px;
             color: Theme.text;
+            edited => {
+                delay.running = false;
+                delay.running = true;
+            }
             accepted => {
+                delay.running = false;
                 root.submit(self.text);
             }
         }
@@ -55,6 +71,7 @@ export component SearchPanel inherits Pill {
         Text {
             visible: root.query == "";
             x: 12px;
+            y: 0px;
             height: parent.height;
             text: "Cari di dokumen";
             vertical-alignment: center;

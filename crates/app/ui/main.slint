@@ -20,8 +20,9 @@ import { TabRow } from "components/tab-item.slint";
 import { OrganizeView, CellItem, OrgInfo } from "views/organize-view.slint";
 import { MergeView, MergeRow, MergeInfo } from "views/merge-view.slint";
 import { SplitView, SplitInfo } from "views/split-view.slint";
+import { PaletteView, PaletteRow } from "views/palette-view.slint";
 
-export { PageItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, RecentItem, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo }
+export { PageItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, RecentItem, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo, PaletteRow }
 
 export component MainWindow inherits Window {
     callback open-file();
@@ -134,6 +135,10 @@ export component MainWindow inherits Window {
     callback split-edited(string);
     callback split-apply();
     callback split-cancel();
+    in-out property <bool> palette-open;
+    in property <[PaletteRow]> palette-rows;
+    callback palette-typed(string);
+    callback palette-chosen(string);
     in property <[TabRow]> tabs;
     callback tab-picked(int);
     callback tab-closed(int);
@@ -154,6 +159,14 @@ export component MainWindow inherits Window {
     function choose-theme(mode: string) {
         root.apply-theme(mode);
         root.theme-changed(mode);
+    }
+
+    public function toggle-theme() {
+        root.choose-theme(Theme.dark ? "light" : "dark");
+    }
+
+    public function focus-pages() {
+        pages-view.focus-keys();
     }
     in property <string> doc-title;
     in property <string> error;
@@ -625,6 +638,24 @@ export component MainWindow inherits Window {
                 }
                 cancel() => {
                     root.split-cancel();
+                }
+            }
+            if root.palette-open: PaletteView {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                rows: root.palette-rows;
+                typed(text) => {
+                    root.palette-typed(text);
+                }
+                chosen(id) => {
+                    root.palette-open = false;
+                    root.palette-chosen(id);
+                }
+                closed() => {
+                    root.palette-open = false;
+                    root.focus-pages();
                 }
             }
         }

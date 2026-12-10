@@ -18,6 +18,7 @@ pub fn wire(window: &MainWindow) {
             ("s", true) => window.invoke_save_as(),
             ("o", false) => window.invoke_open_file(),
             ("f", false) => window.set_panel("search".into()),
+            ("k", false) => window.set_palette_open(true),
             ("w", false) => tabs::close(&window, state::with(|s| s.active_tab())),
             ("\t", back) => state::with(|s| s.cycle(!back)),
             _ => return false,
