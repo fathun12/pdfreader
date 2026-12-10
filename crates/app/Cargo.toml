@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+annot = { version = "0.1.0", path = "../annot" }
 arboard = { version = "3.7.0", default-features = false }
 engine = { version = "0.1.0", path = "../engine" }
 rfd = "0.18.0"

@@ -10,8 +10,10 @@ import { StatusPill } from "views/status-pill.slint";
 import { ThumbsPanel, ThumbItem } from "views/thumbs-panel.slint";
 import { OutlinePanel, OutlineItem } from "views/outline-panel.slint";
 import { SearchPanel, HitItem } from "views/search-panel.slint";
+import { Swatch, SwatchItem } from "components/swatch.slint";
+import { Popover } from "components/popover.slint";
 
-export { PageItem, ThumbItem, OutlineItem, HitItem, OverlayItem }
+export { PageItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem }
 
 export component MainWindow inherits Window {
     callback open-file();
@@ -56,6 +58,11 @@ export component MainWindow inherits Window {
     callback select-up();
     callback select-clear();
     callback copy-selection();
+    callback highlight-selection();
+    callback tool-changed(string);
+    callback color-picked(int);
+    in property <[SwatchItem]> swatches;
+    in-out property <int> color-index: 0;
     in property <bool> has-doc;
     in property <string> doc-title;
     in property <string> error;
@@ -74,6 +81,10 @@ export component MainWindow inherits Window {
 
     changed panel => {
         root.panel-changed(root.panel);
+    }
+
+    changed tool => {
+        root.tool-changed(root.tool);
     }
 
     VerticalLayout {
@@ -113,7 +124,7 @@ export component MainWindow inherits Window {
                 mark-w: root.mark-w;
                 mark-h: root.mark-h;
                 overlays: root.overlays;
-                select-tool: root.tool == "select";
+                select-tool: root.tool == "select" || root.tool == "highlight";
                 bar-visible: root.bar-visible;
                 bar-x: root.bar-x;
                 bar-y: root.bar-y;
@@ -132,6 +143,9 @@ export component MainWindow inherits Window {
                 copy-selection() => {
                     root.copy-selection();
                 }
+                highlight-selection() => {
+                    root.highlight-selection();
+                }
                 zoom-click(x, y, out) => {
                     root.zoom-click(x, y, out);
                 }
@@ -145,6 +159,27 @@ export component MainWindow inherits Window {
                 x: parent.width - self.width - 16px;
                 y: 16px;
                 value <=> root.panel;
+            }
+            if root.tool == "highlight" && root.has-doc: Popover {
+                x: 72px;
+                y: 94px;
+                width: root.swatches.length * 24px + (root.swatches.length - 1) * 8px + 20px;
+                height: 44px;
+
+                HorizontalLayout {
+                    padding: 10px;
+                    spacing: 8px;
+
+                    for swatch[index] in root.swatches: Swatch {
+                        fill: swatch.color;
+                        tip: swatch.name;
+                        active: index == root.color-index;
+                        clicked => {
+                            root.color-index = index;
+                            root.color-picked(index);
+                        }
+                    }
+                }
             }
             if root.panel == "thumbs" && root.has-doc: ThumbsPanel {
                 x: parent.width - self.width - Theme.control - 36px;

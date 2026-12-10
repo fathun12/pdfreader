@@ -52,6 +52,9 @@ impl State {
 
     pub fn select_up(&mut self) -> Update {
         self.dragging = false;
+        if self.highlighting {
+            self.apply_highlight();
+        }
         self.steady()
     }
 
@@ -103,23 +106,29 @@ impl State {
     }
 
     fn overlay_rows(&self) -> Vec<OverlayItem> {
+        let dpr = self.dpr();
+        let mut rows = self.highlight_rows(dpr);
+        rows.extend(self.selection_rows(dpr));
+        rows
+    }
+
+    fn selection_rows(&self, dpr: f32) -> Vec<OverlayItem> {
         let Some((start, end)) = self.selection.range() else {
             return Vec::new();
         };
-        let dpr = self.dpr();
         self.range
             .clone()
             .filter_map(|page| {
                 let text = self.texts.get(&page)?;
                 let (from, to) = select::bounds(page, start, end, text.glyphs.len())?;
                 let rects = self.content_rects(page, select::line_rects(text, from, to))?;
-                overlay::render(&rects, dpr)
+                overlay::render(&rects, dpr, overlay::SELECTION)
             })
             .collect()
     }
 
     /// Kotak dalam point halaman ke koordinat konten logis.
-    fn content_rects(&self, page: usize, rects: Vec<[f32; 4]>) -> Option<Vec<[f32; 4]>> {
+    pub(super) fn content_rects(&self, page: usize, rects: Vec<[f32; 4]>) -> Option<Vec<[f32; 4]>> {
         let slot = self.layout.slot(page)?;
         let &(pw, ph) = self.sizes.get(page)?;
         let (sx, sy) = (slot.w / pw.max(1.0), slot.h / ph.max(1.0));

@@ -1,3 +1,4 @@
+mod annots;
 mod hits;
 mod select;
 
@@ -18,6 +19,7 @@ use crate::find::Find;
 use crate::layout::{self, Layout, MARGIN_Y, MAX_SCALE, MIN_SCALE};
 use crate::outline::Outline;
 use crate::thumbs::{self, Thumbs};
+use crate::tools::highlight;
 use crate::tools::select::Selection;
 
 const MAX_RENDER_WIDTH: f32 = 2400.0;
@@ -74,6 +76,9 @@ pub struct State {
     selection: Selection,
     dragging: bool,
     overlays: Rc<VecModel<OverlayItem>>,
+    store: annot::Store,
+    highlighting: bool,
+    color: usize,
 }
 
 thread_local! {
@@ -107,6 +112,9 @@ impl State {
             selection: Selection::default(),
             dragging: false,
             overlays: Rc::new(VecModel::default()),
+            store: annot::Store::default(),
+            highlighting: false,
+            color: highlight::DEFAULT,
         }
     }
 
@@ -134,6 +142,7 @@ impl State {
         self.selection.clear();
         self.dragging = false;
         self.overlays.set_vec(Vec::new());
+        self.store = annot::Store::default();
         self.fit = Some(Fit::Width);
         self.images.clear();
         self.model.set_vec(Vec::new());

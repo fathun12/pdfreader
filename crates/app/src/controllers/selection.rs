@@ -22,7 +22,7 @@ pub fn wire(window: &MainWindow) {
     });
 }
 
-fn run(weak: &Weak<MainWindow>, f: impl FnOnce(&mut State) -> Update) {
+pub fn run(weak: &Weak<MainWindow>, f: impl FnOnce(&mut State) -> Update) {
     let Some(window) = weak.upgrade() else { return };
     let update = state::with(f);
     apply(&window, &update);

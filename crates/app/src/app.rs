@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use engine::{Event, Worker};
 use slint::ComponentHandle;
 
-use crate::controllers::{search, selection};
+use crate::controllers::{annotation, search, selection};
 use crate::state::{self, Update, View};
 
 slint::include_modules!();
@@ -77,6 +77,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
 
     search::wire(&window);
     selection::wire(&window);
+    annotation::wire(&window);
     window.set_thumbs(state::with(|s| s.thumbs_model()));
 
     let weak = window.as_weak();

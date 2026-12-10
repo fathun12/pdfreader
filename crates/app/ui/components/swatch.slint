@@ -1,0 +1,39 @@
+import { Theme } from "../theme.slint";
+import { TipState } from "tooltip.slint";
+
+export struct SwatchItem {
+    color: color,
+    name: string,
+}
+
+export component Swatch inherits Rectangle {
+    in property <color> fill;
+    in property <string> tip;
+    in property <bool> active;
+    callback clicked();
+
+    width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    background: root.fill;
+    border-width: root.active ? 2px : 1px;
+    border-color: root.active ? Theme.accent : Theme.line;
+
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+        changed has-hover => {
+            if (self.has-hover) {
+                TipState.text = root.tip;
+                TipState.side = "bottom";
+                TipState.ax = root.absolute-position.x;
+                TipState.ay = root.absolute-position.y;
+                TipState.aw = root.width;
+                TipState.ah = root.height;
+            }
+            TipState.shown = self.has-hover && root.tip != "";
+        }
+    }
+}

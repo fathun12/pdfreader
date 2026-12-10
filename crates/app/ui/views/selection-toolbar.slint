@@ -5,14 +5,24 @@ import { IconButton } from "../components/icon-button.slint";
 
 export component SelectionToolbar inherits Pill {
     callback copy();
+    callback highlight();
 
-    width: Theme.control + 8px;
+    width: 2 * Theme.control + 10px;
     height: Theme.control + 8px;
 
     TouchArea { }
 
     HorizontalLayout {
         padding: 4px;
+        spacing: 2px;
+
+        IconButton {
+            icon: Icons.highlight;
+            tip: "Sorot";
+            clicked => {
+                root.highlight();
+            }
+        }
 
         IconButton {
             icon: Icons.copy;

@@ -3,11 +3,30 @@ use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
 
 use crate::app::OverlayItem;
 
-const RADIUS: f32 = 3.0;
+const HIGHLIGHT_ALPHA: u8 = 140;
+
+#[derive(Clone, Copy)]
+pub struct Style {
+    rgba: [u8; 4],
+    /// Radius sudut sebagai pecahan tinggi kotak.
+    round: f32,
+}
+
+pub const SELECTION: Style = Style {
+    rgba: [47, 109, 246, 80],
+    round: 0.25,
+};
+
+pub fn highlight([r, g, b]: [u8; 3]) -> Style {
+    Style {
+        rgba: [r, g, b, HIGHLIGHT_ALPHA],
+        round: 0.4,
+    }
+}
 
 /// Menggambar semua kotak (koordinat konten logis) jadi satu gambar transparan
 /// seukuran area yang mencakup kotak-kotak itu, tepat di piksel fisik.
-pub fn render(rects: &[[f32; 4]], dpr: f32) -> Option<OverlayItem> {
+pub fn render(rects: &[[f32; 4]], dpr: f32, style: Style) -> Option<OverlayItem> {
     let (x0, y0, x1, y1) = extent(rects)?;
     let (bx, by) = ((x0 * dpr).floor(), (y0 * dpr).floor());
     let w = ((x1 * dpr).ceil() - bx).max(1.0) as u32;
@@ -18,12 +37,13 @@ pub fn render(rects: &[[f32; 4]], dpr: f32) -> Option<OverlayItem> {
         rounded(
             &mut builder,
             [x * dpr - bx, y * dpr - by, rw * dpr, rh * dpr],
-            RADIUS * dpr,
+            rh * dpr * style.round,
         );
     }
     let path = builder.finish()?;
     let mut paint = Paint::default();
-    paint.set_color_rgba8(47, 109, 246, 80);
+    let [r, g, b, a] = style.rgba;
+    paint.set_color_rgba8(r, g, b, a);
     paint.anti_alias = true;
     pixmap.fill_path(
         &path,

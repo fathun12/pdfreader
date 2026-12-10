@@ -45,6 +45,7 @@ export component PageList inherits Rectangle {
     callback select-up();
     callback select-clear();
     callback copy-selection();
+    callback highlight-selection();
 
     clip: true;
 
@@ -172,6 +173,9 @@ export component PageList inherits Rectangle {
             visible: root.bar-y + root.scroll-y > 0px && root.bar-y + root.scroll-y < root.height;
             copy => {
                 root.copy-selection();
+            }
+            highlight => {
+                root.highlight-selection();
             }
         }
 
