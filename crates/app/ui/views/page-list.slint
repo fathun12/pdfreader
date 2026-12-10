@@ -94,7 +94,7 @@ export component PageList inherits Rectangle {
                     EventResult.reject
                 }
             }
-            mouse-cursor: root.zoom-tool ? MouseCursor.zoom-in : MouseCursor.default;
+            mouse-cursor: root.zoom-tool ? MouseCursor.crosshair : MouseCursor.default;
             pointer-event(event) => {
                 if event.kind == PointerEventKind.down {
                     keys.focus();

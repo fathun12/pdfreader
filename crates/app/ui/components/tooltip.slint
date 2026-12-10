@@ -20,7 +20,9 @@ export component Tooltip inherits Rectangle {
     width: label.preferred-width + 20px;
     height: label.preferred-height + 12px;
     x: max(gap, min(raw-x, bound - self.width - gap));
-    y: TipState.side == "bottom" ? TipState.ay + TipState.ah + gap : TipState.ay + (TipState.ah - self.height) / 2;
+    y: TipState.side == "bottom" ? TipState.ay + TipState.ah + gap
+        : TipState.side == "top" ? TipState.ay - self.height - gap
+        : TipState.ay + (TipState.ah - self.height) / 2;
     background: Theme.tip-bg;
     border-radius: Theme.radius-sm;
     opacity: TipState.shown ? 1 : 0;
