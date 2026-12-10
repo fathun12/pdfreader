@@ -78,10 +78,10 @@ fn add_annotation(
     form.set("Type", "XObject");
     form.set("Subtype", "Form");
     form.set("BBox", numbers(&ap.rect));
-    if ap.multiply {
-        form.set("Resources", resources());
-    }
-    let stream = doc.try_add_object(Stream::new(form, ap.content.into_bytes()))?;
+    let alpha = f32::from(a.style.opacity) / 100.0;
+    form.set("Resources", resources(ap.multiply || a.style.marker, alpha));
+    let content = format!("/GS gs\n{}", ap.content);
+    let stream = doc.try_add_object(Stream::new(form, content.into_bytes()))?;
     let mut appearance = Dictionary::new();
     appearance.set("N", stream);
 
@@ -105,6 +105,10 @@ fn add_annotation(
     }
     if let Some(note) = &a.note {
         d.set("Contents", lopdf::text_string(note));
+    }
+    d.set("CA", alpha);
+    if a.style.marker {
+        d.set("IT", "InkHighlight");
     }
     kind_entries(&mut d, a, frame);
     Ok(doc.try_add_object(d)?)
@@ -151,11 +155,12 @@ fn subtype(kind: &Kind) -> &'static str {
     }
 }
 
-fn resources() -> Dictionary {
+fn resources(multiply: bool, alpha: f32) -> Dictionary {
     let mut state = Dictionary::new();
     state.set("Type", "ExtGState");
-    state.set("BM", "Multiply");
-    state.set("ca", 1.0_f32);
+    state.set("BM", if multiply { "Multiply" } else { "Normal" });
+    state.set("ca", alpha);
+    state.set("CA", alpha);
     let mut states = Dictionary::new();
     states.set("GS", state);
     let mut resources = Dictionary::new();

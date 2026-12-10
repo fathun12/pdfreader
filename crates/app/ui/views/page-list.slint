@@ -60,6 +60,7 @@ export component PageList inherits Rectangle {
     in property <bool> bar-ink;
     in property <bool> ink-tool;
     in property <bool> eraser-tool;
+    in property <bool> marker-tool;
     callback ink-down(length, length);
     callback ink-move(length, length);
     callback ink-up();
@@ -199,7 +200,7 @@ export component PageList inherits Rectangle {
                     EventResult.reject
                 }
             }
-            mouse-cursor: root.panning ? MouseCursor.move : root.eraser-tool ? MouseCursor.none : root.zoom-tool || root.ink-tool ? MouseCursor.crosshair : root.select-tool ? MouseCursor.text : root.note-tool ? MouseCursor.pointer : MouseCursor.default;
+            mouse-cursor: root.panning ? MouseCursor.move : root.eraser-tool ? MouseCursor.none : root.marker-tool ? MouseCursor.text : root.zoom-tool || root.ink-tool ? MouseCursor.crosshair : root.select-tool ? MouseCursor.text : root.note-tool ? MouseCursor.pointer : MouseCursor.default;
             changed mouse-x => {
                 if root.panning {
                     root.pan-move(self.mouse-x, self.mouse-y);

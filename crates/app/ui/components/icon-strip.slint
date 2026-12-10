@@ -22,9 +22,9 @@ export component IconStrip inherits Pill {
             icon: item.icon;
             tip: item.tip;
             tip-side: root.tip-side;
-            active: root.value == item.id;
+            active: root.value == item.id || (root.value == "marker" && item.id == "highlight");
             clicked => {
-                root.value = (root.toggle && root.value == item.id) ? "" : item.id;
+                root.value = (root.value == "marker" && item.id == "highlight") ? "marker" : (root.toggle && root.value == item.id) ? "" : item.id;
                 root.picked(root.value);
             }
         }

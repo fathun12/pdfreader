@@ -1,15 +1,22 @@
-use tiny_skia::{LineCap, LineJoin, Paint, PathBuilder, Pixmap, Stroke, Transform};
+use tiny_skia::{BlendMode, LineCap, LineJoin, Paint, PathBuilder, Pixmap, Stroke, Transform};
 
 use super::item;
 use crate::app::OverlayItem;
 
 /// Menggambar satu goresan ke `pixmap`. Titik dan `width` dalam piksel pixmap.
-pub fn paint(pixmap: &mut Pixmap, points: &[(f32, f32)], width: f32, [r, g, b]: [u8; 3]) {
+pub fn paint(
+    pixmap: &mut Pixmap,
+    points: &[(f32, f32)],
+    width: f32,
+    [r, g, b, a]: [u8; 4],
+    blend: BlendMode,
+) {
     let mut builder = PathBuilder::new();
     curve(&mut builder, points);
     let Some(path) = builder.finish() else { return };
     let mut color = Paint::default();
-    color.set_color_rgba8(r, g, b, 255);
+    color.set_color_rgba8(r, g, b, a);
+    color.blend_mode = blend;
     color.anti_alias = true;
     let stroke = Stroke {
         width,
@@ -22,7 +29,7 @@ pub fn paint(pixmap: &mut Pixmap, points: &[(f32, f32)], width: f32, [r, g, b]: 
 
 /// Pratinjau goresan yang sedang digambar. Titik dalam koordinat konten logis,
 /// `width` dalam piksel logis.
-pub fn preview(points: &[[f32; 2]], width: f32, color: [u8; 3], dpr: f32) -> Option<OverlayItem> {
+pub fn preview(points: &[[f32; 2]], width: f32, color: [u8; 4], dpr: f32) -> Option<OverlayItem> {
     if points.is_empty() {
         return None;
     }
@@ -37,7 +44,13 @@ pub fn preview(points: &[[f32; 2]], width: f32, color: [u8; 3], dpr: f32) -> Opt
     let h = ((y1 + pad).ceil() - by).max(1.0) as u32;
     let mut pixmap = Pixmap::new(w, h)?;
     let local: Vec<(f32, f32)> = scaled.iter().map(|&(x, y)| (x - bx, y - by)).collect();
-    paint(&mut pixmap, &local, width * dpr, color);
+    paint(
+        &mut pixmap,
+        &local,
+        width * dpr,
+        color,
+        BlendMode::SourceOver,
+    );
     Some(item(&pixmap, bx, by, dpr))
 }
 

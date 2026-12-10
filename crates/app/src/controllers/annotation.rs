@@ -33,6 +33,8 @@ pub fn wire(window: &MainWindow) {
         }
     });
 
+    window.on_opacity_picked(|value| state::with(|s| s.set_opacity(value)));
+
     let weak = window.as_weak();
     window.on_ink_down(move |x, y| run(&weak, |s| s.ink_down(x, y)));
     let weak = window.as_weak();

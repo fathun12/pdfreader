@@ -74,8 +74,33 @@ fn ink_bounds(strokes: &[Vec<[f32; 2]>], width: f32) -> Vec<Quad> {
     }]
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Style {
+    /// Persen, 1-100.
+    pub opacity: u8,
+    /// Goresan stabilo (Ink dengan Multiply).
+    pub marker: bool,
+}
+
+impl Default for Style {
+    fn default() -> Self {
+        Self {
+            opacity: 100,
+            marker: false,
+        }
+    }
+}
+
+impl Style {
+    pub fn alpha(self) -> u8 {
+        (u16::from(self.opacity.min(100)) * 255 / 100) as u8
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Annotation {
+    #[serde(default)]
+    pub style: Style,
     pub id: u64,
     /// Halaman dari 0.
     pub page: usize,

@@ -1,4 +1,6 @@
-use annot::Kind;
+use annot::{Kind, Style};
+
+use crate::tools::highlight::PALETTE;
 
 use super::{State, Update};
 use crate::app::OverlayItem;
@@ -21,12 +23,38 @@ impl State {
         }
     }
 
+    pub fn set_opacity(&mut self, percent: i32) {
+        let value = percent.clamp(1, 100) as u8;
+        if self.tool == Tool::Pen {
+            self.ink_opacity = value;
+        } else {
+            self.hl_opacity = value;
+        }
+    }
+
+    fn brush(&self) -> (f32, [u8; 3], Style) {
+        let marker = self.tool == Tool::Marker;
+        if marker {
+            let style = Style {
+                opacity: self.hl_opacity,
+                marker,
+            };
+            (draw::MARKER_WIDTH, PALETTE[self.color].1, style)
+        } else {
+            let style = Style {
+                opacity: self.ink_opacity,
+                marker,
+            };
+            (WIDTHS[self.pen_width], INKS[self.ink_color].1, style)
+        }
+    }
+
     pub fn ink_down(&mut self, x: f32, y: f32) -> Update {
         self.close_editor(true);
         self.picked = None;
         self.selection.clear();
         match self.tool {
-            Tool::Pen => self.pen = self.start_pen(x, y),
+            Tool::Pen | Tool::Marker => self.pen = self.start_pen(x, y),
             Tool::Eraser => {
                 self.store.begin();
                 self.erasing = None;
@@ -40,7 +68,7 @@ impl State {
 
     pub fn ink_move(&mut self, x: f32, y: f32) -> Update {
         match self.tool {
-            Tool::Pen => self.pen_to(x, y),
+            Tool::Pen | Tool::Marker => self.pen_to(x, y),
             Tool::Eraser => self.erase_to(x, y),
             Tool::Other => {}
         }
@@ -59,7 +87,7 @@ impl State {
     pub(super) fn picked_is_ink(&self) -> bool {
         self.picked
             .and_then(|id| self.store.get(id))
-            .is_some_and(|a| matches!(a.kind, Kind::Ink { .. }))
+            .is_some_and(|a| matches!(a.kind, Kind::Ink { .. }) && !a.style.marker)
     }
 
     /// Pratinjau goresan yang sedang digambar, di koordinat konten.
@@ -76,12 +104,13 @@ impl State {
             .iter()
             .map(|&[x, y]| [slot.x + x * sx, slot.y + y * sy])
             .collect();
-        ink::preview(
-            &points,
-            WIDTHS[self.pen_width] * sx,
-            INKS[self.ink_color].1,
-            dpr,
-        )
+        let (width, [r, g, b], style) = self.brush();
+        let a = if style.marker {
+            style.alpha() / 2
+        } else {
+            style.alpha()
+        };
+        ink::preview(&points, width * sx, [r, g, b, a], dpr)
     }
 
     fn start_pen(&self, x: f32, y: f32) -> Option<Pen> {
@@ -108,12 +137,13 @@ impl State {
             return;
         };
         let points: Vec<[f32; 2]> = pen.points.iter().map(|&[x, y]| [x, height - y]).collect();
+        let (width, color, style) = self.brush();
         let kind = Kind::Ink {
             strokes: vec![points],
-            width: WIDTHS[self.pen_width],
+            width,
         };
         self.store.begin();
-        self.store.add(pen.page, kind, INKS[self.ink_color].1);
+        self.store.add_styled(pen.page, kind, color, style);
         self.recompose(pen.page);
     }
 

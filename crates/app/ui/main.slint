@@ -13,6 +13,7 @@ import { SearchPanel, HitItem } from "views/search-panel.slint";
 import { Swatch, SwatchItem } from "components/swatch.slint";
 import { Popover } from "components/popover.slint";
 import { WidthChip } from "components/width-chip.slint";
+import { Chip } from "components/chip.slint";
 import { CommentsPanel, CommentItem } from "views/comments-panel.slint";
 import { OcrBanner } from "views/ocr-banner.slint";
 import { SettingsPanel } from "views/settings-panel.slint";
@@ -100,6 +101,11 @@ export component MainWindow inherits Window {
     in-out property <int> color-index: 0;
     callback ink-color-picked(int);
     callback width-picked(int);
+    callback opacity-picked(int);
+    in-out property <int> ink-opacity: 100;
+    in-out property <int> hl-opacity: 100;
+    property <bool> options-open: true;
+    property <string> last-tool: "select";
     callback ink-down(length, length);
     callback ink-move(length, length);
     callback ink-up();
@@ -204,6 +210,10 @@ export component MainWindow inherits Window {
 
     changed tool => {
         root.tool-changed(root.tool);
+        if root.tool != root.last-tool {
+            root.last-tool = root.tool;
+            root.options-open = true;
+        }
     }
 
     changed organizing => {
@@ -304,9 +314,11 @@ export component MainWindow inherits Window {
                 swatches: root.swatches;
                 ink-swatches: root.ink-swatches;
                 bar-ink: root.bar-ink;
-                ink-tool: root.tool == "draw" || root.tool == "eraser";
+                ink-tool: root.tool == "draw" || root.tool == "marker" || root.tool == "eraser";
                 eraser-tool: root.tool == "eraser";
+                marker-tool: root.tool == "marker";
                 ink-down(x, y) => {
+                    root.options-open = false;
                     root.ink-down(x, y);
                 }
                 ink-move(x, y) => {
@@ -321,6 +333,7 @@ export component MainWindow inherits Window {
                 note-y: root.note-y;
                 note-text <=> root.note-text;
                 note-click(x, y) => {
+                    root.options-open = false;
                     root.note-click(x, y);
                 }
                 note-changed(text) => {
@@ -342,6 +355,7 @@ export component MainWindow inherits Window {
                 bar-x: root.bar-x;
                 bar-y: root.bar-y;
                 select-down(x, y) => {
+                    root.options-open = false;
                     root.select-down(x, y);
                 }
                 select-move(x, y) => {
@@ -389,13 +403,55 @@ export component MainWindow inherits Window {
                 x: 16px;
                 y: 16px;
                 value <=> root.tool;
+                picked(id) => {
+                    root.options-open = id == root.last-tool ? !root.options-open : true;
+                    root.last-tool = id;
+                }
             }
             SideRail {
                 x: parent.width - self.width - 16px;
                 y: 16px;
                 value <=> root.panel;
             }
-            if (root.tool == "highlight" || root.tool == "underline" || root.tool == "note") && root.has-doc: Popover {
+            if (root.tool == "highlight" || root.tool == "marker" || root.tool == "underline" || root.tool == "draw") && root.has-doc && root.options-open: Popover {
+                x: 72px;
+                y: root.tool == "draw" ? 178px : 146px;
+                width: options.preferred-width;
+                height: 44px;
+
+                options := HorizontalLayout {
+                    padding: 8px;
+                    spacing: 4px;
+
+                    if root.tool == "highlight" || root.tool == "marker": Chip {
+                        label: "Teks";
+                        active: root.tool == "highlight";
+                        clicked => {
+                            root.tool = "highlight";
+                        }
+                    }
+                    if root.tool == "highlight" || root.tool == "marker": Chip {
+                        label: "Bebas";
+                        active: root.tool == "marker";
+                        clicked => {
+                            root.tool = "marker";
+                        }
+                    }
+                    for value in [25, 50, 75, 100]: Chip {
+                        label: "\{value}%";
+                        active: (root.tool == "draw" ? root.ink-opacity : root.hl-opacity) == value;
+                        clicked => {
+                            if root.tool == "draw" {
+                                root.ink-opacity = value;
+                            } else {
+                                root.hl-opacity = value;
+                            }
+                            root.opacity-picked(value);
+                        }
+                    }
+                }
+            }
+            if (root.tool == "highlight" || root.tool == "marker" || root.tool == "underline" || root.tool == "note") && root.has-doc && root.options-open: Popover {
                 x: 72px;
                 y: 94px;
                 width: root.swatches.length * 24px + (root.swatches.length - 1) * 8px + 20px;
@@ -416,7 +472,7 @@ export component MainWindow inherits Window {
                     }
                 }
             }
-            if root.tool == "draw" && root.has-doc: Popover {
+            if root.tool == "draw" && root.has-doc && root.options-open: Popover {
                 x: 72px;
                 y: 94px;
                 width: root.ink-swatches.length * 24px + (root.ink-swatches.length - 1) * 8px + 20px;

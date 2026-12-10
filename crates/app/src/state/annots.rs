@@ -47,7 +47,7 @@ impl State {
     pub fn recolor_picked(&mut self, index: usize) -> Update {
         let color = self
             .picked_annotation()
-            .and_then(|a| draw::palette(&a.kind).get(index))
+            .and_then(|a| draw::palette(a).get(index))
             .map(|p| p.1);
         self.store.begin();
         let page = self
@@ -103,7 +103,13 @@ impl State {
             let quads = highlight::quads(text, from, to, height);
             if !quads.is_empty() {
                 let color = PALETTE[self.color].1;
-                let id = self.store.add(page, marker.kind(quads), color);
+                let style = annot::Style {
+                    opacity: self.hl_opacity,
+                    marker: false,
+                };
+                let id = self
+                    .store
+                    .add_styled(page, marker.kind(quads), color, style);
                 first.get_or_insert(id);
                 touched.push(page);
             }
@@ -131,7 +137,7 @@ impl State {
     pub(super) fn picked_color(&self) -> Option<i32> {
         let a = self.picked_annotation()?;
         Some(
-            draw::palette(&a.kind)
+            draw::palette(a)
                 .iter()
                 .position(|p| p.1 == a.color)
                 .map_or(-1, |i| i as i32),
@@ -191,11 +197,11 @@ impl State {
     }
 
     // Catatan digambar paling akhir supaya ikonnya di atas sorotan.
-    fn page_marks(&self, page: usize) -> Vec<(Mark, [u8; 3])> {
+    fn page_marks(&self, page: usize) -> Vec<(Mark, [u8; 4])> {
         let Some(&(_, height)) = self.sizes.get(page) else {
             return Vec::new();
         };
-        let mut marks: Vec<(Mark, [u8; 3])> = self
+        let mut marks: Vec<(Mark, [u8; 4])> = self
             .store
             .on_page(page)
             .map(|a| {
@@ -215,9 +221,11 @@ impl State {
                             .map(|s| s.iter().map(|&[x, y]| [x, height - y]).collect())
                             .collect(),
                         width: *width,
+                        marker: a.style.marker,
                     },
                 };
-                (mark, a.color)
+                let [r, g, b] = a.color;
+                (mark, [r, g, b, a.style.alpha()])
             })
             .collect();
         marks.sort_by_key(|(m, _)| matches!(m, Mark::Note(_)));

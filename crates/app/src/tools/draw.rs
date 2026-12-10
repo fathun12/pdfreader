@@ -1,4 +1,6 @@
-use annot::Kind;
+use annot::{Annotation, Kind};
+
+pub const MARKER_WIDTH: f32 = 12.0;
 
 use super::highlight::PALETTE;
 
@@ -26,6 +28,7 @@ pub const MIN_GAP: f32 = 1.5;
 pub enum Tool {
     Other,
     Pen,
+    Marker,
     Eraser,
 }
 
@@ -33,6 +36,7 @@ impl Tool {
     pub fn from_id(id: &str) -> Self {
         match id {
             "draw" => Self::Pen,
+            "marker" => Self::Marker,
             "eraser" => Self::Eraser,
             _ => Self::Other,
         }
@@ -67,9 +71,9 @@ impl Pen {
 }
 
 /// Palet warna yang berlaku untuk jenis anotasi ini.
-pub fn palette(kind: &Kind) -> &'static [(&'static str, [u8; 3])] {
-    match kind {
-        Kind::Ink { .. } => &INKS,
+pub fn palette(a: &Annotation) -> &'static [(&'static str, [u8; 3])] {
+    match a.kind {
+        Kind::Ink { .. } if !a.style.marker => &INKS,
         _ => &PALETTE,
     }
 }

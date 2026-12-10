@@ -43,6 +43,7 @@ pub enum Mark {
     Ink {
         strokes: Vec<Vec<[f32; 2]>>,
         width: f32,
+        marker: bool,
     },
 }
 
@@ -101,28 +102,37 @@ pub fn item(pixmap: &Pixmap, bx: f32, by: f32, dpr: f32) -> OverlayItem {
 
 /// Menempel tanda ke salinan bitmap halaman dengan Multiply: teks tetap pekat.
 /// `scale`: piksel per point.
-pub fn composite(bitmap: &PageBitmap, marks: &[(Mark, [u8; 3])], scale: f32) -> Option<Pixmap> {
+pub fn composite(bitmap: &PageBitmap, marks: &[(Mark, [u8; 4])], scale: f32) -> Option<Pixmap> {
     if marks.is_empty() {
         return None;
     }
     let size = IntSize::from_wh(bitmap.width, bitmap.height)?;
     let mut pixmap = Pixmap::from_vec(bitmap.rgba.clone(), size)?;
-    for (mark, [r, g, b]) in marks {
+    for (mark, [r, g, b, a]) in marks {
         let mut paint = Paint::default();
-        paint.set_color_rgba8(*r, *g, *b, 255);
+        paint.set_color_rgba8(*r, *g, *b, *a);
         paint.blend_mode = BlendMode::Multiply;
         paint.anti_alias = true;
         match mark {
             Mark::Fill(rects) => fill_rounded(&mut pixmap, rects, scale, &paint),
             Mark::Line(rects) => underline(&mut pixmap, rects, scale, &paint),
             Mark::Note(rects) => notes(&mut pixmap, rects, scale, [*r, *g, *b]),
-            Mark::Ink { strokes, width } => {
+            Mark::Ink {
+                strokes,
+                width,
+                marker,
+            } => {
+                let blend = if *marker {
+                    BlendMode::Multiply
+                } else {
+                    BlendMode::SourceOver
+                };
                 for stroke in strokes {
                     let points: Vec<(f32, f32)> = stroke
                         .iter()
                         .map(|p| (p[0] * scale, p[1] * scale))
                         .collect();
-                    ink::paint(&mut pixmap, &points, width * scale, [*r, *g, *b]);
+                    ink::paint(&mut pixmap, &points, width * scale, [*r, *g, *b, *a], blend);
                 }
             }
         }

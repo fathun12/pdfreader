@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use crate::history::{History, States};
-use crate::model::{Annotation, Kind, ObjRef, Rgb};
+use crate::model::{Annotation, Kind, ObjRef, Rgb, Style};
 use crate::plan::{Plan, Saved, Stale};
 use crate::reader::Found;
 
@@ -36,8 +36,13 @@ pub struct Store {
 
 impl Store {
     pub fn add(&mut self, page: usize, kind: Kind, color: Rgb) -> u64 {
+        self.add_styled(page, kind, color, Style::default())
+    }
+
+    pub fn add_styled(&mut self, page: usize, kind: Kind, color: Rgb, style: Style) -> u64 {
         let author = self.author.clone();
-        let item = self.create(page, kind, color, author, None);
+        let mut item = self.create(page, kind, color, author, None);
+        item.style = style;
         let id = item.id;
         self.history.record(id, None, Some(item.clone()));
         self.put(id, Some(item));
@@ -46,13 +51,14 @@ impl Store {
 
     /// Anotasi dari file: tidak masuk riwayat dan belum dianggap berubah.
     pub fn import(&mut self, found: Found) {
-        let item = self.create(
+        let mut item = self.create(
             found.page,
             found.kind,
             found.color,
             found.author,
             found.note,
         );
+        item.style = found.style;
         if let Some(origin) = found.origin {
             let filed = Filed {
                 origin,
@@ -206,6 +212,7 @@ impl Store {
         let now = now();
         self.last_id += 1;
         Annotation {
+            style: Style::default(),
             id: self.last_id,
             page,
             kind,

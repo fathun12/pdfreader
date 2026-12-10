@@ -3,7 +3,7 @@ use std::path::Path;
 use lopdf::{Dictionary, Document, LoadOptions, Object};
 
 use crate::error::Error;
-use crate::model::{Kind, ObjRef, Quad, Rgb};
+use crate::model::{Kind, ObjRef, Quad, Rgb, Style};
 use crate::page::{self, Frame};
 
 const DEFAULT_COLOR: Rgb = [255, 229, 138];
@@ -12,6 +12,7 @@ const INVISIBLE: i64 = 0b10_0010;
 
 /// Anotasi yang dibaca dari file, di ruang tampil.
 pub struct Found {
+    pub style: Style,
     pub page: usize,
     pub kind: Kind,
     pub color: Rgb,
@@ -88,7 +89,17 @@ fn read(
         b"Ink" => ink(doc, frame, d)?,
         _ => return None,
     };
+    let opacity = d
+        .get(b"CA")
+        .ok()
+        .and_then(|o| page::number(doc, o))
+        .map_or(100, |v| (v.clamp(0.0, 1.0) * 100.0).round() as u8);
+    let marker = d
+        .get(b"IT")
+        .and_then(Object::as_name)
+        .is_ok_and(|n| n == b"InkHighlight");
     Some(Found {
+        style: Style { opacity, marker },
         page,
         kind,
         color: color(doc, d),
