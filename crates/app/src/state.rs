@@ -1,4 +1,5 @@
 mod annots;
+mod compress;
 mod hits;
 mod ink;
 mod merge;
@@ -134,6 +135,7 @@ pub struct State {
     merger: Option<Merger>,
     merge_rows: Rc<VecModel<MergeRow>>,
     splitter: Option<Splitter>,
+    squeeze: Option<compress::Squeeze>,
 }
 
 thread_local! {
@@ -195,6 +197,7 @@ impl State {
             merger: None,
             merge_rows: Rc::new(VecModel::default()),
             splitter: None,
+            squeeze: None,
         }
     }
 

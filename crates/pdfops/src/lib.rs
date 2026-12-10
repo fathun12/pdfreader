@@ -1,3 +1,4 @@
+mod compress;
 mod error;
 mod info;
 mod merge;
@@ -6,6 +7,7 @@ mod split;
 #[cfg(test)]
 mod testing;
 
+pub use compress::{compress, Sizes};
 pub use error::Error;
 pub use info::page_count;
 pub use merge::{merge, Part};

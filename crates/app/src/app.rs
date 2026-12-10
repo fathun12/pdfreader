@@ -4,7 +4,7 @@ use engine::{Event, Worker};
 use slint::ComponentHandle;
 
 use crate::controllers::{
-    annotation, dropped, merge, ocr as scan_ui, organize, palette, search, selection,
+    annotation, compress, dropped, merge, ocr as scan_ui, organize, palette, search, selection,
     settings as prefs_ui, split, tabs,
 };
 use crate::state::{self, Update, View};
@@ -161,6 +161,7 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
         }
         Event::Detached => {
             organize::detached(&window);
+            compress::detached(&window);
             persist::run(&window);
         }
         Event::PageFailed { .. } => {}

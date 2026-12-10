@@ -140,7 +140,7 @@ fn save(doc: &mut Document, path: &Path) -> Result<(), Error> {
     Ok(())
 }
 
-fn check(path: &Path, expected: usize) -> Result<(), Error> {
+pub(crate) fn check(path: &Path, expected: usize) -> Result<(), Error> {
     let found = Document::load(path)?.get_pages().len();
     if found == expected {
         Ok(())

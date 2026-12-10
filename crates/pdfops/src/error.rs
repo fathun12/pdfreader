@@ -4,7 +4,7 @@ pub enum Error {
     Pdf(#[from] lopdf::Error),
     #[error("berkas: {0}")]
     Io(#[from] std::io::Error),
-    #[error("PDF terenkripsi, halaman tidak bisa diubah")]
+    #[error("PDF terenkripsi tidak didukung")]
     Encrypted,
     #[error("tidak ada halaman tersisa")]
     Empty,
