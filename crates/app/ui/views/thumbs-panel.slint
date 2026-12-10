@@ -5,6 +5,7 @@ export struct ThumbItem {
     y: length,
     w: length,
     h: length,
+    label: length,
     page: int,
     source: image,
     ready: bool,
@@ -47,7 +48,7 @@ export component ThumbsPanel inherits Pill {
             x: (root.width - item.w) / 2;
             y: item.y;
             width: item.w;
-            height: item.h + 22px;
+            height: item.h + item.label;
 
             Rectangle {
                 width: parent.width;
@@ -65,10 +66,12 @@ export component ThumbsPanel inherits Pill {
             }
 
             Text {
-                y: item.h + 4px;
+                y: item.h + 6px;
                 width: parent.width;
+                height: item.label - 12px;
                 text: "\{item.page}";
                 horizontal-alignment: center;
+                vertical-alignment: center;
                 font-size: 12px;
                 color: item.page == root.current ? Theme.accent : Theme.text-muted;
             }

@@ -12,7 +12,7 @@ use crate::bridge;
 /// dengan lebar render halaman utama (state.rs membedakan event dari lebar ini).
 pub const WIDTH: u32 = 260;
 const SHOWN: f32 = 140.0;
-const LABEL: f32 = 22.0;
+const LABEL: f32 = 30.0;
 const GAP: f32 = 12.0;
 const PAD: f32 = 12.0;
 
@@ -113,6 +113,7 @@ impl Thumbs {
             y,
             w: SHOWN,
             h,
+            label: LABEL,
             page: page as i32 + 1,
             ready: image.is_some(),
             source: image.unwrap_or_default(),
