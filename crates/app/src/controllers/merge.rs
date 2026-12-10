@@ -4,6 +4,7 @@ use std::thread;
 
 use slint::{ComponentHandle, Weak};
 
+use super::dialog;
 use super::selection::run;
 use crate::app::{apply as refresh, file_name, MainWindow};
 use crate::state::{self, MergeJob, State, Update};
@@ -53,11 +54,22 @@ fn at(weak: &Weak<MainWindow>, index: i32, f: impl FnOnce(&mut State, usize) -> 
 
 // Jumlah halaman dihitung di thread sendiri: file besar tidak boleh memblok UI.
 fn add(weak: &Weak<MainWindow>) {
-    let picked = rfd::FileDialog::new()
-        .add_filter("PDF", &["pdf"])
-        .pick_files();
-    let Some(paths) = picked else { return };
     let weak = weak.clone();
+    dialog::pick(
+        || {
+            rfd::FileDialog::new()
+                .add_filter("PDF", &["pdf"])
+                .pick_files()
+        },
+        move |paths| {
+            if state::with(|s| s.merging()) {
+                count(weak, paths);
+            }
+        },
+    );
+}
+
+fn count(weak: Weak<MainWindow>, paths: Vec<PathBuf>) {
     thread::spawn(move || {
         let counted: Vec<(PathBuf, Result<usize, String>)> = paths
             .into_iter()
@@ -89,7 +101,15 @@ fn apply(weak: &Weak<MainWindow>) {
     let Some(folder) = state::with(|s| s.merge_ready()) else {
         return;
     };
-    let Some(dest) = pick(folder) else { return };
+    let weak = weak.clone();
+    dialog::pick_for_document(move || pick(folder), move |dest| merge_to(&weak, dest));
+}
+
+fn merge_to(weak: &Weak<MainWindow>, dest: PathBuf) {
+    // Mode gabung bisa sudah ditutup selagi dialog terbuka.
+    if state::with(|s| s.merge_ready()).is_none() {
+        return;
+    }
     if state::with(|s| s.is_current(&dest)) {
         alert(
             "Gabung PDF",

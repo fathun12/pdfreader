@@ -4,8 +4,8 @@ use engine::{Event, Worker};
 use slint::ComponentHandle;
 
 use crate::controllers::{
-    annotation, compress, dropped, merge, ocr as scan_ui, organize, palette, search, selection,
-    settings as prefs_ui, split, tabs,
+    annotation, compress, dialog, dropped, merge, ocr as scan_ui, organize, palette, search,
+    selection, settings as prefs_ui, split, tabs,
 };
 use crate::state::{self, Update, View};
 use crate::{autosave, shortcuts};
@@ -27,16 +27,14 @@ pub fn run() -> Result<(), slint::PlatformError> {
     prefs_ui::start(&window, std::env::args_os().nth(1).map(PathBuf::from));
 
     window.on_open_file(|| {
-        std::thread::spawn(|| {
-            let picked = rfd::FileDialog::new()
-                .add_filter("PDF", &["pdf"])
-                .pick_file();
-            if let Some(path) = picked {
-                let _ = slint::invoke_from_event_loop(move || {
-                    state::with(|s| s.open_file(path));
-                });
-            }
-        });
+        dialog::pick(
+            || {
+                rfd::FileDialog::new()
+                    .add_filter("PDF", &["pdf"])
+                    .pick_file()
+            },
+            |path| state::with(|s| s.open_file(path)),
+        );
     });
 
     let weak = window.as_weak();

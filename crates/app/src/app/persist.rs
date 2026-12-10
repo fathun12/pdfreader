@@ -5,6 +5,7 @@ use slint::ComponentHandle;
 
 use super::{apply, file_name, MainWindow};
 use crate::autosave;
+use crate::controllers::dialog;
 use crate::state::{self, Job};
 
 pub fn wire(window: &MainWindow) {
@@ -93,20 +94,28 @@ fn recover(window: &MainWindow, path: &Path, draft: annot::Draft) {
 }
 
 fn start(window: &MainWindow, ask: bool) {
-    let dest = if ask {
-        match pick() {
-            Some(path) => Some(path),
-            None => return,
-        }
-    } else {
-        None
-    };
+    if !ask {
+        save(window, None);
+        return;
+    }
+    let name = state::with(|s| s.suggested_name());
+    let weak = window.as_weak();
+    dialog::pick_for_document(
+        move || pick(name),
+        move |path| {
+            if let Some(window) = weak.upgrade() {
+                save(&window, Some(path));
+            }
+        },
+    );
+}
+
+fn save(window: &MainWindow, dest: Option<PathBuf>) {
     let update = state::with(|s| s.begin_save(dest));
     apply(window, &update);
 }
 
-fn pick() -> Option<PathBuf> {
-    let name = state::with(|s| s.suggested_name());
+fn pick(name: String) -> Option<PathBuf> {
     let mut path = rfd::FileDialog::new()
         .add_filter("PDF", &["pdf"])
         .set_file_name(name)

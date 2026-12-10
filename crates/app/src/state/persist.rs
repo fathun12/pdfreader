@@ -25,6 +25,10 @@ impl State {
         self.path.as_deref() == Some(path)
     }
 
+    pub fn current_path(&self) -> Option<PathBuf> {
+        self.path.clone()
+    }
+
     pub fn suggested_name(&self) -> String {
         self.path
             .as_ref()

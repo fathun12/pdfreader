@@ -5,6 +5,7 @@ use std::thread;
 use rfd::{MessageButtons, MessageDialog, MessageDialogResult};
 use slint::ComponentHandle;
 
+use super::dialog;
 use super::merge::alert;
 use crate::app::{apply, MainWindow};
 use crate::state::{self, TextJob};
@@ -30,7 +31,19 @@ pub fn start(window: &MainWindow) {
             return;
         }
     }
-    let Some(dest) = pick() else { return };
+    let name = state::with(|s| s.suggested_name());
+    let weak = window.as_weak();
+    dialog::pick_for_document(
+        move || pick(name),
+        move |dest| {
+            if let Some(window) = weak.upgrade() {
+                export(&window, dest);
+            }
+        },
+    );
+}
+
+fn export(window: &MainWindow, dest: PathBuf) {
     if state::with(|s| s.is_current(&dest)) {
         alert(TITLE, "File itu sedang terbuka. Pilih nama lain.".into());
         return;
@@ -69,8 +82,7 @@ fn finish(window: &MainWindow, job: &TextJob, result: Result<(), String>) {
     apply(window, &update);
 }
 
-fn pick() -> Option<PathBuf> {
-    let name = state::with(|s| s.suggested_name());
+fn pick(name: String) -> Option<PathBuf> {
     let stem = Path::new(&name).file_stem().map_or_else(
         || "dokumen".to_string(),
         |s| s.to_string_lossy().into_owned(),

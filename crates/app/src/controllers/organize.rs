@@ -4,6 +4,7 @@ use std::thread;
 
 use slint::{ComponentHandle, Weak};
 
+use super::dialog;
 use super::selection::run;
 use crate::app::{apply as refresh, MainWindow};
 use crate::autosave;
@@ -77,15 +78,16 @@ fn apply(weak: &Weak<MainWindow>, ask: bool) {
     if !state::with(|s| s.organize_changed()) {
         return;
     }
-    let dest = if ask {
-        let Some(path) = pick() else { return };
-        Some(path)
+    if ask {
+        let name = state::with(|s| s.suggested_name());
+        let weak = weak.clone();
+        dialog::pick_for_document(
+            move || pick(name),
+            move |path| run(&weak, |s| s.organize_apply(Some(path))),
+        );
     } else if confirm("File asli akan ditimpa. Lanjutkan?") {
-        None
-    } else {
-        return;
-    };
-    run(weak, |s| s.organize_apply(dest));
+        run(weak, |s| s.organize_apply(None));
+    }
 }
 
 // Anotasi yang belum tersimpan ikut ditulis dulu, supaya menempel ke halamannya.
@@ -120,8 +122,7 @@ fn finish(window: &MainWindow, job: &Apply, result: Result<(), String>) {
     }
 }
 
-fn pick() -> Option<PathBuf> {
-    let name = state::with(|s| s.suggested_name());
+fn pick(name: String) -> Option<PathBuf> {
     let mut path = rfd::FileDialog::new()
         .add_filter("PDF", &["pdf"])
         .set_file_name(name)

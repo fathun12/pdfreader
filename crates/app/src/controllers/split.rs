@@ -4,6 +4,7 @@ use std::thread;
 
 use slint::{ComponentHandle, Weak};
 
+use super::dialog;
 use super::merge::alert;
 use super::selection::run;
 use crate::app::{apply as refresh, MainWindow};
@@ -45,9 +46,18 @@ fn apply(weak: &Weak<MainWindow>) {
     let Some((mode, src)) = state::with(|s| s.split_ready()) else {
         return;
     };
-    let Some(target) = pick(mode, &src) else {
+    let weak = weak.clone();
+    dialog::pick_for_document(
+        move || pick(mode, &src),
+        move |target| split_to(&weak, mode, target),
+    );
+}
+
+fn split_to(weak: &Weak<MainWindow>, mode: Mode, target: SplitTarget) {
+    // Mode pecah bisa sudah ditutup atau diganti selagi dialog terbuka.
+    if state::with(|s| s.split_ready()).is_none_or(|(now, _)| now != mode) {
         return;
-    };
+    }
     if let SplitTarget::File(dest) = &target {
         if state::with(|s| s.is_current(dest)) {
             alert(
