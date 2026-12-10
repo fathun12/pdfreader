@@ -36,6 +36,8 @@ impl Engine {
     }
 }
 
+pub type PageSize = (f32, f32);
+
 pub struct Document {
     inner: PdfDocument<'static>,
 }
@@ -43,6 +45,17 @@ pub struct Document {
 impl Document {
     pub fn page_count(&self) -> i32 {
         self.inner.pages().len()
+    }
+
+    /// Lebar dan tinggi tiap halaman dalam point, sudah memperhitungkan rotasi.
+    pub fn page_sizes(&self) -> Result<Vec<PageSize>, Error> {
+        let pages = self.inner.pages();
+        (0..pages.len())
+            .map(|i| -> Result<PageSize, Error> {
+                let page = pages.get(i)?;
+                Ok((page.width().value, page.height().value))
+            })
+            .collect()
     }
 
     pub fn render(&self, index: i32, width: u32) -> Result<PageBitmap, Error> {

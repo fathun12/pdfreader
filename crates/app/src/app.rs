@@ -1,6 +1,6 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use engine::Engine;
+use engine::{Event, Worker};
 use slint::ComponentHandle;
 
 use crate::bridge;
@@ -11,54 +11,51 @@ const RENDER_WIDTH: u32 = 1600;
 
 pub fn run() -> Result<(), slint::PlatformError> {
     let window = MainWindow::new()?;
-    let engine = Engine::load();
+    let events = window.as_weak();
+    let worker = Worker::spawn(move |event| handle(&events, event));
 
     if let Some(path) = std::env::args_os().nth(1) {
-        open(&window, &engine, Path::new(&path));
+        start(&worker, PathBuf::from(path));
     }
 
-    let weak = window.as_weak();
     window.on_open_file(move || {
-        let Some(window) = weak.upgrade() else { return };
         let picked = rfd::FileDialog::new()
             .add_filter("PDF", &["pdf"])
             .pick_file();
         if let Some(path) = picked {
-            open(&window, &engine, &path);
+            start(&worker, path);
         }
     });
 
     window.run()
 }
 
-fn open(window: &MainWindow, engine: &Result<Engine, engine::Error>, path: &Path) {
-    match load(engine, path) {
-        Ok((image, title)) => {
-            window.set_page_image(image);
+fn start(worker: &Worker, path: PathBuf) {
+    worker.open(path);
+    worker.render(vec![(0, RENDER_WIDTH)]);
+}
+
+fn handle(window: &slint::Weak<MainWindow>, event: Event) {
+    let _ = window.upgrade_in_event_loop(move |window| match event {
+        Event::Opened { path, sizes } => {
+            let title = format!("{} ({} halaman)", file_name(&path), sizes.len());
             window.set_doc_title(title.into());
             window.set_error("".into());
             window.set_has_doc(true);
         }
-        Err(message) => {
+        Event::Rendered {
+            page: 0, bitmap, ..
+        } => window.set_page_image(bridge::to_image(&bitmap)),
+        Event::Rendered { .. } | Event::PageFailed { .. } => {}
+        Event::OpenFailed(message) => {
             window.set_error(message.into());
             window.set_doc_title("".into());
             window.set_has_doc(false);
         }
-    }
+    });
 }
 
-fn load(
-    engine: &Result<Engine, engine::Error>,
-    path: &Path,
-) -> Result<(slint::Image, String), String> {
-    let engine = engine.as_ref().map_err(ToString::to_string)?;
-    let doc = engine.open(path).map_err(|e| e.to_string())?;
-    let page = doc.render(0, RENDER_WIDTH).map_err(|e| e.to_string())?;
-    let name = path
-        .file_name()
-        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    Ok((
-        bridge::to_image(&page),
-        format!("{name} ({} halaman)", doc.page_count()),
-    ))
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
 }
