@@ -24,10 +24,10 @@ export component PaletteView inherits Rectangle {
     }
 
     function reveal() {
-        if root.current * 40px < -list.viewport-y {
-            list.viewport-y = -root.current * 40px;
-        } else if (root.current + 1) * 40px > -list.viewport-y + list.height {
-            list.viewport-y = -((root.current + 1) * 40px - list.height);
+        if root.current * 40px < -list.content-y {
+            list.content-y = -root.current * 40px;
+        } else if (root.current + 1) * 40px > -list.content-y + list.height {
+            list.content-y = -((root.current + 1) * 40px - list.height);
         }
     }
 
@@ -93,7 +93,7 @@ export component PaletteView inherits Rectangle {
                     color: Theme.text;
                     edited => {
                         root.current = 0;
-                        list.viewport-y = 0px;
+                        list.content-y = 0px;
                         root.typed(self.text);
                     }
                     accepted => {
