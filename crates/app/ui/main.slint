@@ -15,8 +15,12 @@ export component MainWindow inherits Window {
     in-out property <string> panel;
     in property <[PageItem]> pages;
     in property <length> total-height;
+    in property <length> content-width;
+    in-out property <length> scroll-x;
     in-out property <length> scroll-y;
-    callback view-changed(length, length, length);
+    callback view-changed(length, length, length, length);
+    callback zoom-wheel(float, length, length);
+    callback zoom-key(string);
     in property <bool> has-doc;
     in property <string> doc-title;
     in property <string> error;
@@ -51,9 +55,17 @@ export component MainWindow inherits Window {
                 visible: root.has-doc;
                 items: root.pages;
                 total-height: root.total-height;
+                content-width: root.content-width;
+                scroll-x <=> root.scroll-x;
                 scroll-y <=> root.scroll-y;
-                view-changed(top, w, h) => {
-                    root.view-changed(top, w, h);
+                view-changed(top, left, w, h) => {
+                    root.view-changed(top, left, w, h);
+                }
+                zoom-wheel(delta, x, y) => {
+                    root.zoom-wheel(delta, x, y);
+                }
+                zoom-key(key) => {
+                    root.zoom-key(key);
                 }
             }
             ToolPalette {

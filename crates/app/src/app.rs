@@ -29,16 +29,31 @@ pub fn run() -> Result<(), slint::PlatformError> {
     });
 
     let weak = window.as_weak();
-    window.on_view_changed(move |top, width, height| {
+    window.on_view_changed(move |top, left, width, height| {
         let Some(window) = weak.upgrade() else { return };
         let dpr = window.window().scale_factor();
         let view = View {
             top,
+            left,
             width,
             height,
             dpr,
         };
         let update = state::with(|s| s.view_changed(view));
+        apply(&window, &update);
+    });
+
+    let weak = window.as_weak();
+    window.on_zoom_wheel(move |delta, x, y| {
+        let Some(window) = weak.upgrade() else { return };
+        let update = state::with(|s| s.zoom_by((delta / 1000.0).exp(), (x, y)));
+        apply(&window, &update);
+    });
+
+    let weak = window.as_weak();
+    window.on_zoom_key(move |key| {
+        let Some(window) = weak.upgrade() else { return };
+        let update = state::with(|s| s.zoom_key(key.as_str()));
         apply(&window, &update);
     });
 
@@ -71,7 +86,9 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
 
 fn apply(window: &MainWindow, update: &Update) {
     window.set_total_height(update.total);
-    if let Some(top) = update.scroll_to {
+    window.set_content_width(update.width);
+    if let Some((left, top)) = update.scroll_to {
+        window.set_scroll_x(-left);
         window.set_scroll_y(-top);
     }
 }

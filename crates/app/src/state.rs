@@ -3,39 +3,54 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::time::Duration;
 
 use engine::{PageBitmap, PageSize, Worker};
-use slint::{Image, Model, ModelRc, VecModel};
+use slint::{Image, Model, ModelRc, Timer, TimerMode, VecModel};
 
 use crate::app::PageItem;
 use crate::bridge;
-use crate::layout::Layout;
+use crate::layout::{self, Layout, MAX_SCALE, MIN_SCALE};
 
 const RENDER_STEP: f32 = 64.0;
 const MAX_RENDER_WIDTH: f32 = 2400.0;
 const KEEP_PAGES: usize = 2;
+const RENDER_DELAY: Duration = Duration::from_millis(150);
+const KEY_ZOOM: f32 = 1.25;
 
 #[derive(Clone, Copy, Default)]
 pub struct View {
     pub top: f32,
+    pub left: f32,
     pub width: f32,
     pub height: f32,
     pub dpr: f32,
 }
 
+#[derive(Clone, Copy)]
+enum Fit {
+    Width,
+    Page,
+}
+
 pub struct Update {
     pub total: f32,
-    pub scroll_to: Option<f32>,
+    pub width: f32,
+    pub scroll_to: Option<(f32, f32)>,
 }
 
 pub struct State {
     worker: Option<Worker>,
     sizes: Vec<PageSize>,
+    extent: (f32, f32),
     layout: Layout,
     view: View,
+    scale: f32,
+    fit: Option<Fit>,
     range: Range<usize>,
     images: HashMap<usize, (u32, Image)>,
     model: Rc<VecModel<PageItem>>,
+    timer: Timer,
 }
 
 thread_local! {
@@ -52,11 +67,15 @@ impl State {
         Self {
             worker: None,
             sizes: Vec::new(),
+            extent: (1.0, 1.0),
             layout: Layout::default(),
             view: View::default(),
+            scale: 1.0,
+            fit: Some(Fit::Width),
             range: 0..0,
             images: HashMap::new(),
             model: Rc::new(VecModel::default()),
+            timer: Timer::default(),
         }
     }
 
@@ -75,39 +94,55 @@ impl State {
     }
 
     pub fn open(&mut self, sizes: Vec<PageSize>) -> Update {
+        self.extent = layout::extent(&sizes);
         self.sizes = sizes;
+        self.fit = Some(Fit::Width);
         self.images.clear();
-        self.range = 0..0;
         self.model.set_vec(Vec::new());
-        self.view.top = 0.0;
-        self.layout = Layout::new(&self.sizes, self.view.width);
-        let mut update = self.view_changed(self.view);
-        update.scroll_to = Some(0.0);
-        update
+        let view = View {
+            top: 0.0,
+            left: 0.0,
+            ..self.view
+        };
+        self.scale = self.target_scale(view);
+        self.layout = Layout::new(&self.sizes, self.scale, view.width);
+        self.settle(view)
     }
 
-    pub fn view_changed(&mut self, mut view: View) -> Update {
-        let relaid = (view.width - self.view.width).abs() > 0.5;
-        let mut scroll_to = None;
-        if relaid {
-            let old_total = self.layout.total();
-            self.layout = Layout::new(&self.sizes, view.width);
-            if old_total > 0.0 {
-                view.top *= self.layout.total() / old_total;
-                scroll_to = Some(view.top);
-            }
+    pub fn view_changed(&mut self, view: View) -> Update {
+        let moved = (view.width - self.view.width).abs() > 0.5;
+        if !self.sizes.is_empty() && (moved || (self.target_scale(view) - self.scale).abs() > 1e-4)
+        {
+            return self.relayout(view, self.target_scale(view), (0.0, 0.0));
         }
-        let range = self.layout.visible(view.top, view.height, view.height);
-        let changed = relaid || range != self.range;
         self.view = view;
-        if changed {
+        let range = self.layout.visible(view.top, view.height, view.height);
+        if range != self.range {
             self.range = range;
             self.rebuild();
             self.request_render();
         }
-        Update {
-            total: self.layout.total(),
-            scroll_to,
+        self.steady()
+    }
+
+    /// `anchor` adalah titik layar (x, y) yang tetap diam saat zoom.
+    pub fn zoom_by(&mut self, factor: f32, anchor: (f32, f32)) -> Update {
+        if self.sizes.is_empty() {
+            return self.steady();
+        }
+        self.fit = None;
+        let scale = (self.scale * factor).clamp(MIN_SCALE, MAX_SCALE);
+        self.relayout(self.view, scale, anchor)
+    }
+
+    pub fn zoom_key(&mut self, key: &str) -> Update {
+        let center = (self.view.width / 2.0, self.view.height / 2.0);
+        match key {
+            "in" => self.zoom_by(KEY_ZOOM, center),
+            "out" => self.zoom_by(1.0 / KEY_ZOOM, center),
+            "fit-width" => self.set_fit(Fit::Width),
+            "fit-page" => self.set_fit(Fit::Page),
+            _ => self.steady(),
         }
     }
 
@@ -122,6 +157,61 @@ impl State {
         self.images.insert(page, (width, bridge::to_image(bitmap)));
         if let Some(item) = self.row(page) {
             self.model.set_row_data(page - self.range.start, item);
+        }
+    }
+
+    fn set_fit(&mut self, fit: Fit) -> Update {
+        if self.sizes.is_empty() {
+            return self.steady();
+        }
+        self.fit = Some(fit);
+        let scale = self.target_scale(self.view);
+        self.relayout(self.view, scale, (0.0, 0.0))
+    }
+
+    fn target_scale(&self, view: View) -> f32 {
+        let (by_width, by_page) = layout::fit_scales(self.extent, view.width, view.height);
+        let scale = match self.fit {
+            Some(Fit::Width) => by_width,
+            Some(Fit::Page) => by_page,
+            None => self.scale,
+        };
+        scale.clamp(MIN_SCALE, MAX_SCALE)
+    }
+
+    fn relayout(&mut self, mut view: View, scale: f32, anchor: (f32, f32)) -> Update {
+        let (page, frac) = self.layout.locate(view.top + anchor.1);
+        let old_width = self.layout.width();
+        self.scale = scale;
+        self.layout = Layout::new(&self.sizes, scale, view.width);
+        let new_width = self.layout.width();
+        let max_top = (self.layout.total() - view.height).max(0.0);
+        let max_left = (new_width - view.width).max(0.0);
+        view.top = (self.layout.position(page, frac) - anchor.1).clamp(0.0, max_top);
+        view.left = if old_width > 0.0 {
+            ((view.left + anchor.0) * new_width / old_width - anchor.0).clamp(0.0, max_left)
+        } else {
+            0.0
+        };
+        self.settle(view)
+    }
+
+    fn settle(&mut self, view: View) -> Update {
+        self.view = view;
+        self.range = self.layout.visible(view.top, view.height, view.height);
+        self.rebuild();
+        self.schedule_render();
+        Update {
+            scroll_to: Some((view.left, view.top)),
+            ..self.steady()
+        }
+    }
+
+    fn steady(&self) -> Update {
+        Update {
+            total: self.layout.total(),
+            width: self.layout.width(),
+            scroll_to: None,
         }
     }
 
@@ -143,6 +233,14 @@ impl State {
             ready: image.is_some(),
             source: image.unwrap_or_default(),
         })
+    }
+
+    // Selama zoom berjalan, bitmap lama diskalakan; render tajam menunggu zoom berhenti.
+    fn schedule_render(&self) {
+        self.timer
+            .start(TimerMode::SingleShot, RENDER_DELAY, || {
+                with(|s| s.request_render());
+            });
     }
 
     fn request_render(&self) {
