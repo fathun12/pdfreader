@@ -33,7 +33,7 @@ pub fn documents() -> Result<Vec<Item>, String> {
     if let (true, Some(e)) = (items.is_empty(), failure) {
         return Err(e);
     }
-    items.sort_by(|a, b| b.at.cmp(&a.at));
+    items.sort_by_key(|a| std::cmp::Reverse(a.at));
     items.truncate(MAX);
     Ok(items)
 }

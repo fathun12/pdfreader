@@ -52,7 +52,7 @@ pub fn stat(sources: Vec<(PathBuf, u64)>) -> Vec<Item> {
         .into_iter()
         .filter_map(|(path, at)| {
             let meta = fs::metadata(&path).ok()?;
-            meta.is_file().then(|| Item {
+            meta.is_file().then_some(Item {
                 size: meta.len(),
                 path,
                 at,
