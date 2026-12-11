@@ -5,7 +5,7 @@ export component Drawer inherits Rectangle {
 
     property <length> reveal: 0px;
 
-    visible: root.open || root.reveal > 1px;
+    visible: root.open || abs(root.reveal) > 1px;
 
     states [
         expanded when root.open: {
@@ -19,7 +19,7 @@ export component Drawer inherits Rectangle {
             out {
                 animate reveal {
                     duration: 560ms;
-                    easing: cubic-bezier(0.68, -0.6, 0.32, 1.6);
+                    easing: cubic-bezier(0.34, 1.56, 0.64, 1);
                 }
             }
         }
@@ -29,7 +29,7 @@ export component Drawer inherits Rectangle {
         x: 0px;
         y: 0px;
         width: parent.width;
-        height: clamp(root.reveal, 0px, root.height + 14px);
+        height: clamp(abs(root.reveal), 0px, root.height + 14px);
         clip: root.reveal < root.height;
 
         Rectangle {
