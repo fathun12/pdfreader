@@ -614,10 +614,10 @@ export component MainWindow inherits Window {
                 }
             }
             Drawer {
-                x: parent.width - self.width - Theme.control - 36px;
-                y: 16px;
-                width: Theme.panel-width;
-                height: root.live-panel == "settings" ? min(380px, max(parent.height - 84px, 120px)) : max(parent.height - 84px, 120px);
+                x: parent.width - self.width - 28px;
+                y: 0px;
+                width: Theme.panel-width + 48px;
+                height: (root.live-panel == "settings" ? min(380px, max(parent.height - 84px, 120px)) : max(parent.height - 84px, 120px)) + 48px;
                 open: root.panel != "" && (root.has-doc || root.panel == "settings");
 
                 if root.live-panel == "thumbs" && root.has-doc: ThumbsPanel {

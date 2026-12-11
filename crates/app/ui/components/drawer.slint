@@ -1,23 +1,24 @@
-// Panel yang dibuka dari tepi atas seperti kapsul alat: cangkang memanjang, isi tetap setinggi penuh
-// dan terungkap oleh klip. Buka melampaui lalu kembali, tutup memanjang sedikit lalu menguncup melewati batas.
+// Panel yang meluncur dari balik header seperti pil bawah: bergeser utuh, tanpa memanjang atau diperas.
+// Kotak luar dipotong di tepi header; margin 24 px kiri-kanan dan 32 px bawah menjaga bayangan.
 export component Drawer inherits Rectangle {
     in property <bool> open;
 
-    property <length> reveal: 0px;
+    property <length> drop: 0px;
 
-    visible: root.open || abs(root.reveal) > 1px;
+    visible: root.open || root.drop > -root.height + 1px;
+    clip: true;
 
     states [
-        expanded when root.open: {
-            reveal: root.height;
+        away when !root.open: {
+            drop: -root.height;
             in {
-                animate reveal {
-                    duration: 520ms;
-                    easing: cubic-bezier(0.34, 1.56, 0.64, 1);
+                animate drop {
+                    duration: 240ms;
+                    easing: ease-in;
                 }
             }
             out {
-                animate reveal {
+                animate drop {
                     duration: 560ms;
                     easing: cubic-bezier(0.34, 1.56, 0.64, 1);
                 }
@@ -26,19 +27,11 @@ export component Drawer inherits Rectangle {
     ]
 
     Rectangle {
-        x: 0px;
-        y: 0px;
-        width: parent.width;
-        height: clamp(abs(root.reveal), 0px, root.height + 14px);
-        clip: root.reveal < root.height;
+        x: 24px;
+        y: 16px + root.drop;
+        width: parent.width - 48px;
+        height: parent.height - 48px;
 
-        Rectangle {
-            x: 0px;
-            y: 0px;
-            width: parent.width;
-            height: clamp(root.reveal, root.height, root.height + 14px);
-
-            @children
-        }
+        @children
     }
 }
