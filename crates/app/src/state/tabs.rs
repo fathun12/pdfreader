@@ -367,7 +367,6 @@ impl State {
         if let Some(worker) = &self.worker {
             worker.detach();
         }
-        self.refresh_recent();
         self.open(Vec::new())
     }
 }

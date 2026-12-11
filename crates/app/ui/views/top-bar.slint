@@ -13,9 +13,11 @@ export component TopBar inherits Rectangle {
     callback split();
     callback settings();
     callback theme();
+    callback home();
     callback tab-picked(int);
     callback tab-closed(int);
     in property <bool> dirty;
+    in property <bool> home-active;
     in property <bool> organizing;
     in property <bool> merging;
     in property <bool> splitting;
@@ -47,12 +49,23 @@ export component TopBar inherits Rectangle {
         tabs-area := Rectangle {
             horizontal-stretch: 1;
 
-            for tab[index] in root.tabs: TabItem {
-                x: index * self.width;
+            IconButton {
+                x: 0px;
                 y: (parent.height - self.height) / 2;
-                width: min(200px, tabs-area.width / max(root.tabs.length, 1));
+                icon: Icons.home;
+                tip: "Beranda";
+                active: root.home-active;
+                clicked => {
+                    root.home();
+                }
+            }
+
+            for tab[index] in root.tabs: TabItem {
+                x: Theme.control + 4px + index * self.width;
+                y: (parent.height - self.height) / 2;
+                width: min(200px, (tabs-area.width - Theme.control - 4px) / max(root.tabs.length, 1));
                 title: tab.title;
-                active: tab.active;
+                active: tab.active && !root.home-active;
                 dirty: tab.dirty;
                 picked => {
                     root.tab-picked(index);

@@ -1,0 +1,355 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { IconButton } from "../components/icon-button.slint";
+import { ScrollBar } from "../components/scrollbar.slint";
+
+export struct HomeRow {
+    name: string,
+    folder: string,
+    opened: string,
+    size: string,
+    starred: bool,
+}
+
+component Muted inherits Text {
+    font-size: 12px;
+    color: Theme.text-muted;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component SideItem inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> active;
+    callback clicked();
+
+    height: 36px;
+    border-radius: Theme.radius-md;
+    background: root.active ? Theme.accent-soft : area.has-hover ? Theme.hover : transparent;
+    animate background {
+        duration: Theme.dur-fast;
+        easing: ease-out;
+    }
+
+    Image {
+        x: 12px;
+        y: (parent.height - self.height) / 2;
+        width: 18px;
+        height: 18px;
+        source: root.icon;
+        colorize: root.active ? Theme.accent : Theme.text;
+    }
+
+    Text {
+        x: 42px;
+        y: 0px;
+        width: parent.width - 54px;
+        height: parent.height;
+        text: root.label;
+        vertical-alignment: center;
+        overflow: elide;
+        font-size: 13px;
+        color: root.active ? Theme.accent : Theme.text;
+    }
+
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component HomeView inherits Rectangle {
+    in property <[HomeRow]> rows;
+    in property <string> error;
+    in property <bool> loading;
+    in-out property <string> section: "recent";
+    callback open-file();
+    callback open-row(int);
+    callback star-row(int);
+    callback refresh(bool);
+
+    property <length> pad: 24px;
+    property <length> row-h: 48px;
+    property <length> head-y: 84px;
+    property <length> list-y: 112px;
+    property <length> size-w: 84px;
+    property <length> when-w: 132px;
+    property <length> size-x: m.width - root.pad - root.size-w;
+    property <length> when-x: root.size-x - root.when-w;
+    property <length> name-x: root.pad + 36px;
+    property <length> text-w: root.when-x - root.name-x - 12px;
+    property <length> name-w: root.text-w * 0.58;
+    property <length> folder-x: root.name-x + root.name-w + 12px;
+    property <length> folder-w: root.text-w - root.name-w - 12px;
+
+    background: Theme.bg;
+    clip: true;
+
+    function pick(id: string) {
+        root.section = id;
+        root.refresh(true);
+    }
+
+    HorizontalLayout {
+        Rectangle {
+            width: 220px;
+            background: Theme.surface;
+
+            Rectangle {
+                x: parent.width - 1px;
+                y: 0px;
+                width: 1px;
+                height: parent.height;
+                background: Theme.line;
+            }
+
+            VerticalLayout {
+                padding: 12px;
+                spacing: 4px;
+                alignment: start;
+
+                SideItem {
+                    icon: Icons.clock;
+                    label: "Terbaru";
+                    active: root.section == "recent";
+                    clicked => {
+                        root.pick("recent");
+                    }
+                }
+
+                SideItem {
+                    icon: Icons.star;
+                    label: "Berbintang";
+                    active: root.section == "starred";
+                    clicked => {
+                        root.pick("starred");
+                    }
+                }
+
+                Rectangle {
+                    height: 36px;
+
+                    Text {
+                        x: 12px;
+                        y: 0px;
+                        width: parent.width - 24px;
+                        height: parent.height;
+                        text: "Berkas";
+                        vertical-alignment: bottom;
+                        font-size: 12px;
+                        color: Theme.text-muted;
+                    }
+                }
+
+                SideItem {
+                    icon: Icons.folder;
+                    label: "Dokumen Anda";
+                    active: root.section == "documents";
+                    clicked => {
+                        root.pick("documents");
+                    }
+                }
+            }
+        }
+
+        m := Rectangle {
+            horizontal-stretch: 1;
+
+            Text {
+                x: root.pad;
+                y: 20px;
+                width: parent.width - 2 * root.pad - Theme.control - 8px;
+                height: 32px;
+                text: root.section == "recent" ? "Terbaru" : root.section == "starred" ? "Berbintang" : "Dokumen Anda";
+                vertical-alignment: center;
+                font-size: 20px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+
+            IconButton {
+                x: parent.width - self.width - root.pad;
+                y: 18px;
+                icon: Icons.open;
+                tip: "Buka PDF";
+                clicked => {
+                    root.open-file();
+                }
+            }
+
+            if root.error != "": Text {
+                x: root.pad;
+                y: 56px;
+                width: parent.width - 2 * root.pad;
+                height: 22px;
+                text: root.error;
+                overflow: elide;
+                vertical-alignment: center;
+                font-size: 13px;
+                color: Theme.danger;
+            }
+
+            Muted {
+                x: root.name-x;
+                y: root.head-y;
+                width: root.name-w;
+                height: 24px;
+                text: "Nama";
+            }
+
+            Muted {
+                x: root.folder-x;
+                y: root.head-y;
+                width: root.folder-w;
+                height: 24px;
+                text: "Folder";
+            }
+
+            Muted {
+                x: root.when-x;
+                y: root.head-y;
+                width: root.when-w;
+                height: 24px;
+                text: root.section == "documents" ? "Diubah" : "Dibuka";
+            }
+
+            Muted {
+                x: root.size-x;
+                y: root.head-y;
+                width: root.size-w;
+                height: 24px;
+                text: "Ukuran";
+            }
+
+            Rectangle {
+                x: 0px;
+                y: root.list-y - 1px;
+                width: parent.width;
+                height: 1px;
+                background: Theme.line;
+            }
+
+            flick := Flickable {
+                x: 0px;
+                y: root.list-y;
+                width: parent.width;
+                height: parent.height - root.list-y;
+                content-width: self.width;
+                content-height: root.rows.length * root.row-h;
+
+                for row[index] in root.rows: Rectangle {
+                    x: 0px;
+                    y: index * root.row-h;
+                    width: flick.width;
+                    height: root.row-h;
+
+                    Rectangle {
+                        x: 8px;
+                        y: 2px;
+                        width: parent.width - 16px;
+                        height: parent.height - 4px;
+                        border-radius: Theme.radius-md;
+                        background: row-area.has-hover || star-area.has-hover ? Theme.hover : transparent;
+                    }
+
+                    Text {
+                        x: root.name-x;
+                        y: 0px;
+                        width: root.name-w;
+                        height: parent.height;
+                        text: row.name;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        font-size: 13px;
+                        color: Theme.text;
+                    }
+
+                    Muted {
+                        x: root.folder-x;
+                        y: 0px;
+                        width: root.folder-w;
+                        height: parent.height;
+                        text: row.folder;
+                    }
+
+                    Muted {
+                        x: root.when-x;
+                        y: 0px;
+                        width: root.when-w;
+                        height: parent.height;
+                        text: row.opened;
+                    }
+
+                    Muted {
+                        x: root.size-x;
+                        y: 0px;
+                        width: root.size-w;
+                        height: parent.height;
+                        text: row.size;
+                    }
+
+                    row-area := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.open-row(index);
+                        }
+                    }
+
+                    Rectangle {
+                        x: root.pad - 4px;
+                        y: (parent.height - self.height) / 2;
+                        width: 28px;
+                        height: 28px;
+                        border-radius: Theme.radius-sm;
+                        background: star-area.has-hover ? Theme.hover : transparent;
+
+                        Image {
+                            x: 6px;
+                            y: 6px;
+                            width: 16px;
+                            height: 16px;
+                            source: row.starred ? Icons.star-filled : Icons.star;
+                            colorize: row.starred ? Theme.accent : Theme.text-muted;
+                        }
+
+                        star-area := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.star-row(index);
+                            }
+                        }
+                    }
+                }
+            }
+
+            if root.rows.length == 0: Text {
+                x: 0px;
+                y: root.list-y;
+                width: parent.width;
+                height: parent.height - root.list-y;
+                text: root.loading ? "Memuat…" : root.section == "recent" ? "Belum ada file yang dibuka" : root.section == "starred" ? "Belum ada file berbintang" : "Tidak ada PDF di folder Dokumen";
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                font-size: 14px;
+                color: Theme.text-muted;
+            }
+
+            ScrollBar {
+                vertical: true;
+                x: parent.width - self.width;
+                y: root.list-y;
+                width: 12px;
+                height: parent.height - root.list-y;
+                extent: flick.content-height;
+                view: flick.height;
+                value: -flick.content-y;
+                scrolled(value) => {
+                    flick.content-y = -value;
+                }
+            }
+        }
+    }
+}

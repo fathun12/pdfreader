@@ -4,7 +4,7 @@ use engine::{Event, Worker};
 use slint::ComponentHandle;
 
 use crate::controllers::{
-    annotation, compress, dialog, dropped, merge, ocr as scan_ui, organize, palette, search,
+    annotation, compress, dialog, dropped, home, merge, ocr as scan_ui, organize, palette, search,
     selection, settings as prefs_ui, split, tabs,
 };
 use crate::state::{self, Update, View};
@@ -105,6 +105,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     palette::wire(&window);
     crate::controllers::autoscroll::wire(&window);
     dropped::wire(&window);
+    home::wire(&window);
     prefs_ui::wire(&window);
     persist::wire(&window);
     shortcuts::wire(&window);
@@ -146,6 +147,7 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
             window.set_doc_title(title.into());
             window.set_error("".into());
             window.set_has_doc(true);
+            window.set_home_open(false);
             apply(&window, &update);
             search::sync(&window);
             persist::load(&window, path);

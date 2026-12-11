@@ -2,6 +2,7 @@ mod annots;
 mod badges;
 mod compress;
 mod hits;
+mod home;
 mod ink;
 mod merge;
 mod notes;
@@ -17,6 +18,7 @@ mod strips;
 mod tabs;
 mod undo;
 
+pub use home::{documents, stat, Item, Section};
 pub use merge::MergeJob;
 pub use organize::Apply;
 pub use persist::Job;
@@ -146,6 +148,7 @@ pub struct State {
     splitter: Option<Splitter>,
     squeeze: Option<compress::Squeeze>,
     exporting: bool,
+    home: home::Home,
 }
 
 thread_local! {
@@ -214,6 +217,7 @@ impl State {
             splitter: None,
             squeeze: None,
             exporting: false,
+            home: home::Home::default(),
         }
     }
 

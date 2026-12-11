@@ -1,17 +1,10 @@
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
-
-use slint::{ModelRc, VecModel};
 
 use super::State;
-use crate::app::RecentItem;
 use crate::session::Session;
 use crate::settings::Settings;
 use crate::tools::draw::{INKS, WIDTHS};
 use crate::tools::highlight::PALETTE;
-
-// Daftar terakhir dibuka yang ditampilkan di layar awal.
-const SHOWN: usize = 5;
 
 #[derive(Default)]
 pub(super) struct Prefs {
@@ -19,8 +12,6 @@ pub(super) struct Prefs {
     settings_dirty: bool,
     session: Session,
     session_dirty: bool,
-    recent: Rc<VecModel<RecentItem>>,
-    shown: Vec<PathBuf>,
 }
 
 impl State {
@@ -39,7 +30,6 @@ impl State {
         self.pen_width = settings.width;
         self.prefs.settings = settings;
         self.prefs.session = session;
-        self.refresh_recent();
     }
 
     pub fn settings(&self) -> Settings {
@@ -79,14 +69,6 @@ impl State {
         self.tweak(|s| s.ocr = id);
     }
 
-    pub fn recent_model(&self) -> ModelRc<RecentItem> {
-        ModelRc::from(Rc::clone(&self.prefs.recent))
-    }
-
-    pub fn recent_path(&self, index: usize) -> Option<PathBuf> {
-        self.prefs.shown.get(index).cloned()
-    }
-
     pub(super) fn tweak(&mut self, change: impl FnOnce(&mut Settings)) {
         change(&mut self.prefs.settings);
         self.prefs.settings_dirty = true;
@@ -102,38 +84,28 @@ impl State {
 
     pub(super) fn remember(&mut self, path: &Path) {
         self.prefs.session.touch(path);
-        self.refresh_recent();
     }
 
-    pub(super) fn refresh_recent(&mut self) {
-        self.prefs.shown = self
-            .prefs
-            .session
-            .recent
-            .iter()
-            .filter(|p| p.is_file())
-            .take(SHOWN)
-            .cloned()
-            .collect();
-        let rows: Vec<RecentItem> = self
-            .prefs
-            .shown
-            .iter()
-            .map(|p| RecentItem {
-                name: name(p).into(),
-                folder: folder(p).into(),
-            })
-            .collect();
-        self.prefs.recent.set_vec(rows);
+    pub(super) fn recent_visits(&self) -> Vec<(PathBuf, u64)> {
+        let recent = &self.prefs.session.recent;
+        recent.iter().map(|v| (v.path.clone(), v.at)).collect()
     }
-}
 
-fn name(path: &Path) -> String {
-    path.file_name()
-        .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
-}
+    pub(super) fn starred_paths(&self) -> Vec<PathBuf> {
+        self.prefs.session.starred.clone()
+    }
 
-fn folder(path: &Path) -> String {
-    path.parent()
-        .map_or_else(String::new, |d| d.display().to_string())
+    pub(super) fn opened_at(&self, path: &Path) -> u64 {
+        self.prefs.session.opened_at(path)
+    }
+
+    pub(super) fn is_starred(&self, path: &Path) -> bool {
+        self.prefs.session.is_starred(path)
+    }
+
+    pub(super) fn toggle_star(&mut self, path: &Path) -> bool {
+        let on = self.prefs.session.toggle_star(path);
+        self.prefs.session_dirty = true;
+        on
+    }
 }

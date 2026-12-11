@@ -15,7 +15,6 @@ pub fn start(window: &MainWindow, open: Option<PathBuf>) {
     window.set_color_index(index(settings.highlight));
     window.set_ink_index(index(settings.ink));
     window.set_width_index(index(settings.width));
-    window.set_recent(state::with(|s| s.recent_model()));
     state::with(|s| s.start(open));
 }
 
@@ -23,14 +22,6 @@ pub fn wire(window: &MainWindow) {
     window.on_theme_changed(|mode| state::with(|s| s.set_theme(mode.as_str())));
     window.on_author_changed(|text| state::with(|s| s.set_author(text.as_str())));
     window.on_ocr_default_changed(|id| state::with(|s| s.set_ocr_default(id.as_str())));
-    window.on_open_recent(|index| {
-        let Ok(index) = usize::try_from(index) else {
-            return;
-        };
-        if let Some(path) = state::with(|s| s.recent_path(index)) {
-            state::with(|s| s.open_file(path));
-        }
-    });
 }
 
 /// Menulis pengaturan dan sesi yang berubah. `force` dipakai saat keluar.

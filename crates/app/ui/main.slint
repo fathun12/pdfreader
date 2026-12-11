@@ -5,7 +5,7 @@ import { Tooltip, TipState } from "components/tooltip.slint";
 import { TopBar } from "views/top-bar.slint";
 import { ToolPalette } from "views/tool-palette.slint";
 import { SideRail } from "views/side-rail.slint";
-import { EmptyState, RecentItem } from "views/empty-state.slint";
+import { HomeView, HomeRow } from "views/home-view.slint";
 import { PageList, PageItem, OverlayItem, BadgeItem } from "views/page-list.slint";
 import { StatusPill } from "views/status-pill.slint";
 import { ThumbsPanel, ThumbItem } from "views/thumbs-panel.slint";
@@ -24,7 +24,7 @@ import { MergeView, MergeRow, MergeInfo } from "views/merge-view.slint";
 import { SplitView, SplitInfo } from "views/split-view.slint";
 import { PaletteView, PaletteRow } from "views/palette-view.slint";
 
-export { ToastState, PageItem, BadgeItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, RecentItem, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo, PaletteRow }
+export { ToastState, PageItem, BadgeItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, HomeRow, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo, PaletteRow }
 
 export component MainWindow inherits Window {
     callback open-file();
@@ -161,8 +161,14 @@ export component MainWindow inherits Window {
     in property <[TabRow]> tabs;
     callback tab-picked(int);
     callback tab-closed(int);
-    in property <[RecentItem]> recent;
-    callback open-recent(int);
+    in property <[HomeRow]> home-rows;
+    in property <bool> home-loading;
+    in-out property <string> home-section: "recent";
+    in-out property <bool> home-open: false;
+    property <bool> home-shown: root.home-open || !root.has-doc;
+    callback home-refresh(bool);
+    callback home-open-row(int);
+    callback home-star(int);
     in-out property <string> theme-mode: "system";
     in-out property <string> author;
     in-out property <string> default-ocr: "latin";
@@ -234,6 +240,14 @@ export component MainWindow inherits Window {
         }
     }
 
+    changed home-shown => {
+        if root.home-shown {
+            root.home-refresh(true);
+        } else {
+            pages-view.focus-keys();
+        }
+    }
+
     FocusScope {
         key-pressed(event) => {
             if event.modifiers.control {
@@ -246,6 +260,10 @@ export component MainWindow inherits Window {
 
     VerticalLayout {
         TopBar {
+            home-active: root.home-shown;
+            home => {
+                root.home-open = !root.home-open;
+            }
             dirty: root.doc-dirty;
             organizing: root.organizing;
             organize => {
@@ -261,6 +279,7 @@ export component MainWindow inherits Window {
             }
             tabs: root.tabs;
             tab-picked(index) => {
+                root.home-open = false;
                 root.tab-picked(index);
             }
             tab-closed(index) => {
@@ -286,17 +305,6 @@ export component MainWindow inherits Window {
             }
         }
         Rectangle {
-            EmptyState {
-                visible: !root.has-doc;
-                error: root.error;
-                recent: root.recent;
-                open-recent(index) => {
-                    root.open-recent(index);
-                }
-                open-file => {
-                    root.open-file();
-                }
-            }
             pages-view := PageList {
                 visible: root.has-doc && !root.organizing;
                 items: root.pages;
@@ -731,6 +739,26 @@ export component MainWindow inherits Window {
                 }
                 cancel() => {
                     root.split-cancel();
+                }
+            }
+            if root.home-shown: HomeView {
+                width: parent.width;
+                height: parent.height;
+                rows: root.home-rows;
+                loading: root.home-loading;
+                error: root.error;
+                section <=> root.home-section;
+                open-file => {
+                    root.open-file();
+                }
+                open-row(index) => {
+                    root.home-open-row(index);
+                }
+                star-row(index) => {
+                    root.home-star(index);
+                }
+                refresh(clear) => {
+                    root.home-refresh(clear);
                 }
             }
             ToastHost {
