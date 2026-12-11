@@ -283,7 +283,7 @@ impl State {
             self.range = range;
             self.rebuild();
             self.request_render();
-        } else if self.strips_moved() {
+        } else if self.strips_moved() && !self.timer.running() {
             self.request_render();
         }
         self.steady()

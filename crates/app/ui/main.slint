@@ -240,6 +240,14 @@ export component MainWindow inherits Window {
         }
     }
 
+    changed doc-title => {
+        pill.reveal();
+    }
+
+    changed has-doc => {
+        pill.reveal();
+    }
+
     changed home-shown => {
         if root.home-shown {
             root.home-refresh(true);
@@ -316,9 +324,11 @@ export component MainWindow inherits Window {
                     root.view-changed(top, left, w, h);
                 }
                 zoom-wheel(delta, x, y) => {
+                    pill.peek();
                     root.zoom-wheel(delta, x, y);
                 }
                 zoom-key(key) => {
+                    pill.peek();
                     root.zoom-key(key);
                 }
                 zoom-tool: root.tool == "zoom";
@@ -407,6 +417,7 @@ export component MainWindow inherits Window {
                     root.recolor-annotation(index);
                 }
                 zoom-click(x, y, out) => {
+                    pill.peek();
                     root.zoom-click(x, y, out);
                 }
                 panning: root.panning;
@@ -647,10 +658,14 @@ export component MainWindow inherits Window {
                     root.ocr-fetch();
                 }
             }
-            StatusPill {
+            pill := StatusPill {
                 visible: root.has-doc;
                 x: (parent.width - self.width) / 2;
-                y: parent.height - self.height - 16px;
+                y: parent.height - self.height - 16px + self.offset;
+                scroll-y: root.scroll-y;
+                near: pages-view.pointer-in && pages-view.pointer-y > parent.height - 80px && pages-view.pointer-x > parent.width / 2 - 240px && pages-view.pointer-x < parent.width / 2 + 240px;
+                pointer-x: pages-view.pointer-x;
+                pointer-y: pages-view.pointer-y;
                 page: root.current-page;
                 page-count: root.page-count;
                 zoom-percent: root.zoom-percent;

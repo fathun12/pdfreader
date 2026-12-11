@@ -98,6 +98,11 @@ export component PageList inherits Rectangle {
     property <length> pan-y;
     property <bool> swallow;
 
+    // Posisi kursor di atas halaman, dibaca pill bawah. Hanya dibaca, tidak memblokir klik.
+    out property <bool> pointer-in: touch.has-hover;
+    out property <length> pointer-x: touch.mouse-x;
+    out property <length> pointer-y: touch.mouse-y;
+
     clip: true;
 
     init => {

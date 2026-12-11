@@ -19,44 +19,132 @@ export component StatusPill inherits Pill {
     in property <int> page: 1;
     in property <int> page-count;
     in property <int> zoom-percent: 100;
+    // Dari main.slint: gulir dokumen, dan kursor di zona tepi bawah halaman.
+    in property <length> scroll-y;
+    in property <bool> near;
+    in property <length> pointer-x;
+    in property <length> pointer-y;
     callback goto-page(string);
     callback zoom-key(string);
 
-    property <bool> awake: true;
+    // Selisih ke bawah dari posisi diam; main.slint menambahkannya ke y.
+    out property <length> offset: root.drop;
+
+    property <length> drop: 0px;
+    // Tampil sampai pengguna menggulir; kursor di zona bawah memunculkannya lagi.
+    property <bool> shown: true;
+    // Jendela singkat setelah zoom, loncat halaman, atau buka dokumen:
+    // gulir akibatnya tidak boleh menyembunyikan pill.
+    property <bool> calm: false;
     // TouchArea di bawah tombol dan kolom halaman tidak lagi menerima hover, jadi tiap area dihitung sendiri.
     property <bool> inside: hover.has-hover || field.has-hover || out-btn.hovered || in-btn.hovered || w-btn.hovered || p-btn.hovered;
 
     width: row.preferred-width;
     height: Theme.control + 8px;
-    opacity: root.awake || root.inside || input.has-focus ? 1 : 0;
-    animate opacity {
-        duration: Theme.dur-slow;
-        easing: ease-out;
+
+    states [
+        away when !root.shown: {
+            drop: root.height + 48px;
+            in {
+                animate drop {
+                    duration: 240ms;
+                    easing: ease-in;
+                }
+            }
+            out {
+                animate drop {
+                    duration: 560ms;
+                    easing: cubic-bezier(0.34, 1.56, 0.64, 1);
+                }
+            }
+        }
+    ]
+
+    // Tampil dan tetap tampil sampai gulir berikutnya (buka dokumen, pindah tab).
+    public function reveal() {
+        root.shown = true;
+        leave-timer.running = false;
+        root.hold-calm();
     }
 
-    function wake() {
-        root.awake = true;
-        idle.running = false;
-        idle.running = true;
+    // Tampil sebentar sebagai umpan balik (zoom, loncat halaman).
+    public function peek() {
+        root.shown = true;
+        root.hold-calm();
+        root.arm();
+    }
+
+    function hold-calm() {
+        root.calm = true;
+        calm-timer.running = false;
+        calm-timer.running = true;
+    }
+
+    function arm() {
+        leave-timer.running = false;
+        leave-timer.running = true;
+    }
+
+    function on-scroll() {
+        if !root.calm && !root.inside && !input.has-focus {
+            leave-timer.running = false;
+            root.shown = false;
+        }
+    }
+
+    function hover-reveal() {
+        root.shown = true;
+        leave-timer.running = false;
     }
 
     changed page => {
         input.text = "\{root.page}";
-        root.wake();
     }
-    changed zoom-percent => {
-        root.wake();
+    changed scroll-y => {
+        root.on-scroll();
+    }
+    changed near => {
+        if root.near {
+            root.hover-reveal();
+        } else {
+            root.arm();
+        }
+    }
+    changed pointer-x => {
+        if root.near {
+            root.hover-reveal();
+        }
+    }
+    changed pointer-y => {
+        if root.near {
+            root.hover-reveal();
+        }
     }
     changed inside => {
-        root.wake();
+        if root.inside {
+            root.hover-reveal();
+        } else {
+            root.arm();
+        }
     }
 
-    idle := Timer {
-        interval: 2500ms;
-        running: true;
+    leave-timer := Timer {
+        interval: 1200ms;
+        running: false;
         triggered => {
-            root.awake = false;
             self.running = false;
+            if !root.inside && !root.near && !input.has-focus {
+                root.shown = false;
+            }
+        }
+    }
+
+    calm-timer := Timer {
+        interval: 700ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.calm = false;
         }
     }
 
@@ -81,9 +169,15 @@ export component StatusPill inherits Pill {
                 font-size: 13px;
                 color: Theme.text;
                 accepted => {
+                    root.peek();
                     root.goto-page(self.text);
                     self.text = "\{root.page}";
                     self.clear-focus();
+                }
+                changed has-focus => {
+                    if !self.has-focus {
+                        root.arm();
+                    }
                 }
             }
 
