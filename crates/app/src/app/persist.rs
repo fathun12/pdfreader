@@ -6,6 +6,7 @@ use slint::ComponentHandle;
 use super::{apply, file_name, MainWindow};
 use crate::autosave;
 use crate::controllers::dialog;
+use crate::controllers::dialog::toast::{self, Kind};
 use crate::state::{self, Job};
 
 pub fn wire(window: &MainWindow) {
@@ -141,16 +142,16 @@ fn finish(window: &MainWindow, job: &Job, result: Result<Vec<annot::Saved>, Stri
             autosave::tick();
             window.set_doc_title(title(&job.dest, update.page_count).into());
             apply(window, &update);
+            toast::show(
+                window,
+                Kind::Ok,
+                format!("Tersimpan: {}", file_name(&job.dest)),
+            );
         }
         Err(message) => {
             let update = state::with(|s| s.abort_save(&job.src));
             apply(window, &update);
-            let _ = dialog::show(
-                rfd::MessageDialog::new()
-                    .set_level(rfd::MessageLevel::Error)
-                    .set_title("Gagal menyimpan")
-                    .set_description(message),
-            );
+            toast::show(window, Kind::Error, format!("Gagal menyimpan: {message}"));
         }
     }
 }

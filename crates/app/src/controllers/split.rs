@@ -5,9 +5,10 @@ use std::thread;
 use slint::{ComponentHandle, Weak};
 
 use super::dialog;
+use super::dialog::toast::{self, Kind};
 use super::merge::alert;
 use super::selection::run;
-use crate::app::{apply as refresh, MainWindow};
+use crate::app::{apply as refresh, file_name, MainWindow};
 use crate::split::Mode;
 use crate::state::{self, SplitJob, SplitTarget, State};
 
@@ -135,17 +136,13 @@ fn finish(window: &MainWindow, job: &SplitJob, result: Result<Vec<PathBuf>, Stri
         Ok(files) => {
             let update = state::with(|s| s.split_done(&job.target));
             refresh(window, &update);
-            if let SplitTarget::Folder(dir) = &job.target {
-                let _ = dialog::show(
-                    rfd::MessageDialog::new()
-                        .set_title("Pecah PDF")
-                        .set_description(format!(
-                            "{} file ditulis ke {}",
-                            files.len(),
-                            dir.display()
-                        )),
-                );
-            }
+            let text = match &job.target {
+                SplitTarget::Folder(dir) => {
+                    format!("{} file ditulis ke {}", files.len(), dir.display())
+                }
+                SplitTarget::File(dest) => format!("Halaman diekstrak ke {}", file_name(dest)),
+            };
+            toast::show(window, Kind::Ok, text);
         }
         Err(message) => {
             let update = state::with(State::split_failed);

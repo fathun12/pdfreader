@@ -5,6 +5,7 @@ use std::thread;
 use slint::{ComponentHandle, Weak};
 
 use super::dialog;
+use super::dialog::toast::{self, Kind};
 use super::selection::run;
 use crate::app::{apply as refresh, MainWindow};
 use crate::autosave;
@@ -109,15 +110,15 @@ fn finish(window: &MainWindow, job: &Apply, result: Result<(), String>) {
             autosave::remove(&job.dest);
             let update = state::with(|s| s.organize_done(job));
             refresh(window, &update);
+            toast::show(window, Kind::Ok, "Susunan halaman diterapkan");
         }
         Err(message) => {
             let update = state::with(|s| s.abort_save(&job.src));
             refresh(window, &update);
-            let _ = dialog::show(
-                rfd::MessageDialog::new()
-                    .set_level(rfd::MessageLevel::Error)
-                    .set_title("Gagal mengatur halaman")
-                    .set_description(message),
+            toast::show(
+                window,
+                Kind::Error,
+                format!("Gagal mengatur halaman: {message}"),
             );
         }
     }

@@ -13,6 +13,7 @@ mod scans;
 mod searchable;
 mod select;
 mod split;
+mod strips;
 mod tabs;
 mod undo;
 
@@ -101,6 +102,8 @@ pub struct State {
     range: Range<usize>,
     images: HashMap<usize, (u32, Image)>,
     bitmaps: HashMap<usize, (u32, Arc<PageBitmap>)>,
+    strips: HashMap<(usize, u32), strips::Strip>,
+    strip_want: Vec<(usize, u32)>,
     model: Rc<VecModel<PageItem>>,
     timer: Timer,
     thumbs: Thumbs,
@@ -167,6 +170,8 @@ impl State {
             range: 0..0,
             images: HashMap::new(),
             bitmaps: HashMap::new(),
+            strips: HashMap::new(),
+            strip_want: Vec::new(),
             model: Rc::new(VecModel::default()),
             timer: Timer::default(),
             thumbs: Thumbs::default(),
@@ -249,6 +254,8 @@ impl State {
         self.fit = Some(Fit::Width);
         self.images.clear();
         self.bitmaps.clear();
+        self.strips.clear();
+        self.strip_want.clear();
         self.model.set_vec(Vec::new());
         let view = View {
             top: 0.0,
@@ -271,6 +278,8 @@ impl State {
         if range != self.range {
             self.range = range;
             self.rebuild();
+            self.request_render();
+        } else if self.strips_moved() {
             self.request_render();
         }
         self.steady()
@@ -472,6 +481,7 @@ impl State {
             sharp,
             ready: image.is_some(),
             source: image.map(|(_, img)| img.clone()).unwrap_or_default(),
+            strips: self.strip_items(page),
         })
     }
 
@@ -511,7 +521,7 @@ impl State {
             .clone()
             .filter_map(|p| {
                 let slot = self.layout.slot(p)?;
-                let width = self.pixel_width(self.snap(slot.w));
+                let width = self.page_width(p)?;
                 Some(((slot.y + slot.h / 2.0 - center).abs(), p as i32, width))
             })
             .collect();
@@ -519,8 +529,9 @@ impl State {
         let mut wanted = self.organize_wanted();
         wanted.extend(pages.into_iter().map(|(_, p, w)| (p, w)));
         wanted.extend(self.thumbs.wanted());
-        if let (Some(worker), false) = (&self.worker, wanted.is_empty()) {
-            worker.render(wanted);
+        let strips = self.strip_tasks();
+        if let (Some(worker), false) = (&self.worker, wanted.is_empty() && strips.is_empty()) {
+            worker.render_strips(strips, wanted);
         }
     }
 }

@@ -155,6 +155,12 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
             width,
             bitmap,
         } => state::with(|s| s.page_rendered(page, width, bitmap)),
+        Event::Stripped {
+            page,
+            width,
+            y,
+            bitmap,
+        } => state::with(|s| s.strip_rendered(page, width, y, bitmap)),
         Event::Outline(entries) => state::with(|s| s.outline.set(entries)),
         Event::SearchHits { query, hits } => {
             let update = state::with(|s| s.find_arrived(&query, hits));

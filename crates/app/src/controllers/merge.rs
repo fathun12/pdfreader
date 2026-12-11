@@ -5,6 +5,7 @@ use std::thread;
 use slint::{ComponentHandle, Weak};
 
 use super::dialog;
+use super::dialog::toast::{self, Kind};
 use super::selection::run;
 use crate::app::{apply as refresh, file_name, MainWindow};
 use crate::state::{self, MergeJob, State, Update};
@@ -93,7 +94,7 @@ fn added(window: &MainWindow, counted: Vec<(PathBuf, Result<usize, String>)>) {
     let update = state::with(|s| s.merge_added(good));
     refresh(window, &update);
     if !bad.is_empty() {
-        alert("Gagal menambah file", bad.join("\n"));
+        alert("Gagal menambah file", bad.join("; "));
     }
 }
 
@@ -149,6 +150,11 @@ fn finish(window: &MainWindow, job: &MergeJob, result: Result<(), String>) {
         Ok(()) => {
             let update = state::with(|s| s.merge_done(&job.dest));
             refresh(window, &update);
+            toast::show(
+                window,
+                Kind::Ok,
+                format!("Digabung menjadi {}", file_name(&job.dest)),
+            );
         }
         Err(message) => {
             let update = state::with(State::merge_failed);
@@ -172,11 +178,7 @@ fn pick(folder: PathBuf) -> Option<PathBuf> {
     Some(path)
 }
 
+/// Galat singkat sebagai toast; dipakai banyak controller.
 pub fn alert(title: &str, text: String) {
-    let _ = dialog::show(
-        rfd::MessageDialog::new()
-            .set_level(rfd::MessageLevel::Error)
-            .set_title(title)
-            .set_description(text),
-    );
+    dialog::notify(Kind::Error, format!("{title}: {text}"));
 }

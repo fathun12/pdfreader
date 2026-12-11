@@ -165,7 +165,18 @@ impl State {
             .sizes
             .get(page)
             .map_or(1.0, |s| bitmap.width as f32 / s.0.max(1.0));
-        overlay::composite(bitmap, &self.page_marks(page), scale)
+        overlay::composite(bitmap, &self.page_marks(page, 0.0), scale)
+            .map_or_else(|| bridge::to_image(bitmap), |p| bridge::from_pixmap(&p))
+    }
+
+    /// Strip halaman mulai dari baris piksel `y`: tanda digeser ke atas sejauh `y`.
+    pub(super) fn strip_image(&self, page: usize, y: u32, bitmap: &PageBitmap) -> Image {
+        let scale = self
+            .sizes
+            .get(page)
+            .map_or(1.0, |s| bitmap.width as f32 / s.0.max(1.0));
+        let marks = self.page_marks(page, y as f32 / scale);
+        overlay::composite(bitmap, &marks, scale)
             .map_or_else(|| bridge::to_image(bitmap), |p| bridge::from_pixmap(&p))
     }
 
@@ -185,6 +196,7 @@ impl State {
     }
 
     pub(super) fn recompose(&mut self, page: usize) {
+        self.recompose_strips(page);
         let Some((width, bitmap)) = self.bitmaps.get(&page).cloned() else {
             return;
         };
@@ -197,7 +209,7 @@ impl State {
     }
 
     // Catatan digambar paling akhir supaya ikonnya di atas sorotan.
-    fn page_marks(&self, page: usize) -> Vec<(Mark, [u8; 4])> {
+    fn page_marks(&self, page: usize, dy: f32) -> Vec<(Mark, [u8; 4])> {
         let Some(&(_, height)) = self.sizes.get(page) else {
             return Vec::new();
         };
@@ -209,7 +221,10 @@ impl State {
                     .kind
                     .bounds()
                     .iter()
-                    .map(|q| annot::to_view(q, height))
+                    .map(|q| {
+                        let [x, y, w, h] = annot::to_view(q, height);
+                        [x, y - dy, w, h]
+                    })
                     .collect();
                 let mark = match &a.kind {
                     Kind::Highlight { .. } => Mark::Fill(rects),
@@ -218,7 +233,7 @@ impl State {
                     Kind::Ink { strokes, width } => Mark::Ink {
                         strokes: strokes
                             .iter()
-                            .map(|s| s.iter().map(|&[x, y]| [x, height - y]).collect())
+                            .map(|s| s.iter().map(|&[x, y]| [x, height - y - dy]).collect())
                             .collect(),
                         width: *width,
                         marker: a.style.marker,

@@ -1,12 +1,17 @@
+import { StripItem } from "../types.slint";
+
 export component PageView inherits Rectangle {
     in property <image> source;
     in property <bool> ready;
     // Bitmap seukuran tampilan fisik digambar tanpa filter supaya teks tidak lembek.
     in property <bool> sharp;
+    // Zoom besar: strip setinggi layar ditumpuk di atas bitmap latar.
+    in property <[StripItem]> strips;
 
     background: #ffffff;
     border-width: 1px;
     border-color: #00000020;
+    clip: true;
 
     if root.ready: Image {
         width: parent.width;
@@ -14,5 +19,15 @@ export component PageView inherits Rectangle {
         source: root.source;
         image-fit: fill;
         image-rendering: root.sharp ? ImageRendering.pixelated : ImageRendering.smooth;
+    }
+
+    for strip in root.strips: Image {
+        x: 0px;
+        y: strip.y;
+        width: parent.width;
+        height: strip.h;
+        source: strip.source;
+        image-fit: fill;
+        image-rendering: ImageRendering.pixelated;
     }
 }

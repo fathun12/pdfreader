@@ -5,6 +5,7 @@ use std::thread;
 use ::ocr::{Error, Event, Lang, Pack, Scan, Worker, RENDER_WIDTH};
 use slint::{ComponentHandle, Weak};
 
+use super::dialog::toast::{self, Kind};
 use super::search;
 use crate::app::{apply, MainWindow};
 use crate::state;
@@ -63,6 +64,7 @@ fn start(window: &MainWindow, lang: Lang) {
         return;
     }
     if let Err(message) = ensure_worker(window) {
+        toast::show(window, Kind::Error, message.clone());
         let update = state::with(|s| s.scan_notice(message));
         apply(window, &update);
         return;
@@ -78,7 +80,10 @@ fn start(window: &MainWindow, lang: Lang) {
         let _ = weak.upgrade_in_event_loop(move |window| {
             let update = match key {
                 Ok(key) => state::with(|s| s.scan_launch(&path, key)),
-                Err(message) => state::with(|s| s.scan_notice(message)),
+                Err(message) => {
+                    toast::show(&window, Kind::Error, message.clone());
+                    state::with(|s| s.scan_notice(message))
+                }
             };
             apply(&window, &update);
         });
@@ -103,6 +108,13 @@ fn fetch(window: &MainWindow) {
         });
         let failure = result.err().map(|e| e.to_string());
         let _ = weak.upgrade_in_event_loop(move |window| {
+            match &failure {
+                Some(message) => {
+                    let text = format!("Unduh OCR pack gagal: {message}");
+                    toast::show(&window, Kind::Error, text);
+                }
+                None => toast::show(&window, Kind::Ok, "OCR pack terpasang"),
+            }
             let (update, lang) = state::with(|s| s.scan_fetch_end(failure));
             apply(&window, &update);
             if let Some(lang) = lang {
@@ -141,10 +153,18 @@ fn capture(engine: &engine::Worker, path: &Mutex<Option<PathBuf>>, page: usize) 
     })
 }
 
+// Toast dari perubahan mode banner: running ke done = selesai, masuk notice = gagal.
 fn deliver(weak: &Weak<MainWindow>, event: Event) {
     let _ = weak.upgrade_in_event_loop(move |window| {
+        let before = state::with(|s| s.scan_banner().mode.to_string());
         let update = state::with(|s| s.scan_event(event));
         apply(&window, &update);
         search::sync(&window);
+        let after = state::with(|s| s.scan_banner());
+        if before == "running" && after.mode == "done" {
+            toast::show(&window, Kind::Ok, "OCR selesai");
+        } else if before != "notice" && after.mode == "notice" {
+            toast::show(&window, Kind::Error, after.text);
+        }
     });
 }

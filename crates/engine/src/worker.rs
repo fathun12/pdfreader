@@ -8,7 +8,7 @@ use crate::document::{Document, Engine, PageSize};
 use crate::error::Error;
 use crate::outline::OutlineEntry;
 use crate::page_cache::PageCache;
-use crate::render::PageBitmap;
+use crate::render::{PageBitmap, Task};
 use crate::search::{Hit, Job};
 use crate::text::PageText;
 
@@ -16,7 +16,7 @@ const CACHE_BYTES: usize = 128 * 1024 * 1024;
 
 enum Command {
     Open(PathBuf),
-    Render(Vec<(i32, u32)>),
+    Render(Vec<Task>),
     Search(String),
     Text(i32),
     Detach,
@@ -39,6 +39,13 @@ pub enum Event {
     Rendered {
         page: i32,
         width: u32,
+        bitmap: Arc<PageBitmap>,
+    },
+    /// Satu strip halaman (zoom besar); `y` dalam piksel dari atas halaman.
+    Stripped {
+        page: i32,
+        width: u32,
+        y: u32,
         bitmap: Arc<PageBitmap>,
     },
     PageFailed {
@@ -91,7 +98,18 @@ impl Worker {
 
     /// Daftar (halaman dari 0, lebar px), urut dari yang paling penting.
     pub fn render(&self, pages: Vec<(i32, u32)>) {
-        let _ = self.tx.send(Command::Render(pages));
+        self.render_strips(Vec::new(), pages);
+    }
+
+    /// Strip lebih dulu, lalu halaman utuh. Satu daftar, karena daftar baru membuang sisa yang lama.
+    pub fn render_strips(&self, strips: Vec<Task>, pages: Vec<(i32, u32)>) {
+        let mut tasks = strips;
+        tasks.extend(
+            pages
+                .into_iter()
+                .map(|(page, width)| Task::page(page, width)),
+        );
+        let _ = self.tx.send(Command::Render(tasks));
     }
 
     /// Cari di seluruh dokumen. Teks kosong membatalkan pencarian yang berjalan.
@@ -141,7 +159,7 @@ fn run(rx: &Receiver<Command>, emit: &dyn Fn(Event)) {
     let engine = Engine::load();
     let mut doc: Option<Document> = None;
     let mut cache = PageCache::new(CACHE_BYTES);
-    let mut queue: VecDeque<(i32, u32)> = VecDeque::new();
+    let mut queue: VecDeque<Task> = VecDeque::new();
     let mut scan: Option<TextScan> = None;
     let mut job: Option<Job> = None;
     let mut loaded: Option<PathBuf> = None;
@@ -152,9 +170,9 @@ fn run(rx: &Receiver<Command>, emit: &dyn Fn(Event)) {
             Err(()) => return,
         };
         let Some(command) = command else {
-            if let Some((page, width)) = queue.pop_front() {
+            if let Some(task) = queue.pop_front() {
                 if let Some(open) = &doc {
-                    render(open, &mut cache, page, width, emit);
+                    render(open, &mut cache, task, emit);
                 }
             } else if let Some(open) = &doc {
                 match scan.take() {
@@ -308,27 +326,43 @@ fn step_scan(doc: &Document, mut scan: TextScan, emit: &dyn Fn(Event)) -> Option
     Some(scan)
 }
 
-fn render(doc: &Document, cache: &mut PageCache, page: i32, width: u32, emit: &dyn Fn(Event)) {
-    let bitmap = match cache.get((page, width)) {
+fn render(doc: &Document, cache: &mut PageCache, task: Task, emit: &dyn Fn(Event)) {
+    let bitmap = match cache.get(task) {
         Some(hit) => hit,
-        None => match doc.render(page, width) {
+        None => match draw(doc, task) {
             Ok(bitmap) => {
                 let bitmap = Arc::new(bitmap);
-                cache.insert((page, width), Arc::clone(&bitmap));
+                cache.insert(task, Arc::clone(&bitmap));
                 bitmap
             }
             Err(e) => {
                 emit(Event::PageFailed {
-                    page,
+                    page: task.page,
                     message: e.to_string(),
                 });
                 return;
             }
         },
     };
-    emit(Event::Rendered {
-        page,
-        width,
-        bitmap,
-    });
+    let (page, width) = (task.page, task.width);
+    match task.strip {
+        Some((y, _)) => emit(Event::Stripped {
+            page,
+            width,
+            y,
+            bitmap,
+        }),
+        None => emit(Event::Rendered {
+            page,
+            width,
+            bitmap,
+        }),
+    }
+}
+
+fn draw(doc: &Document, task: Task) -> Result<PageBitmap, Error> {
+    match task.strip {
+        Some((y, height)) => doc.render_strip(task.page, task.width, y, height),
+        None => doc.render(task.page, task.width),
+    }
 }

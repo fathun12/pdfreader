@@ -6,7 +6,7 @@ use pdfium_render::prelude::{
 
 use crate::error::Error;
 use crate::outline::{self, OutlineEntry};
-use crate::render::{render_page, PageBitmap};
+use crate::render::{render_page, render_strip, PageBitmap};
 use crate::search::{self, Hit};
 use crate::text::{self, PageText};
 
@@ -67,6 +67,19 @@ impl Document {
         let mut page = self.inner.pages().get(index)?;
         hide_managed(&mut page);
         render_page(&page, width)
+    }
+
+    /// Strip setinggi `height` piksel mulai dari baris `y` pada halaman selebar `width`.
+    pub fn render_strip(
+        &self,
+        index: i32,
+        width: u32,
+        y: u32,
+        height: u32,
+    ) -> Result<PageBitmap, Error> {
+        let mut page = self.inner.pages().get(index)?;
+        hide_managed(&mut page);
+        render_strip(&page, width, y, height)
     }
 
     /// Render untuk OCR: bitmap dan lebar halaman dalam point.

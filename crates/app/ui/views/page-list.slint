@@ -1,5 +1,6 @@
 import { Theme } from "../theme.slint";
 import { PageView } from "page-view.slint";
+import { StripItem } from "../types.slint";
 import { SelectionToolbar } from "selection-toolbar.slint";
 import { NoteEditor } from "note-editor.slint";
 import { SwatchItem } from "../components/swatch.slint";
@@ -15,6 +16,7 @@ export struct PageItem {
     source: image,
     ready: bool,
     sharp: bool,
+    strips: [StripItem],
 }
 
 export struct OverlayItem {
@@ -185,6 +187,7 @@ export component PageList inherits Rectangle {
                 source: item.source;
                 ready: item.ready;
                 sharp: item.sharp;
+                strips: item.strips;
             }
 
             for overlay in root.overlays: Image {

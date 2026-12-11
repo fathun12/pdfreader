@@ -1,9 +1,9 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
-use crate::render::PageBitmap;
+use crate::render::{PageBitmap, Task};
 
-pub(crate) type Key = (i32, u32);
+pub(crate) type Key = Task;
 
 pub(crate) struct PageCache {
     budget: usize,

@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
-use slint::ComponentHandle;
+use slint::{ComponentHandle, SharedString};
 
 use super::merge::alert;
 use crate::app::MainWindow;
@@ -35,6 +35,14 @@ pub fn show(dialog: rfd::MessageDialog) -> rfd::MessageDialogResult {
     match handle {
         Some(handle) => dialog.set_parent(&handle).show(),
         None => dialog.show(),
+    }
+}
+
+/// Toast tanpa jendela di tangan, lewat jendela induk dari `bind`. Hanya dari thread UI.
+pub fn notify(kind: toast::Kind, text: impl Into<SharedString>) {
+    let window = PARENT.with(|p| p.borrow().as_ref().and_then(slint::Weak::upgrade));
+    if let Some(window) = window {
+        toast::show(&window, kind, text);
     }
 }
 
