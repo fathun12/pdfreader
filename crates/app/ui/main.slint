@@ -171,6 +171,7 @@ export component MainWindow inherits Window {
     in-out property <string> home-section: "recent";
     in-out property <bool> home-open: false;
     property <bool> home-shown: (root.home-open || !root.has-doc) && !root.merging;
+    property <bool> covered: root.home-shown || root.tool-page != "" || root.merging || root.splitting || root.organizing;
     callback home-refresh(bool);
     callback home-open-row(int);
     callback home-star(int);
@@ -363,7 +364,7 @@ export component MainWindow inherits Window {
         }
         Rectangle {
             pages-view := PageList {
-                visible: root.has-doc && !root.organizing;
+                visible: root.has-doc && !root.covered;
                 items: root.pages;
                 total-height: root.total-height;
                 content-width: root.content-width;
@@ -484,6 +485,7 @@ export component MainWindow inherits Window {
                 }
             }
             tools := ToolPalette {
+                visible: !root.covered;
                 x: parent.width - self.width - 16px;
                 y: rail.y + rail.height + 8px;
                 value <=> root.tool;
@@ -493,6 +495,7 @@ export component MainWindow inherits Window {
                 }
             }
             rail := SideRail {
+                visible: !root.covered;
                 x: parent.width - self.width - 16px;
                 y: 16px;
                 value <=> root.panel;
@@ -500,6 +503,7 @@ export component MainWindow inherits Window {
             Springy {
                 x: parent.width - self.width - 72px - root.dock-gap;
                 y: tools.y + (root.tool == "draw" ? 200px : 168px);
+                visible: !root.covered;
                 width: options.preferred-width;
                 height: 44px;
                 dx: 16px;
@@ -547,6 +551,7 @@ export component MainWindow inherits Window {
                 x: parent.width - self.width - 72px - root.dock-gap;
                 y: tools.y + 116px;
                 width: root.swatches.length * 24px + (root.swatches.length - 1) * 8px + 20px;
+                visible: !root.covered;
                 height: 44px;
                 dx: 16px;
                 dy: 0px;
@@ -576,6 +581,7 @@ export component MainWindow inherits Window {
                 x: parent.width - self.width - 72px - root.dock-gap;
                 y: tools.y + 116px;
                 width: root.ink-swatches.length * 24px + (root.ink-swatches.length - 1) * 8px + 20px;
+                visible: !root.covered;
                 height: 76px;
                 dx: 16px;
                 dy: 0px;
@@ -620,6 +626,7 @@ export component MainWindow inherits Window {
                 }
             }
             drawer := Drawer {
+                visible: !root.covered;
                 x: parent.width - self.width - 48px;
                 y: 0px;
                 width: Theme.panel-width + 48px;
@@ -712,7 +719,7 @@ export component MainWindow inherits Window {
                     }
                 }
             }
-            if root.ocr-mode != "" && root.has-doc: OcrBanner {
+            if root.ocr-mode != "" && root.has-doc && !root.covered: OcrBanner {
                 x: 16px;
                 y: 16px;
                 mode: root.ocr-mode;
@@ -737,7 +744,7 @@ export component MainWindow inherits Window {
                 }
             }
             pill := StatusPill {
-                visible: root.has-doc;
+                visible: root.has-doc && !root.covered;
                 x: (parent.width - self.width) / 2;
                 y: parent.height - self.height - 16px + self.offset;
                 scroll-y: root.scroll-y;

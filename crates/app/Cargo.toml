@@ -13,7 +13,7 @@ pdfops = { version = "0.1.0", path = "../pdfops" }
 rfd = "0.18.0"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
-slint = { version = "1.19.1", features = ["unstable-winit-030", "raw-window-handle-06"] }
+slint = { version = "1.19.1", features = ["unstable-winit-030", "raw-window-handle-06", "renderer-femtovg-wgpu"] }
 tiny-skia = "0.12.0"
 
 [build-dependencies]
