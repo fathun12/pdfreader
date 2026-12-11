@@ -1,5 +1,5 @@
-// Panel yang tumbuh dari tepi atas, meniru kapsul alat: buka melampaui lalu kembali,
-// tutup memanjang sedikit lalu menguncup melewati batas.
+// Panel yang dibuka dari tepi atas seperti kapsul alat: cangkang memanjang, isi tetap setinggi penuh
+// dan terungkap oleh klip. Buka melampaui lalu kembali, tutup memanjang sedikit lalu menguncup melewati batas.
 export component Drawer inherits Rectangle {
     in property <bool> open;
 
@@ -36,7 +36,7 @@ export component Drawer inherits Rectangle {
             x: 0px;
             y: 0px;
             width: parent.width;
-            height: parent.height;
+            height: clamp(root.reveal, root.height, root.height + 14px);
 
             @children
         }
