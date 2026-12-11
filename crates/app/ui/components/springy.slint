@@ -1,4 +1,5 @@
-// Pembungkus panel dan popover: masuk dengan pantulan, keluar menarik mundur sedikit lalu meluncur pergi.
+// Pembungkus panel dan popover: masuk meluncur lembut, keluar menarik mundur lalu hilang.
+// Tanpa nilai negatif atau pantulan pada panel, supaya tidak ada lompatan di tengah gerak.
 export component Springy inherits Rectangle {
     in property <bool> open;
     in property <length> dx: 0px;
@@ -13,14 +14,14 @@ export component Springy inherits Rectangle {
             p: 1;
             in {
                 animate p {
-                    duration: 460ms;
-                    easing: cubic-bezier(0.34, 1.56, 0.64, 1);
+                    duration: 280ms;
+                    easing: cubic-bezier(0.22, 1, 0.36, 1);
                 }
             }
             out {
                 animate p {
-                    duration: 320ms;
-                    easing: cubic-bezier(0.36, 0, 0.66, -0.56);
+                    duration: 220ms;
+                    easing: ease-in;
                 }
             }
         }
@@ -31,7 +32,7 @@ export component Springy inherits Rectangle {
         y: (1 - root.p) * root.dy;
         width: parent.width;
         height: parent.height;
-        opacity: clamp(root.p * 1.4, 0, 1);
+        opacity: root.p;
 
         @children
     }

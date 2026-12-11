@@ -15,6 +15,7 @@ import { SearchPanel, HitItem } from "views/search-panel.slint";
 import { Swatch, SwatchItem } from "components/swatch.slint";
 import { Popover } from "components/popover.slint";
 import { Springy } from "components/springy.slint";
+import { Drawer } from "components/drawer.slint";
 import { WidthChip } from "components/width-chip.slint";
 import { Chip } from "components/chip.slint";
 import { CommentsPanel, CommentItem } from "views/comments-panel.slint";
@@ -290,7 +291,7 @@ export component MainWindow inherits Window {
     }
 
     panel-timer := Timer {
-        interval: 520ms;
+        interval: 600ms;
         running: false;
         triggered => {
             self.running = false;
@@ -612,15 +613,16 @@ export component MainWindow inherits Window {
                     }
                 }
             }
-            Springy {
+            Drawer {
                 x: parent.width - self.width - Theme.control - 36px;
                 y: 16px;
                 width: Theme.panel-width;
-                height: max(parent.height - 84px, 120px);
-                dy: 24px;
+                height: root.live-panel == "settings" ? min(380px, max(parent.height - 84px, 120px)) : max(parent.height - 84px, 120px);
                 open: root.panel != "" && (root.has-doc || root.panel == "settings");
 
                 if root.live-panel == "thumbs" && root.has-doc: ThumbsPanel {
+                    x: 0px;
+                    y: 0px;
                     width: parent.width;
                     height: parent.height;
                     items: root.thumbs;
@@ -634,6 +636,8 @@ export component MainWindow inherits Window {
                     }
                 }
                 if root.live-panel == "outline" && root.has-doc: OutlinePanel {
+                    x: 0px;
+                    y: 0px;
                     width: parent.width;
                     height: parent.height;
                     items: root.outline;
@@ -642,6 +646,8 @@ export component MainWindow inherits Window {
                     }
                 }
                 if root.live-panel == "search" && root.has-doc: SearchPanel {
+                    x: 0px;
+                    y: 0px;
                     width: parent.width;
                     height: parent.height;
                     items: root.hits;
@@ -659,8 +665,10 @@ export component MainWindow inherits Window {
                     }
                 }
                 if root.live-panel == "settings": SettingsPanel {
+                    x: 0px;
+                    y: 0px;
                     width: parent.width;
-                    height: min(380px, parent.height);
+                    height: parent.height;
                     theme: root.theme-mode;
                     author <=> root.author;
                     default-ocr: root.default-ocr;
@@ -688,6 +696,8 @@ export component MainWindow inherits Window {
                     }
                 }
                 if root.live-panel == "comments" && root.has-doc: CommentsPanel {
+                    x: 0px;
+                    y: 0px;
                     width: parent.width;
                     height: parent.height;
                     items: root.comments;
