@@ -1,0 +1,52 @@
+import { Theme } from "../theme.slint";
+import { ThemeSetting } from "../settings/theme-setting.slint";
+import { BackgroundSetting } from "../settings/background-setting.slint";
+
+component GroupTitle inherits Text {
+    height: 28px;
+    font-size: 12px;
+    color: Theme.text-muted;
+    vertical-alignment: bottom;
+}
+
+export component SettingsPage inherits Rectangle {
+    Text {
+        x: 24px;
+        y: 20px;
+        width: parent.width - 48px;
+        height: 32px;
+        text: "Pengaturan";
+        vertical-alignment: center;
+        font-size: 20px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+
+    Flickable {
+        x: 0px;
+        y: 64px;
+        width: parent.width;
+        height: parent.height - 64px;
+        content-width: self.width;
+        content-height: list.preferred-height;
+
+        list := VerticalLayout {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            padding-left: 24px;
+            padding-right: 24px;
+            padding-bottom: 24px;
+            spacing: 12px;
+            alignment: start;
+
+            GroupTitle {
+                text: "Tampilan";
+            }
+
+            ThemeSetting { }
+
+            BackgroundSetting { }
+        }
+    }
+}

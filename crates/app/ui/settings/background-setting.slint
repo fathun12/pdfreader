@@ -1,0 +1,24 @@
+import { SettingRow } from "setting-row.slint";
+import { SettingsState } from "state.slint";
+import { Chip } from "../components/chip.slint";
+
+export component BackgroundSetting inherits SettingRow {
+    title: "Latar jendela";
+    about: "Blur menembus ke jendela di belakang. Solid memakai tampilan asli.";
+
+    Chip {
+        label: "Blur";
+        active: SettingsState.glass;
+        clicked => {
+            SettingsState.glass-picked(true);
+        }
+    }
+
+    Chip {
+        label: "Solid (asli)";
+        active: !SettingsState.glass;
+        clicked => {
+            SettingsState.glass-picked(false);
+        }
+    }
+}

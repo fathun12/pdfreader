@@ -1,8 +1,6 @@
 use std::path::PathBuf;
 
-use slint::ComponentHandle;
-
-use super::backdrop;
+use super::appearance;
 use crate::app::MainWindow;
 use crate::session::Session;
 use crate::settings::Settings;
@@ -15,7 +13,7 @@ pub fn start(window: &MainWindow, open: Option<PathBuf>) {
     window.invoke_apply_theme(settings.theme.into());
     window.set_author(settings.author.into());
     window.set_default_ocr(settings.ocr.into());
-    window.set_glass_pref(settings.glass);
+    appearance::show(window, settings.glass);
     window.set_color_index(index(settings.highlight));
     window.set_ink_index(index(settings.ink));
     window.set_width_index(index(settings.width));
@@ -26,13 +24,7 @@ pub fn wire(window: &MainWindow) {
     window.on_theme_changed(|mode| state::with(|s| s.set_theme(mode.as_str())));
     window.on_author_changed(|text| state::with(|s| s.set_author(text.as_str())));
     window.on_ocr_default_changed(|id| state::with(|s| s.set_ocr_default(id.as_str())));
-    let weak = window.as_weak();
-    window.on_glass_changed(move |on| {
-        state::with(|s| s.set_glass(on));
-        if let Some(window) = weak.upgrade() {
-            backdrop::set(&window, on);
-        }
-    });
+    appearance::wire(window);
 }
 
 /// Menulis pengaturan dan sesi yang berubah. `force` dipakai saat keluar.

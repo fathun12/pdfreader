@@ -1,0 +1,6 @@
+export global SettingsState {
+    in-out property <string> theme-mode: "system";
+    in-out property <bool> glass: true;
+    callback theme-picked(string);
+    callback glass-picked(bool);
+}

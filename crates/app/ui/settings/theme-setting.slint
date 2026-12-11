@@ -1,0 +1,32 @@
+import { SettingRow } from "setting-row.slint";
+import { SettingsState } from "state.slint";
+import { Chip } from "../components/chip.slint";
+
+export component ThemeSetting inherits SettingRow {
+    title: "Tema";
+    about: "Terang, gelap, atau mengikuti Windows.";
+
+    Chip {
+        label: "Sistem";
+        active: SettingsState.theme-mode == "system";
+        clicked => {
+            SettingsState.theme-picked("system");
+        }
+    }
+
+    Chip {
+        label: "Terang";
+        active: SettingsState.theme-mode == "light";
+        clicked => {
+            SettingsState.theme-picked("light");
+        }
+    }
+
+    Chip {
+        label: "Gelap";
+        active: SettingsState.theme-mode == "dark";
+        clicked => {
+            SettingsState.theme-picked("dark");
+        }
+    }
+}

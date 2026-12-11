@@ -19,3 +19,5 @@ pub mod tabs;
 pub mod tools;
 
 pub mod backdrop;
+
+pub mod appearance;

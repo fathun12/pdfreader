@@ -1,5 +1,6 @@
 import { Palette } from "std-widgets.slint";
 import { Theme } from "theme.slint";
+import { SettingsState } from "settings/state.slint";
 import { ToastHost, ToastState } from "components/toast.slint";
 import { Tooltip, TipState } from "components/tooltip.slint";
 import { TopBar } from "views/top-bar.slint";
@@ -27,7 +28,7 @@ import { MergeView, MergeRow, MergeInfo } from "views/merge-view.slint";
 import { SplitView, SplitInfo } from "views/split-view.slint";
 import { PaletteView, PaletteRow } from "views/palette-view.slint";
 
-export { Theme, ToastState, PageItem, BadgeItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, HomeRow, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo, PaletteRow }
+export { Theme, SettingsState, ToastState, PageItem, BadgeItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, HomeRow, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo, PaletteRow }
 
 export component MainWindow inherits Window {
     callback open-file();
@@ -184,14 +185,13 @@ export component MainWindow inherits Window {
     in-out property <string> default-ocr: "latin";
     callback theme-changed(string);
     callback dark-changed(bool);
-    callback glass-changed(bool);
-    in-out property <bool> glass-pref: true;
     property <bool> is-dark: Theme.dark;
     callback author-changed(string);
     callback ocr-default-changed(string);
 
     public function apply-theme(mode: string) {
         root.theme-mode = mode;
+        SettingsState.theme-mode = mode;
         Theme.dark = mode == "dark" || (mode == "system" && Palette.color-scheme == ColorScheme.dark);
     }
 
@@ -848,7 +848,6 @@ export component MainWindow inherits Window {
                 height: parent.height;
                 rows: root.home-rows;
                 loading: root.home-loading;
-                glass: root.glass-pref;
                 error: root.error;
                 section <=> root.home-section;
                 open-file => {
@@ -865,10 +864,6 @@ export component MainWindow inherits Window {
                 }
                 tool-open(id) => {
                     root.show-tool(id);
-                }
-                glass-picked(on) => {
-                    root.glass-pref = on;
-                    root.glass-changed(on);
                 }
             }
             if root.tool-page != "": ToolStart {

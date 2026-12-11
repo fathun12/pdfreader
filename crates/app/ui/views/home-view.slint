@@ -5,8 +5,7 @@ import { IconButton } from "../components/icon-button.slint";
 import { ScrollBar } from "../components/scrollbar.slint";
 import { SideItem } from "../components/side-item.slint";
 import { ToolCard } from "../components/tool-card.slint";
-import { Springy } from "../components/springy.slint";
-import { Popover } from "../components/popover.slint";
+import { SettingsPage } from "settings-page.slint";
 
 export struct HomeRow {
     name: string,
@@ -33,14 +32,12 @@ export component HomeView inherits Rectangle {
     callback star-row(int);
     callback refresh(bool);
     callback tool-open(string);
-    callback glass-picked(bool);
-    in property <bool> glass;
-    property <bool> menu-open: false;
 
     property <length> pad: 24px;
     property <length> gap: 12px;
     property <length> card-h: 112px;
     property <length> row-h: 48px;
+    property <bool> settings-on: root.section == "settings";
     property <bool> tools-on: root.section == "recent";
     property <int> cols: max(1, min(ToolInfo.all.length, floor((m.width - 2 * root.pad + root.gap) / (190px + root.gap))));
     property <int> tool-rows: ceil(ToolInfo.all.length / root.cols);
@@ -127,6 +124,18 @@ export component HomeView inherits Rectangle {
                     }
                 }
             }
+
+            SideItem {
+                x: 12px;
+                y: parent.height - self.height - 12px;
+                width: parent.width - 24px;
+                icon: Icons.gear;
+                label: "Pengaturan";
+                active: root.settings-on;
+                clicked => {
+                    root.pick("settings");
+                }
+            }
         }
 
         m := Rectangle {
@@ -137,6 +146,7 @@ export component HomeView inherits Rectangle {
                 y: 0px;
                 width: parent.width;
                 height: parent.height;
+                visible: !root.settings-on;
                 content-width: self.width;
                 content-height: root.list-y + max(root.rows.length, 1) * root.row-h + 24px;
 
@@ -344,7 +354,7 @@ export component HomeView inherits Rectangle {
                 }
             }
 
-            ScrollBar {
+            if !root.settings-on: ScrollBar {
                 vertical: true;
                 x: parent.width - self.width;
                 y: 0px;
@@ -357,67 +367,13 @@ export component HomeView inherits Rectangle {
                     flick.content-y = -value;
                 }
             }
-        }
-    }
 
-    if root.menu-open: TouchArea {
-        x: 0px;
-        y: 0px;
-        width: root.width;
-        height: root.height;
-        clicked => {
-            root.menu-open = false;
-        }
-    }
-
-    Springy {
-        x: 12px;
-        y: root.height - Theme.control - 12px - self.height - 8px;
-        width: 208px;
-        height: 90px;
-        dx: 0px;
-        dy: 12px;
-        open: root.menu-open;
-
-        Popover {
-            width: parent.width;
-            height: parent.height;
-
-            VerticalLayout {
-                padding: 6px;
-                spacing: 2px;
-
-                SideItem {
-                    icon: Icons.blur;
-                    label: "Blur";
-                    active: root.glass;
-                    clicked => {
-                        root.menu-open = false;
-                        root.glass-picked(true);
-                    }
-                }
-
-                SideItem {
-                    icon: Icons.solid;
-                    label: "Solid (asli)";
-                    active: !root.glass;
-                    clicked => {
-                        root.menu-open = false;
-                        root.glass-picked(false);
-                    }
-                }
+            if root.settings-on: SettingsPage {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
             }
-        }
-    }
-
-    IconButton {
-        x: 12px;
-        y: root.height - self.height - 12px;
-        icon: Icons.gear;
-        tip: "Tampilan";
-        active: root.menu-open;
-        clicked => {
-            root.menu-open = !root.menu-open;
         }
     }
 }
