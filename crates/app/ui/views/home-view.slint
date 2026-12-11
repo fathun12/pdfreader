@@ -5,6 +5,8 @@ import { IconButton } from "../components/icon-button.slint";
 import { ScrollBar } from "../components/scrollbar.slint";
 import { SideItem } from "../components/side-item.slint";
 import { ToolCard } from "../components/tool-card.slint";
+import { Springy } from "../components/springy.slint";
+import { Popover } from "../components/popover.slint";
 
 export struct HomeRow {
     name: string,
@@ -31,6 +33,9 @@ export component HomeView inherits Rectangle {
     callback star-row(int);
     callback refresh(bool);
     callback tool-open(string);
+    callback glass-picked(bool);
+    in property <bool> glass;
+    property <bool> menu-open: false;
 
     property <length> pad: 24px;
     property <length> gap: 12px;
@@ -352,6 +357,67 @@ export component HomeView inherits Rectangle {
                     flick.content-y = -value;
                 }
             }
+        }
+    }
+
+    if root.menu-open: TouchArea {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        clicked => {
+            root.menu-open = false;
+        }
+    }
+
+    Springy {
+        x: 12px;
+        y: root.height - Theme.control - 12px - self.height - 8px;
+        width: 208px;
+        height: 90px;
+        dx: 0px;
+        dy: 12px;
+        open: root.menu-open;
+
+        Popover {
+            width: parent.width;
+            height: parent.height;
+
+            VerticalLayout {
+                padding: 6px;
+                spacing: 2px;
+
+                SideItem {
+                    icon: Icons.blur;
+                    label: "Blur";
+                    active: root.glass;
+                    clicked => {
+                        root.menu-open = false;
+                        root.glass-picked(true);
+                    }
+                }
+
+                SideItem {
+                    icon: Icons.solid;
+                    label: "Solid (asli)";
+                    active: !root.glass;
+                    clicked => {
+                        root.menu-open = false;
+                        root.glass-picked(false);
+                    }
+                }
+            }
+        }
+    }
+
+    IconButton {
+        x: 12px;
+        y: root.height - self.height - 12px;
+        icon: Icons.gear;
+        tip: "Tampilan";
+        active: root.menu-open;
+        clicked => {
+            root.menu-open = !root.menu-open;
         }
     }
 }

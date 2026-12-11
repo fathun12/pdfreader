@@ -17,6 +17,8 @@ pub struct Settings {
     pub width: usize,
     /// Bahasa OCR yang disorot di banner: "latin" atau "arabic".
     pub ocr: String,
+    /// Latar blur (akrilik Windows); false = solid.
+    pub glass: bool,
 }
 
 impl Default for Settings {
@@ -28,6 +30,7 @@ impl Default for Settings {
             ink: draw::DEFAULT_COLOR,
             width: draw::DEFAULT_WIDTH,
             ocr: "latin".into(),
+            glass: true,
         }
     }
 }

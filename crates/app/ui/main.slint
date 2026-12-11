@@ -184,6 +184,8 @@ export component MainWindow inherits Window {
     in-out property <string> default-ocr: "latin";
     callback theme-changed(string);
     callback dark-changed(bool);
+    callback glass-changed(bool);
+    in-out property <bool> glass-pref: true;
     property <bool> is-dark: Theme.dark;
     callback author-changed(string);
     callback ocr-default-changed(string);
@@ -846,6 +848,7 @@ export component MainWindow inherits Window {
                 height: parent.height;
                 rows: root.home-rows;
                 loading: root.home-loading;
+                glass: root.glass-pref;
                 error: root.error;
                 section <=> root.home-section;
                 open-file => {
@@ -862,6 +865,10 @@ export component MainWindow inherits Window {
                 }
                 tool-open(id) => {
                     root.show-tool(id);
+                }
+                glass-picked(on) => {
+                    root.glass-pref = on;
+                    root.glass-changed(on);
                 }
             }
             if root.tool-page != "": ToolStart {

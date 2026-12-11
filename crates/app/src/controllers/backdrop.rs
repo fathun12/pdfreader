@@ -11,6 +11,7 @@ use slint::{ComponentHandle, Timer, Weak};
 
 use super::dialog::toast::{self, Kind};
 use crate::app::{MainWindow, Theme};
+use crate::state;
 
 const ATTR_DARK: u32 = 20;
 const ATTR_BACKDROP: u32 = 38;
@@ -20,6 +21,7 @@ const VALUE_SIZE: u32 = 4;
 
 const RETRY: Duration = Duration::from_millis(50);
 const RETRIES: u32 = 60;
+const RELEASE_DELAY: Duration = Duration::from_millis(120);
 const UNAVAILABLE: &str = "Efek kaca tidak tersedia di Windows ini, memakai tampilan solid";
 
 #[repr(C)]
@@ -47,7 +49,27 @@ pub fn wire(window: &MainWindow) {
             set_attribute(hwnd, ATTR_DARK, i32::from(dark));
         }
     });
-    engage_soon(window.as_weak(), RETRIES);
+    if state::with(|s| s.settings().glass) {
+        engage_soon(window.as_weak(), RETRIES);
+    }
+}
+
+/// Pilihan di Beranda: kaca menyala atau kembali solid, tanpa restart.
+pub fn set(window: &MainWindow, on: bool) {
+    if on {
+        engage_soon(window.as_weak(), RETRIES);
+        return;
+    }
+    window.global::<Theme>().set_glass(false);
+    let Some(hwnd) = hwnd_of(window) else { return };
+    // Tema solid digambar dulu, backdrop dilepas sesudahnya supaya tidak berkedip hitam.
+    let weak = window.as_weak();
+    Timer::single_shot(RELEASE_DELAY, move || {
+        let Some(window) = weak.upgrade() else { return };
+        if !window.global::<Theme>().get_glass() {
+            release(hwnd);
+        }
+    });
 }
 
 // Jendela winit baru ada setelah window.run() mulai, jadi dicoba berkala sampai HWND tersedia.
@@ -98,6 +120,18 @@ fn engage(hwnd: isize, dark: bool) -> bool {
     }
     set_attribute(hwnd, ATTR_DARK, i32::from(dark));
     true
+}
+
+fn release(hwnd: isize) {
+    let margins = Margins {
+        left: 0,
+        right: 0,
+        top: 0,
+        bottom: 0,
+    };
+    // SAFETY: hwnd milik jendela ini dan margins hidup selama pemanggilan.
+    unsafe { DwmExtendFrameIntoClientArea(hwnd, &margins) };
+    set_attribute(hwnd, ATTR_BACKDROP, BACKDROP_NONE);
 }
 
 fn set_attribute(hwnd: isize, attribute: u32, value: i32) -> i32 {

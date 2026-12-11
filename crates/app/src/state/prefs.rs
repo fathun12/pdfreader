@@ -69,6 +69,10 @@ impl State {
         self.tweak(|s| s.ocr = id);
     }
 
+    pub fn set_glass(&mut self, on: bool) {
+        self.tweak(|s| s.glass = on);
+    }
+
     pub(super) fn tweak(&mut self, change: impl FnOnce(&mut Settings)) {
         change(&mut self.prefs.settings);
         self.prefs.settings_dirty = true;
