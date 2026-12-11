@@ -1,6 +1,7 @@
 mod annots;
 mod badges;
 mod compress;
+mod conversion;
 mod hits;
 mod home;
 mod ink;
@@ -18,6 +19,7 @@ mod strips;
 mod tabs;
 mod undo;
 
+pub use conversion::ConvertJob;
 pub use home::{documents, stat, Item, Section};
 pub use merge::MergeJob;
 pub use organize::Apply;

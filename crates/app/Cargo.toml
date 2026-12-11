@@ -6,6 +6,7 @@ edition.workspace = true
 [dependencies]
 annot = { version = "0.1.0", path = "../annot" }
 arboard = { version = "3.7.0", default-features = false }
+convert = { version = "0.1.0", path = "../convert" }
 engine = { version = "0.1.0", path = "../engine" }
 ocr = { version = "0.1.0", path = "../ocr" }
 pdfops = { version = "0.1.0", path = "../pdfops" }

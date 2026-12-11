@@ -28,6 +28,11 @@ enum Command {
         width: u32,
         reply: Sender<Option<(PageBitmap, f32)>>,
     },
+    ReadText {
+        path: PathBuf,
+        page: i32,
+        reply: Sender<Option<PageText>>,
+    },
 }
 
 pub enum Event {
@@ -151,6 +156,19 @@ impl Worker {
         self.tx.send(command).ok()?;
         answer.recv().ok()?
     }
+
+    /// Teks satu halaman (dari 0) dan menunggu hasilnya (memblokir pemanggil).
+    /// None bila yang terbuka bukan `path` atau halaman gagal dibaca.
+    pub fn read_text(&self, path: &Path, page: i32) -> Option<PageText> {
+        let (reply, answer) = channel();
+        let command = Command::ReadText {
+            path: path.to_path_buf(),
+            page,
+            reply,
+        };
+        self.tx.send(command).ok()?;
+        answer.recv().ok()?
+    }
 }
 
 // Perintah selalu didahulukan. Saat antrean perintah kosong, dikerjakan satu
@@ -216,6 +234,13 @@ fn run(rx: &Receiver<Command>, emit: &dyn Fn(Event)) {
                     .filter(|_| loaded.as_ref() == Some(&path))
                     .and_then(|d| d.render_scan(page, width).ok());
                 let _ = reply.send(shot);
+            }
+            Command::ReadText { path, page, reply } => {
+                let text = doc
+                    .as_ref()
+                    .filter(|_| loaded.as_ref() == Some(&path))
+                    .and_then(|d| d.page_text(page).ok());
+                let _ = reply.send(text);
             }
             Command::Text(page) => {
                 if let Some(text) = doc.as_ref().and_then(|d| d.page_text(page).ok()) {

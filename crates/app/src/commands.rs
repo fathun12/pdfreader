@@ -1,6 +1,7 @@
 use crate::app::{apply, MainWindow, PaletteRow};
-use crate::controllers::{compress, searchable, tabs};
+use crate::controllers::{compress, conversion, searchable, tabs};
 use crate::state::{self, State};
+use convert::Format;
 
 #[derive(Clone, Copy)]
 pub enum Command {
@@ -18,6 +19,7 @@ pub enum Command {
     Split,
     Compress,
     Searchable,
+    Convert(Format),
     Theme,
 }
 
@@ -101,6 +103,36 @@ const ALL: &[Entry] = &[
         "",
         Command::Searchable,
     ),
+    entry(
+        "convert-docx",
+        "Konversi ke Word (.docx)",
+        "",
+        Command::Convert(Format::Docx),
+    ),
+    entry(
+        "convert-pptx",
+        "Konversi ke PowerPoint (.pptx)",
+        "",
+        Command::Convert(Format::Pptx),
+    ),
+    entry(
+        "convert-xlsx",
+        "Konversi ke Excel (.xlsx)",
+        "",
+        Command::Convert(Format::Xlsx),
+    ),
+    entry(
+        "convert-jpeg",
+        "Konversi ke JPEG (satu file per halaman)",
+        "",
+        Command::Convert(Format::Jpeg),
+    ),
+    entry(
+        "convert-rtf",
+        "Konversi ke RTF",
+        "",
+        Command::Convert(Format::Rtf),
+    ),
 ];
 
 /// Perintah yang namanya memuat semua kata di `query`.
@@ -140,6 +172,7 @@ pub fn run(window: &MainWindow, command: Command) {
         Command::Split => window.invoke_split(),
         Command::Compress => compress::start(window),
         Command::Searchable => searchable::start(window),
+        Command::Convert(format) => conversion::start(window, format),
         Command::Theme => window.invoke_toggle_theme(),
     }
     // Mode layar penuh dan kolom cari mengatur fokusnya sendiri.
