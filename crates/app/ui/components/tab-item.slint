@@ -16,7 +16,7 @@ export component TabItem inherits Rectangle {
 
     height: 32px;
     border-radius: Theme.radius-md;
-    background: root.active ? Theme.accent-soft : body.has-hover ? Theme.hover : transparent;
+    background: root.active ? Theme.accent-soft : body.pressed ? Theme.line : body.has-hover ? Theme.hover : transparent;
     animate background {
         duration: Theme.dur-fast;
         easing: ease-out;

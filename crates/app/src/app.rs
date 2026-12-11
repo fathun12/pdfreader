@@ -5,7 +5,7 @@ use slint::ComponentHandle;
 
 use crate::controllers::{
     annotation, compress, dialog, dropped, home, merge, ocr as scan_ui, organize, palette, search,
-    selection, settings as prefs_ui, split, tabs,
+    selection, settings as prefs_ui, split, tabs, tools,
 };
 use crate::state::{self, Update, View};
 use crate::{autosave, shortcuts};
@@ -105,6 +105,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     palette::wire(&window);
     crate::controllers::autoscroll::wire(&window);
     dropped::wire(&window);
+    tools::wire(&window);
     home::wire(&window);
     prefs_ui::wire(&window);
     persist::wire(&window);
@@ -150,7 +151,8 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
             window.set_home_open(false);
             apply(&window, &update);
             search::sync(&window);
-            persist::load(&window, path);
+            persist::load(&window, path.clone());
+            tools::resume(&window, &path);
         }
         Event::Rendered {
             page,
@@ -188,6 +190,7 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
         }
         Event::PageFailed { .. } => {}
         Event::OpenFailed { path, message } => {
+            tools::forget();
             let (update, more) = state::with(|s| s.open_failed(&path));
             let message = format!("{}: {message}", file_name(&path));
             if more {

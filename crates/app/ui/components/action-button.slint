@@ -1,0 +1,66 @@
+import { Theme } from "../theme.slint";
+
+export component ActionButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> primary;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    property <color> ink: root.primary ? (Theme.dark ? #15161a : #ffffff) : Theme.text;
+
+    width: row.preferred-width + 36px;
+    height: 40px;
+    opacity: root.enabled ? 1 : 0.4;
+
+    face := Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: 20px;
+        border-width: root.primary ? 0px : 1px;
+        border-color: Theme.line;
+        background: root.primary ? (area.has-hover && root.enabled ? Theme.accent.brighter(0.12) : Theme.accent) : (area.has-hover && root.enabled ? Theme.hover : Theme.surface);
+        transform-scale: area.pressed && root.enabled ? 0.94 : 1.0;
+        animate background {
+            duration: Theme.dur-fast;
+            easing: ease-out;
+        }
+        animate transform-scale {
+            duration: 240ms;
+            easing: cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        row := HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+
+            VerticalLayout {
+                alignment: center;
+
+                Image {
+                    source: root.icon;
+                    width: 18px;
+                    height: 18px;
+                    colorize: root.ink;
+                }
+            }
+
+            Text {
+                text: root.label;
+                vertical-alignment: center;
+                font-size: 13px;
+                font-weight: 600;
+                color: root.ink;
+            }
+        }
+    }
+
+    area := TouchArea {
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+}

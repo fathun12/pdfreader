@@ -43,7 +43,7 @@ fn toggle(weak: &Weak<MainWindow>) {
     if state::with(|s| s.merging()) {
         run(weak, State::merge_close);
     } else {
-        run(weak, State::merge_open);
+        run(weak, |s| s.merge_open(true));
     }
 }
 
@@ -70,7 +70,7 @@ fn add(weak: &Weak<MainWindow>) {
     );
 }
 
-fn count(weak: Weak<MainWindow>, paths: Vec<PathBuf>) {
+pub fn count(weak: Weak<MainWindow>, paths: Vec<PathBuf>) {
     thread::spawn(move || {
         let counted: Vec<(PathBuf, Result<usize, String>)> = paths
             .into_iter()

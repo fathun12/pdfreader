@@ -1,0 +1,37 @@
+import { Icons } from "icons.slint";
+
+export struct ToolMeta {
+    id: string,
+    title: string,
+    headline: string,
+    about: string,
+    note: string,
+    icon: image,
+}
+
+export struct FormatMeta {
+    id: string,
+    name: string,
+    ext: string,
+    note: string,
+}
+
+export global ToolInfo {
+    out property <[ToolMeta]> all: [
+        { id: "organize", title: "Atur halaman", headline: "Atur ulang halaman PDF", about: "Urutkan, putar, hapus, dan sisipkan halaman.", note: "Perubahan baru ditulis ke file setelah kamu menekan Terapkan.", icon: Icons.organize },
+        { id: "merge", title: "Gabung file", headline: "Gabungkan beberapa file menjadi satu PDF", about: "Pilih beberapa PDF, atur urutan dan rentang halamannya.", note: "Rentang halaman tiap file diatur di langkah berikutnya.", icon: Icons.merge },
+        { id: "split", title: "Pecah PDF", headline: "Pecah PDF menjadi beberapa file", about: "Per rentang, per jumlah halaman, atau per bookmark.", note: "Hasil ditulis ke folder pilihanmu. File asli tidak diubah.", icon: Icons.split },
+        { id: "extract", title: "Ekstrak halaman", headline: "Ekstrak halaman menjadi file baru", about: "Ambil halaman tertentu menjadi satu PDF baru.", note: "Hasil menjadi file baru. File asli tidak diubah.", icon: Icons.extract },
+        { id: "convert", title: "Konversi PDF", headline: "Konversi PDF ke format lain", about: "Ubah PDF ke Word, PowerPoint, Excel, JPEG, atau RTF.", note: "", icon: Icons.convert },
+        { id: "compress", title: "Kompres PDF", headline: "Perkecil ukuran PDF", about: "Padatkan file, hasilnya ditawarkan sebelum menimpa.", note: "File asli baru ditimpa setelah kamu menyetujui hasilnya.", icon: Icons.compress },
+        { id: "searchable", title: "PDF dapat dicari", headline: "Buat PDF yang teksnya bisa dicari", about: "Simpan PDF scan dengan lapisan teks dari OCR.", note: "PDF scan perlu di-OCR dulu lewat banner di atas halaman.", icon: Icons.scan },
+    ];
+
+    out property <[FormatMeta]> formats: [
+        { id: "docx", name: "Microsoft Word", ext: "DOCX", note: "Paragraf disusun ulang dari teks. Tabel dan gambar tidak ikut." },
+        { id: "pptx", name: "Microsoft PowerPoint", ext: "PPTX", note: "Satu slide per halaman berisi gambar halaman. Teks tidak bisa diedit, anotasi tidak ikut." },
+        { id: "xlsx", name: "Microsoft Excel", ext: "XLSX", note: "Kolom ditebak dari posisi teks. Angka tersimpan sebagai teks." },
+        { id: "jpeg", name: "Gambar", ext: "JPEG", note: "Satu file JPEG per halaman di folder pilihanmu. Anotasi tidak ikut." },
+        { id: "rtf", name: "Format lain", ext: "RTF", note: "Hanya teks, termasuk Arab (kanan ke kiri)." },
+    ];
+}

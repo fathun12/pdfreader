@@ -11,20 +11,30 @@ export component IconButton inherits Rectangle {
 
     width: Theme.control;
     height: Theme.control;
-    border-radius: Theme.radius-md;
-    background: active ? Theme.accent-soft : area.has-hover ? Theme.hover : transparent;
-    animate background {
-        duration: Theme.dur-fast;
-        easing: ease-out;
-    }
 
-    Image {
-        source: root.icon;
-        width: 18px;
-        height: 18px;
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        colorize: root.active ? Theme.accent : Theme.text;
+    face := Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: Theme.radius-md;
+        background: root.active ? Theme.accent-soft : area.pressed ? Theme.line : area.has-hover ? Theme.hover : transparent;
+        transform-scale: area.pressed ? 0.86 : 1.0;
+        animate background {
+            duration: Theme.dur-fast;
+            easing: ease-out;
+        }
+        animate transform-scale {
+            duration: 240ms;
+            easing: cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        Image {
+            source: root.icon;
+            width: 18px;
+            height: 18px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            colorize: root.active ? Theme.accent : Theme.text;
+        }
     }
 
     area := TouchArea {

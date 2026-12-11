@@ -35,12 +35,13 @@ impl State {
     }
 
     /// Dokumen yang sedang terbuka menjadi item pertama.
-    pub fn merge_open(&mut self) -> Update {
+    pub fn merge_open(&mut self, with_current: bool) -> Update {
         if self.locked() {
             return self.steady();
         }
         let mut merger = Merger::default();
-        if let (Some(path), false) = (self.path.clone(), self.sizes.is_empty()) {
+        if let (true, Some(path), false) = (with_current, self.path.clone(), self.sizes.is_empty())
+        {
             merger.add(path, self.sizes.len());
         }
         self.merger = Some(merger);

@@ -5,7 +5,8 @@ import { IconButton } from "icon-button.slint";
 import { TipState } from "tooltip.slint";
 import { Pill } from "pill.slint";
 
-// Kapsul ikon yang bisa dilipat: tertutup berupa persegi bulat, terbuka memanjang ke bawah dengan pantulan.
+// Kapsul ikon yang bisa dilipat. Membuka: memanjang melampaui lalu kembali.
+// Menutup: memanjang sedikit dulu, menguncup melewati batas, dan tombol utama ikut menyusut.
 export component IconStrip inherits Pill {
     in property <[NavItem]> items;
     in property <string> tip-side: "left";
@@ -17,11 +18,25 @@ export component IconStrip inherits Pill {
     callback picked(string);
 
     property <length> step: Theme.control + 2px;
-    property <length> reveal: root.open ? root.items.length * root.step : 0px;
-    animate reveal {
-        duration: Theme.dur-slow;
-        easing: cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
+    property <length> reveal: 0px;
+
+    states [
+        expanded when root.open: {
+            reveal: root.items.length * root.step;
+            in {
+                animate reveal {
+                    duration: 520ms;
+                    easing: cubic-bezier(0.34, 1.56, 0.64, 1);
+                }
+            }
+            out {
+                animate reveal {
+                    duration: 560ms;
+                    easing: cubic-bezier(0.68, -0.6, 0.32, 1.6);
+                }
+            }
+        }
+    ]
 
     width: Theme.control + 12px;
     height: Theme.control + 12px + max(root.reveal, 0px);
@@ -38,6 +53,7 @@ export component IconStrip inherits Pill {
             tip: root.open ? "Ciutkan" : root.label;
             tip-side: root.tip-side;
             active: root.open;
+            transform-scale: 1.0 + min(root.reveal / 1px, 0) / 320;
             clicked => {
                 TipState.shown = false;
                 root.open = !root.open;

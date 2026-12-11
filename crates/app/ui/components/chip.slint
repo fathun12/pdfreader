@@ -7,17 +7,31 @@ export component Chip inherits Rectangle {
 
     width: caption.preferred-width + 20px;
     height: 28px;
-    border-radius: Theme.radius-sm;
-    border-width: 1px;
-    border-color: root.active ? Theme.accent : Theme.line;
-    background: root.active ? Theme.accent-soft : area.has-hover ? Theme.hover : transparent;
 
-    caption := Text {
-        x: 10px;
-        y: 6px;
-        text: root.label;
-        font-size: 12px;
-        color: root.active ? Theme.accent : Theme.text;
+    face := Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: Theme.radius-sm;
+        border-width: 1px;
+        border-color: root.active ? Theme.accent : Theme.line;
+        background: root.active ? Theme.accent-soft : area.pressed ? Theme.line : area.has-hover ? Theme.hover : transparent;
+        transform-scale: area.pressed ? 0.92 : 1.0;
+        animate background {
+            duration: Theme.dur-fast;
+            easing: ease-out;
+        }
+        animate transform-scale {
+            duration: 220ms;
+            easing: cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        caption := Text {
+            x: 10px;
+            y: 6px;
+            text: root.label;
+            font-size: 12px;
+            color: root.active ? Theme.accent : Theme.text;
+        }
     }
 
     area := TouchArea {

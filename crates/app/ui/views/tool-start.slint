@@ -1,0 +1,383 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { ToolInfo } from "../tools.slint";
+import { ActionButton } from "../components/action-button.slint";
+import { DropZone } from "../components/drop-zone.slint";
+
+component FormatRow inherits Rectangle {
+    in property <string> name;
+    in property <string> ext;
+    in property <bool> active;
+    callback clicked();
+
+    height: 44px;
+
+    face := Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: Theme.radius-md;
+        border-width: 1px;
+        border-color: root.active ? Theme.accent : Theme.line;
+        background: root.active ? Theme.accent-soft : area.has-hover ? Theme.hover : transparent;
+        transform-scale: area.pressed ? 0.97 : 1.0;
+        animate background {
+            duration: Theme.dur-fast;
+        }
+        animate transform-scale {
+            duration: 220ms;
+            easing: cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        Rectangle {
+            x: 14px;
+            y: (parent.height - self.height) / 2;
+            width: 16px;
+            height: 16px;
+            border-radius: 8px;
+            border-width: 2px;
+            border-color: root.active ? Theme.accent : Theme.text-muted;
+
+            if root.active: Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background: Theme.accent;
+            }
+        }
+
+        Text {
+            x: 42px;
+            width: parent.width - 100px;
+            height: parent.height;
+            text: root.name;
+            overflow: elide;
+            vertical-alignment: center;
+            font-size: 13px;
+            color: root.active ? Theme.accent : Theme.text;
+        }
+
+        Text {
+            x: parent.width - 58px;
+            width: 46px;
+            height: parent.height;
+            text: root.ext;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            font-size: 11px;
+            color: Theme.text-muted;
+        }
+    }
+
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// Halaman awal tiap alat: pilih file dulu, baru alatnya berjalan.
+export component ToolStart inherits Rectangle {
+    in property <string> tool;
+    in property <bool> has-doc;
+    in property <string> doc-name;
+    in property <bool> drop-hover;
+    in-out property <string> fmt: "docx";
+    callback go(string, bool);
+    callback closed();
+
+    property <bool> convert: root.tool == "convert";
+    property <bool> merge: root.tool == "merge";
+    property <length> side: root.convert ? 288px : 0px;
+    property <length> zone-w: min(root.width - root.side - 48px, 560px);
+    property <length> zone-x: root.side + (root.width - root.side - root.zone-w) / 2;
+    property <length> zone-y: root.merge ? 252px : 176px;
+    property <string> target: root.convert ? "convert-" + root.fmt : root.tool;
+
+    background: Theme.bg;
+    clip: true;
+
+    init => {
+        keys.focus();
+    }
+
+    TouchArea { }
+
+    keys := FocusScope {
+        width: parent.width;
+        height: parent.height;
+
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.closed();
+                return EventResult.accept;
+            }
+            EventResult.reject
+        }
+
+        Rectangle {
+            width: parent.width;
+            height: 64px;
+            background: Theme.surface;
+
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.line;
+            }
+        }
+
+        for t in ToolInfo.all: Rectangle {
+            visible: t.id == root.tool;
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+
+            Text {
+                x: 24px;
+                y: 0px;
+                width: parent.width - 200px;
+                height: 64px;
+                text: t.title;
+                vertical-alignment: center;
+                font-size: 18px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+
+            Text {
+                x: root.side + 24px;
+                y: 88px;
+                width: parent.width - root.side - 48px;
+                height: 32px;
+                text: t.headline;
+                horizontal-alignment: center;
+                overflow: elide;
+                font-size: 24px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+
+            Text {
+                x: root.zone-x;
+                y: 128px;
+                width: root.zone-w;
+                height: 36px;
+                text: t.about;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                font-size: 13px;
+                color: Theme.text-muted;
+            }
+
+            Text {
+                x: root.zone-x;
+                y: root.zone-y + 252px;
+                width: root.zone-w;
+                height: 36px;
+                text: t.note;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                font-size: 12px;
+                color: Theme.text-muted;
+            }
+        }
+
+        ActionButton {
+            x: parent.width - self.width - 24px;
+            y: 12px;
+            icon: Icons.close;
+            label: "Tutup";
+            clicked => {
+                root.closed();
+            }
+        }
+
+        if root.convert: Rectangle {
+            x: 0px;
+            y: 64px;
+            width: root.side;
+            height: parent.height - 64px;
+            background: Theme.surface;
+
+            Rectangle {
+                x: parent.width - 1px;
+                width: 1px;
+                background: Theme.line;
+            }
+
+            Text {
+                x: 24px;
+                y: 20px;
+                width: parent.width - 48px;
+                height: 20px;
+                text: "Ekspor PDF ke";
+                font-size: 12px;
+                color: Theme.text-muted;
+            }
+
+            for f[index] in ToolInfo.formats: FormatRow {
+                x: 24px;
+                y: 48px + index * 52px;
+                width: parent.width - 48px;
+                name: f.name;
+                ext: f.ext;
+                active: root.fmt == f.id;
+                clicked => {
+                    root.fmt = f.id;
+                }
+            }
+
+            for f in ToolInfo.formats: Text {
+                visible: f.id == root.fmt;
+                x: 24px;
+                y: 316px;
+                width: parent.width - 48px;
+                height: 72px;
+                text: f.note;
+                wrap: word-wrap;
+                font-size: 12px;
+                color: Theme.text-muted;
+            }
+
+            ActionButton {
+                x: 24px;
+                y: parent.height - 72px;
+                icon: Icons.check;
+                label: "Konversi";
+                primary: true;
+                enabled: root.has-doc;
+                clicked => {
+                    root.go(root.target, true);
+                }
+            }
+
+            if !root.has-doc: Text {
+                x: 24px;
+                y: parent.height - 108px;
+                width: parent.width - 48px;
+                text: "Belum ada dokumen terbuka. Pilih file di kanan.";
+                wrap: word-wrap;
+                font-size: 12px;
+                color: Theme.text-muted;
+            }
+        }
+
+        if root.merge: Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: 176px;
+            width: 420px;
+            height: 56px;
+
+            Rectangle {
+                x: 12px;
+                y: 11px;
+                width: parent.width - 24px;
+                height: 2px;
+                background: Theme.line;
+            }
+
+            for label[index] in ["Pilih file", "Susun halaman", "Gabung"]: Rectangle {
+                x: index * 198px;
+                width: 24px;
+                height: 24px;
+
+                Rectangle {
+                    border-radius: 12px;
+                    border-width: 2px;
+                    border-color: index == 0 ? Theme.accent : Theme.line;
+                    background: index == 0 ? Theme.accent : Theme.surface;
+                }
+
+                Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: "\{index + 1}";
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: index == 0 ? (Theme.dark ? #15161a : #ffffff) : Theme.text-muted;
+                }
+
+                Text {
+                    x: -48px;
+                    y: 30px;
+                    width: 120px;
+                    text: label;
+                    horizontal-alignment: center;
+                    font-size: 12px;
+                    color: index == 0 ? Theme.text : Theme.text-muted;
+                }
+            }
+        }
+
+        DropZone {
+            x: root.zone-x;
+            y: root.zone-y;
+            width: root.zone-w;
+            hot: root.drop-hover;
+
+            Image {
+                x: (parent.width - self.width) / 2;
+                y: 28px;
+                width: 40px;
+                height: 40px;
+                source: Icons.upload;
+                colorize: Theme.accent;
+            }
+
+            Text {
+                x: 16px;
+                y: 82px;
+                width: parent.width - 32px;
+                text: "Seret dan lepas PDF di sini";
+                horizontal-alignment: center;
+                font-size: 15px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+
+            Text {
+                x: 16px;
+                y: 108px;
+                width: parent.width - 32px;
+                text: root.merge ? "Pilih beberapa PDF sekaligus, atau pakai dokumen yang terbuka" : root.has-doc ? "Dokumen terbuka: \{root.doc-name}" : "atau pilih file dari komputer";
+                horizontal-alignment: center;
+                overflow: elide;
+                font-size: 12px;
+                color: Theme.text-muted;
+            }
+
+            HorizontalLayout {
+                x: 24px;
+                y: 164px;
+                width: parent.width - 48px;
+                height: 40px;
+                alignment: center;
+                spacing: 12px;
+
+                ActionButton {
+                    icon: Icons.file;
+                    label: root.merge ? "Tambah file terbuka" : "Pakai dokumen terbuka";
+                    enabled: root.has-doc;
+                    clicked => {
+                        root.go(root.target, true);
+                    }
+                }
+
+                ActionButton {
+                    icon: Icons.open;
+                    label: root.merge ? "Tambah file" : "Pilih file";
+                    primary: true;
+                    clicked => {
+                        root.go(root.target, false);
+                    }
+                }
+            }
+        }
+    }
+}

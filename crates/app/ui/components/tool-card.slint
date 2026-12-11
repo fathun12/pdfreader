@@ -1,0 +1,95 @@
+import { Theme } from "../theme.slint";
+
+export component ToolCard inherits Rectangle {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> about;
+    callback clicked();
+
+    height: 112px;
+
+    face := Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: Theme.radius-lg;
+        border-width: keys.has-focus ? 2px : 1px;
+        border-color: keys.has-focus || area.has-hover ? Theme.accent : Theme.line;
+        background: area.pressed ? Theme.hover : Theme.surface;
+        transform-scale: area.pressed ? 0.96 : 1.0;
+        animate background {
+            duration: Theme.dur-fast;
+            easing: ease-out;
+        }
+        animate border-color {
+            duration: Theme.dur-fast;
+        }
+        animate transform-scale {
+            duration: 240ms;
+            easing: cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        Rectangle {
+            x: 16px;
+            y: 16px;
+            width: 36px;
+            height: 36px;
+            border-radius: Theme.radius-md;
+            background: Theme.accent-soft;
+
+            Image {
+                x: 9px;
+                y: 9px;
+                width: 18px;
+                height: 18px;
+                source: root.icon;
+                colorize: Theme.accent;
+            }
+        }
+
+        Text {
+            x: 64px;
+            y: 16px;
+            width: parent.width - 80px;
+            height: 36px;
+            text: root.title;
+            overflow: elide;
+            vertical-alignment: center;
+            font-size: 14px;
+            font-weight: 600;
+            color: Theme.text;
+        }
+
+        Text {
+            x: 16px;
+            y: 62px;
+            width: parent.width - 32px;
+            height: 40px;
+            text: root.about;
+            wrap: word-wrap;
+            overflow: elide;
+            font-size: 12px;
+            color: Theme.text-muted;
+        }
+
+        keys := FocusScope {
+            width: parent.width;
+            height: parent.height;
+
+            key-pressed(event) => {
+                if event.text == Key.Return || event.text == " " {
+                    root.clicked();
+                    return EventResult.accept;
+                }
+                EventResult.reject
+            }
+        }
+
+        area := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                keys.focus();
+                root.clicked();
+            }
+        }
+    }
+}

@@ -15,12 +15,26 @@ export component ToastHost inherits Pill {
     width: min(label.preferred-width + 60px, 520px);
     height: 44px;
     x: (root.bound - self.width) / 2;
-    y: ToastState.shown ? 16px : -70px;
+    property <length> drop: -70px;
+    y: root.drop;
     opacity: ToastState.shown ? 1 : 0;
-    animate y {
-        duration: Theme.dur-slow;
-        easing: cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
+    states [
+        visible when ToastState.shown: {
+            drop: 16px;
+            in {
+                animate drop {
+                    duration: 420ms;
+                    easing: cubic-bezier(0.34, 1.56, 0.64, 1);
+                }
+            }
+            out {
+                animate drop {
+                    duration: 320ms;
+                    easing: cubic-bezier(0.36, 0, 0.66, -0.56);
+                }
+            }
+        }
+    ]
     animate opacity {
         duration: Theme.dur;
         easing: ease-out;

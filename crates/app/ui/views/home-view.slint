@@ -1,7 +1,10 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
+import { ToolInfo } from "../tools.slint";
 import { IconButton } from "../components/icon-button.slint";
 import { ScrollBar } from "../components/scrollbar.slint";
+import { SideItem } from "../components/side-item.slint";
+import { ToolCard } from "../components/tool-card.slint";
 
 export struct HomeRow {
     name: string,
@@ -18,49 +21,6 @@ component Muted inherits Text {
     overflow: elide;
 }
 
-component SideItem inherits Rectangle {
-    in property <image> icon;
-    in property <string> label;
-    in property <bool> active;
-    callback clicked();
-
-    height: 36px;
-    border-radius: Theme.radius-md;
-    background: root.active ? Theme.accent-soft : area.has-hover ? Theme.hover : transparent;
-    animate background {
-        duration: Theme.dur-fast;
-        easing: ease-out;
-    }
-
-    Image {
-        x: 12px;
-        y: (parent.height - self.height) / 2;
-        width: 18px;
-        height: 18px;
-        source: root.icon;
-        colorize: root.active ? Theme.accent : Theme.text;
-    }
-
-    Text {
-        x: 42px;
-        y: 0px;
-        width: parent.width - 54px;
-        height: parent.height;
-        text: root.label;
-        vertical-alignment: center;
-        overflow: elide;
-        font-size: 13px;
-        color: root.active ? Theme.accent : Theme.text;
-    }
-
-    area := TouchArea {
-        mouse-cursor: pointer;
-        clicked => {
-            root.clicked();
-        }
-    }
-}
-
 export component HomeView inherits Rectangle {
     in property <[HomeRow]> rows;
     in property <string> error;
@@ -70,11 +30,20 @@ export component HomeView inherits Rectangle {
     callback open-row(int);
     callback star-row(int);
     callback refresh(bool);
+    callback tool-open(string);
 
     property <length> pad: 24px;
+    property <length> gap: 12px;
+    property <length> card-h: 112px;
     property <length> row-h: 48px;
-    property <length> head-y: 84px;
-    property <length> list-y: 112px;
+    property <bool> tools-on: root.section == "recent";
+    property <int> cols: max(1, min(ToolInfo.all.length, floor((m.width - 2 * root.pad + root.gap) / (190px + root.gap))));
+    property <int> tool-rows: ceil(ToolInfo.all.length / root.cols);
+    property <length> card-w: (m.width - 2 * root.pad - (root.cols - 1) * root.gap) / root.cols;
+    property <length> grid-h: root.tool-rows * root.card-h + (root.tool-rows - 1) * root.gap;
+    property <length> top: root.tools-on ? 64px + root.grid-h + 32px : 20px;
+    property <length> head-y: root.top + 48px;
+    property <length> list-y: root.head-y + 28px;
     property <length> size-w: 84px;
     property <length> when-w: 132px;
     property <length> size-x: m.width - root.pad - root.size-w;
@@ -158,91 +127,116 @@ export component HomeView inherits Rectangle {
         m := Rectangle {
             horizontal-stretch: 1;
 
-            Text {
-                x: root.pad;
-                y: 20px;
-                width: parent.width - 2 * root.pad - Theme.control - 8px;
-                height: 32px;
-                text: root.section == "recent" ? "Terbaru" : root.section == "starred" ? "Berbintang" : "Dokumen Anda";
-                vertical-alignment: center;
-                font-size: 20px;
-                font-weight: 600;
-                color: Theme.text;
-            }
-
-            IconButton {
-                x: parent.width - self.width - root.pad;
-                y: 18px;
-                icon: Icons.open;
-                tip: "Buka PDF";
-                clicked => {
-                    root.open-file();
-                }
-            }
-
-            if root.error != "": Text {
-                x: root.pad;
-                y: 56px;
-                width: parent.width - 2 * root.pad;
-                height: 22px;
-                text: root.error;
-                overflow: elide;
-                vertical-alignment: center;
-                font-size: 13px;
-                color: Theme.danger;
-            }
-
-            Muted {
-                x: root.name-x;
-                y: root.head-y;
-                width: root.name-w;
-                height: 24px;
-                text: "Nama";
-            }
-
-            Muted {
-                x: root.folder-x;
-                y: root.head-y;
-                width: root.folder-w;
-                height: 24px;
-                text: "Folder";
-            }
-
-            Muted {
-                x: root.when-x;
-                y: root.head-y;
-                width: root.when-w;
-                height: 24px;
-                text: root.section == "documents" ? "Diubah" : "Dibuka";
-            }
-
-            Muted {
-                x: root.size-x;
-                y: root.head-y;
-                width: root.size-w;
-                height: 24px;
-                text: "Ukuran";
-            }
-
-            Rectangle {
-                x: 0px;
-                y: root.list-y - 1px;
-                width: parent.width;
-                height: 1px;
-                background: Theme.line;
-            }
-
             flick := Flickable {
                 x: 0px;
-                y: root.list-y;
+                y: 0px;
                 width: parent.width;
-                height: parent.height - root.list-y;
+                height: parent.height;
                 content-width: self.width;
-                content-height: root.rows.length * root.row-h;
+                content-height: root.list-y + max(root.rows.length, 1) * root.row-h + 24px;
+
+                if root.tools-on: Text {
+                    x: root.pad;
+                    y: 20px;
+                    width: parent.width - 2 * root.pad;
+                    height: 28px;
+                    text: "Alat";
+                    vertical-alignment: center;
+                    font-size: 16px;
+                    font-weight: 600;
+                    color: Theme.text;
+                }
+
+                for tool[index] in ToolInfo.all: ToolCard {
+                    visible: root.tools-on;
+                    x: root.pad + mod(index, root.cols) * (root.card-w + root.gap);
+                    y: 64px + floor(index / root.cols) * (root.card-h + root.gap);
+                    width: root.card-w;
+                    icon: tool.icon;
+                    title: tool.title;
+                    about: tool.about;
+                    clicked => {
+                        root.tool-open(tool.id);
+                    }
+                }
+
+                Text {
+                    x: root.pad;
+                    y: root.top;
+                    width: parent.width - 2 * root.pad - Theme.control - 8px;
+                    height: 32px;
+                    text: root.section == "recent" ? "Terbaru" : root.section == "starred" ? "Berbintang" : "Dokumen Anda";
+                    vertical-alignment: center;
+                    font-size: 20px;
+                    font-weight: 600;
+                    color: Theme.text;
+                }
+
+                IconButton {
+                    x: parent.width - self.width - root.pad;
+                    y: root.top - 2px;
+                    icon: Icons.open;
+                    tip: "Buka PDF";
+                    clicked => {
+                        root.open-file();
+                    }
+                }
+
+                if root.error != "": Text {
+                    x: root.pad;
+                    y: root.top + 34px;
+                    width: parent.width - 2 * root.pad;
+                    height: 22px;
+                    text: root.error;
+                    overflow: elide;
+                    vertical-alignment: center;
+                    font-size: 13px;
+                    color: Theme.danger;
+                }
+
+                Muted {
+                    x: root.name-x;
+                    y: root.head-y;
+                    width: root.name-w;
+                    height: 24px;
+                    text: "Nama";
+                }
+
+                Muted {
+                    x: root.folder-x;
+                    y: root.head-y;
+                    width: root.folder-w;
+                    height: 24px;
+                    text: "Folder";
+                }
+
+                Muted {
+                    x: root.when-x;
+                    y: root.head-y;
+                    width: root.when-w;
+                    height: 24px;
+                    text: root.section == "documents" ? "Diubah" : "Dibuka";
+                }
+
+                Muted {
+                    x: root.size-x;
+                    y: root.head-y;
+                    width: root.size-w;
+                    height: 24px;
+                    text: "Ukuran";
+                }
+
+                Rectangle {
+                    x: 0px;
+                    y: root.list-y - 1px;
+                    width: parent.width;
+                    height: 1px;
+                    background: Theme.line;
+                }
 
                 for row[index] in root.rows: Rectangle {
                     x: 0px;
-                    y: index * root.row-h;
+                    y: root.list-y + index * root.row-h;
                     width: flick.width;
                     height: root.row-h;
 
@@ -252,7 +246,10 @@ export component HomeView inherits Rectangle {
                         width: parent.width - 16px;
                         height: parent.height - 4px;
                         border-radius: Theme.radius-md;
-                        background: row-area.has-hover || star-area.has-hover ? Theme.hover : transparent;
+                        background: row-area.pressed ? Theme.line : row-area.has-hover || star-area.has-hover ? Theme.hover : transparent;
+                        animate background {
+                            duration: Theme.dur-fast;
+                        }
                     }
 
                     Text {
@@ -305,6 +302,11 @@ export component HomeView inherits Rectangle {
                         height: 28px;
                         border-radius: Theme.radius-sm;
                         background: star-area.has-hover ? Theme.hover : transparent;
+                        transform-scale: star-area.pressed ? 0.8 : 1.0;
+                        animate transform-scale {
+                            duration: 240ms;
+                            easing: cubic-bezier(0.34, 1.56, 0.64, 1);
+                        }
 
                         Image {
                             x: 6px;
@@ -323,26 +325,26 @@ export component HomeView inherits Rectangle {
                         }
                     }
                 }
-            }
 
-            if root.rows.length == 0: Text {
-                x: 0px;
-                y: root.list-y;
-                width: parent.width;
-                height: parent.height - root.list-y;
-                text: root.loading ? "Memuat…" : root.section == "recent" ? "Belum ada file yang dibuka" : root.section == "starred" ? "Belum ada file berbintang" : "Tidak ada PDF di folder Dokumen";
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                font-size: 14px;
-                color: Theme.text-muted;
+                if root.rows.length == 0: Text {
+                    x: 0px;
+                    y: root.list-y + 8px;
+                    width: parent.width;
+                    height: 60px;
+                    text: root.loading ? "Memuat…" : root.section == "recent" ? "Belum ada file yang dibuka" : root.section == "starred" ? "Belum ada file berbintang" : "Tidak ada PDF di folder Dokumen";
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    font-size: 14px;
+                    color: Theme.text-muted;
+                }
             }
 
             ScrollBar {
                 vertical: true;
                 x: parent.width - self.width;
-                y: root.list-y;
+                y: 0px;
                 width: 12px;
-                height: parent.height - root.list-y;
+                height: parent.height;
                 extent: flick.content-height;
                 view: flick.height;
                 value: -flick.content-y;
