@@ -1,16 +1,17 @@
-// Panel yang meluncur dari balik header seperti pil bawah: bergeser utuh, tanpa memanjang atau diperas.
-// Kotak luar dipotong di tepi header; margin 24 px kiri-kanan dan 32 px bawah menjaga bayangan.
 export component Drawer inherits Rectangle {
     in property <bool> open;
+    in property <length> body-height;
+    out property <length> body-width: root.width - 48px;
 
     property <length> drop: 0px;
 
-    visible: root.open || root.drop > -root.height + 1px;
+    height: 16px + root.body-height + 32px + (root.body-height + 48px) * 0.1;
+    visible: root.open || root.drop > -(root.body-height + 48px) + 1px;
     clip: true;
 
     states [
         away when !root.open: {
-            drop: -root.height;
+            drop: -(root.body-height + 48px);
             in {
                 animate drop {
                     duration: 240ms;
@@ -29,8 +30,8 @@ export component Drawer inherits Rectangle {
     Rectangle {
         x: 24px;
         y: 16px + root.drop;
-        width: parent.width - 48px;
-        height: parent.height - 48px;
+        width: root.body-width;
+        height: root.body-height;
 
         @children
     }

@@ -613,18 +613,18 @@ export component MainWindow inherits Window {
                     }
                 }
             }
-            Drawer {
-                x: parent.width - self.width - 28px;
+            drawer := Drawer {
+                x: parent.width - self.width - 48px;
                 y: 0px;
                 width: Theme.panel-width + 48px;
-                height: (root.live-panel == "settings" ? min(380px, max(parent.height - 84px, 120px)) : max(parent.height - 84px, 120px)) + 48px;
+                body-height: root.live-panel == "settings" ? min(380px, max(parent.height - 84px, 120px)) : max(parent.height - 84px, 120px);
                 open: root.panel != "" && (root.has-doc || root.panel == "settings");
 
                 if root.live-panel == "thumbs" && root.has-doc: ThumbsPanel {
                     x: 0px;
                     y: 0px;
-                    width: parent.width;
-                    height: parent.height;
+                    width: drawer.body-width;
+                    height: drawer.body-height;
                     items: root.thumbs;
                     total-height: root.thumbs-total;
                     current: root.current-page;
@@ -638,8 +638,8 @@ export component MainWindow inherits Window {
                 if root.live-panel == "outline" && root.has-doc: OutlinePanel {
                     x: 0px;
                     y: 0px;
-                    width: parent.width;
-                    height: parent.height;
+                    width: drawer.body-width;
+                    height: drawer.body-height;
                     items: root.outline;
                     picked(page) => {
                         root.goto-page("\{page}");
@@ -648,8 +648,8 @@ export component MainWindow inherits Window {
                 if root.live-panel == "search" && root.has-doc: SearchPanel {
                     x: 0px;
                     y: 0px;
-                    width: parent.width;
-                    height: parent.height;
+                    width: drawer.body-width;
+                    height: drawer.body-height;
                     items: root.hits;
                     status: root.find-status;
                     current: root.find-current;
@@ -667,8 +667,8 @@ export component MainWindow inherits Window {
                 if root.live-panel == "settings": SettingsPanel {
                     x: 0px;
                     y: 0px;
-                    width: parent.width;
-                    height: parent.height;
+                    width: drawer.body-width;
+                    height: drawer.body-height;
                     theme: root.theme-mode;
                     author <=> root.author;
                     default-ocr: root.default-ocr;
@@ -698,8 +698,8 @@ export component MainWindow inherits Window {
                 if root.live-panel == "comments" && root.has-doc: CommentsPanel {
                     x: 0px;
                     y: 0px;
-                    width: parent.width;
-                    height: parent.height;
+                    width: drawer.body-width;
+                    height: drawer.body-height;
                     items: root.comments;
                     picked(id) => {
                         root.comment-pick(id);
