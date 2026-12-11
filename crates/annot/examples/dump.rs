@@ -187,8 +187,10 @@ fn text(object: &Object) -> Option<(String, bool)> {
     let bytes = object.as_str().ok()?;
     if let Some(rest) = bytes.strip_prefix(&[0xFE_u8, 0xFF]) {
         let units: Vec<u16> = rest
-            .chunks_exact(2)
-            .map(|p| u16::from_be_bytes([p[0], p[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|p| u16::from_be_bytes(*p))
             .collect();
         return Some((String::from_utf16_lossy(&units), true));
     }
