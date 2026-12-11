@@ -4,8 +4,8 @@ use engine::{Event, Worker};
 use slint::ComponentHandle;
 
 use crate::controllers::{
-    annotation, compress, dialog, dropped, home, merge, ocr as scan_ui, organize, palette, search,
-    selection, settings as prefs_ui, split, tabs, tools,
+    annotation, backdrop, compress, dialog, dropped, home, merge, ocr as scan_ui, organize,
+    palette, search, selection, settings as prefs_ui, split, tabs, tools,
 };
 use crate::state::{self, Update, View};
 use crate::{autosave, shortcuts};
@@ -110,6 +110,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     prefs_ui::wire(&window);
     persist::wire(&window);
     shortcuts::wire(&window);
+    backdrop::wire(&window);
     window.set_thumbs(state::with(|s| s.thumbs_model()));
 
     let weak = window.as_weak();

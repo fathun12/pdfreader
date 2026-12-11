@@ -17,3 +17,5 @@ pub mod split;
 pub mod tabs;
 
 pub mod tools;
+
+pub mod backdrop;

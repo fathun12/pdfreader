@@ -184,6 +184,14 @@ export component PageList inherits Rectangle {
                 root.report();
             }
 
+            for item in root.items: Rectangle {
+                x: item.x;
+                y: item.y;
+                width: item.w;
+                height: item.h;
+                background: Theme.paper;
+            }
+
             for item in root.items: PageView {
                 x: item.x;
                 y: item.y;

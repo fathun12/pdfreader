@@ -1,10 +1,14 @@
 export global Theme {
     in-out property <bool> dark: false;
+    in-out property <bool> glass: false;
 
     out property <string> font: "Segoe UI Variable";
 
-    out property <color> bg: dark ? #15161a : #f3f4f6;
-    out property <color> surface: dark ? #212226 : #ffffff;
+    // Mode kaca: permukaan semi-transparan di atas akrilik. Alpha 73 dan b8 disetel di sini.
+    out property <color> bg: glass ? (dark ? #15161a73 : #f3f4f673) : (dark ? #15161a : #f3f4f6);
+    out property <color> surface: glass ? (dark ? #212226b8 : #ffffffb8) : (dark ? #212226 : #ffffff);
+    // Kertas tidak pernah tembus, apa pun modenya.
+    out property <color> paper: dark ? #212226 : #ffffff;
     out property <color> line: dark ? #ffffff1f : #0000001a;
     out property <color> hover: dark ? #ffffff14 : #0000000f;
     out property <color> text: dark ? #ececef : #1d1f23;
