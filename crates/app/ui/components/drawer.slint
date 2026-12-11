@@ -3,25 +3,24 @@ export component Drawer inherits Rectangle {
     in property <length> body-height;
     out property <length> body-width: root.width - 48px;
 
-    property <length> drop: 0px;
+    property <float> t: 1;
 
-    height: 16px + root.body-height + 32px + (root.body-height + 48px) * 0.1;
-    visible: root.open || root.drop > -(root.body-height + 48px) + 1px;
-    clip: true;
+    height: 16px + root.body-height + 32px;
+    visible: root.open || root.t > 0.001;
 
     states [
         away when !root.open: {
-            drop: -(root.body-height + 48px);
+            t: 0;
             in {
-                animate drop {
-                    duration: 240ms;
-                    easing: ease-in;
+                animate t {
+                    duration: 120ms;
+                    easing: cubic-bezier(0.23, 1, 0.32, 1);
                 }
             }
             out {
-                animate drop {
-                    duration: 560ms;
-                    easing: cubic-bezier(0.34, 1.56, 0.64, 1);
+                animate t {
+                    duration: 180ms;
+                    easing: cubic-bezier(0.23, 1, 0.32, 1);
                 }
             }
         }
@@ -29,9 +28,12 @@ export component Drawer inherits Rectangle {
 
     Rectangle {
         x: 24px;
-        y: 16px + root.drop;
+        y: 16px;
         width: root.body-width;
         height: root.body-height;
+        opacity: root.t;
+        transform-scale: 0.95 + 0.05 * root.t;
+        transform-origin: { x: self.width, y: 0px };
 
         @children
     }
