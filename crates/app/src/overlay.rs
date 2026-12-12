@@ -7,6 +7,7 @@ use tiny_skia::{
 use crate::app::OverlayItem;
 
 pub mod ink;
+pub mod sign;
 
 const HIGHLIGHT_ROUND: f32 = 0.4;
 // Tebal garis bawah: pecahan tinggi baris, minimal dalam point.
@@ -39,6 +40,10 @@ pub enum Mark {
     Fill(Vec<[f32; 4]>),
     Line(Vec<[f32; 4]>),
     Note(Vec<[f32; 4]>),
+    /// Tanda tangan: titik [x, y, tebal] dalam point, asal kiri-atas.
+    Sign {
+        strokes: Vec<Vec<[f32; 3]>>,
+    },
     /// Goresan pena: titik dalam point (asal kiri-atas), tebal dalam point.
     Ink {
         strokes: Vec<Vec<[f32; 2]>>,
@@ -117,6 +122,11 @@ pub fn composite(bitmap: &PageBitmap, marks: &[(Mark, [u8; 4])], scale: f32) -> 
             Mark::Fill(rects) => fill_rounded(&mut pixmap, rects, scale, &paint),
             Mark::Line(rects) => underline(&mut pixmap, rects, scale, &paint),
             Mark::Note(rects) => notes(&mut pixmap, rects, scale, [*r, *g, *b]),
+            Mark::Sign { strokes } => {
+                for stroke in strokes {
+                    sign::paint(&mut pixmap, stroke, scale, [*r, *g, *b, *a]);
+                }
+            }
             Mark::Ink {
                 strokes,
                 width,

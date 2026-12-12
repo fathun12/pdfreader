@@ -9,6 +9,7 @@ mod merge;
 mod notes;
 mod organize;
 mod persist;
+mod place;
 mod prefs;
 mod scan_results;
 mod scans;
@@ -24,6 +25,7 @@ pub use home::{documents, stat, Item, Section};
 pub use merge::MergeJob;
 pub use organize::Apply;
 pub use persist::Job;
+pub use place::{Click, Job as RetypeJob};
 use prefs::Prefs;
 pub use searchable::TextJob;
 pub use split::{SplitJob, SplitTarget};
@@ -151,6 +153,7 @@ pub struct State {
     squeeze: Option<compress::Squeeze>,
     exporting: bool,
     home: home::Home,
+    place: place::Place,
 }
 
 thread_local! {
@@ -220,6 +223,7 @@ impl State {
             squeeze: None,
             exporting: false,
             home: home::Home::default(),
+            place: place::Place::default(),
         }
     }
 

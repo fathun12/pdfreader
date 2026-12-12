@@ -21,6 +21,7 @@ impl State {
             _ => None,
         };
         self.tool = Tool::from_id(tool);
+        self.place_tool(tool);
         self.erasing = None;
         if self.pen.take().is_some() {
             self.refresh_overlay();
@@ -230,6 +231,12 @@ impl State {
                     Kind::Highlight { .. } => Mark::Fill(rects),
                     Kind::Underline { .. } => Mark::Line(rects),
                     Kind::Note { .. } => Mark::Note(rects),
+                    Kind::Sign { strokes } => Mark::Sign {
+                        strokes: strokes
+                            .iter()
+                            .map(|s| s.iter().map(|&[x, y, w]| [x, height - y - dy, w]).collect())
+                            .collect(),
+                    },
                     Kind::Ink { strokes, width } => Mark::Ink {
                         strokes: strokes
                             .iter()

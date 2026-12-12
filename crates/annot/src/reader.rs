@@ -146,7 +146,7 @@ fn ink(doc: &Document, frame: &Frame, d: &Dictionary) -> Option<Kind> {
         .1
         .as_array()
         .ok()?;
-    let strokes: Vec<Vec<[f32; 2]>> = list
+    let raw: Vec<Vec<[f32; 2]>> = list
         .iter()
         .filter_map(|s| page::numbers(doc, s))
         .map(|v| {
@@ -156,12 +156,36 @@ fn ink(doc: &Document, frame: &Frame, d: &Dictionary) -> Option<Kind> {
                 .map(|c| frame.to_view([c[0], c[1]]))
                 .collect::<Vec<_>>()
         })
-        .filter(|s| !s.is_empty())
         .collect();
+    if let Some(strokes) = signed(doc, d, &raw) {
+        return Some(Kind::Sign { strokes });
+    }
+    let strokes: Vec<Vec<[f32; 2]>> = raw.into_iter().filter(|s| !s.is_empty()).collect();
     (!strokes.is_empty()).then(|| Kind::Ink {
         strokes,
         width: ink_width(doc, d),
     })
+}
+
+// Tanda tangan buatan pdfreader membawa tebal per titik di /PRW.
+fn signed(doc: &Document, d: &Dictionary, raw: &[Vec<[f32; 2]>]) -> Option<Vec<Vec<[f32; 3]>>> {
+    let list = doc
+        .dereference(d.get(b"PRW").ok()?)
+        .ok()?
+        .1
+        .as_array()
+        .ok()?;
+    let widths: Vec<Vec<f32>> = list.iter().filter_map(|s| page::numbers(doc, s)).collect();
+    let same = widths.len() == raw.len() && widths.iter().zip(raw).all(|(w, s)| w.len() == s.len());
+    if raw.is_empty() || !same {
+        return None;
+    }
+    Some(
+        raw.iter()
+            .zip(widths)
+            .map(|(s, w)| s.iter().zip(w).map(|(p, w)| [p[0], p[1], w]).collect())
+            .collect(),
+    )
 }
 
 fn ink_width(doc: &Document, d: &Dictionary) -> f32 {

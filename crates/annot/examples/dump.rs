@@ -87,6 +87,9 @@ fn describe(doc: &Document, entry: &Object, problems: &mut usize) {
     let kind = name(d, b"Subtype").unwrap_or_else(|| "?".to_string());
     let at = id.map_or_else(|| "langsung".to_string(), |(n, g)| format!("{n} {g} R"));
     println!("  {kind} ({at})");
+    if kind != "Link" {
+        println!("    raw {d:?}");
+    }
 
     match numbers(d, b"Rect") {
         Some(r) if r.len() == 4 && r[2] > r[0] && r[3] > r[1] => println!("    Rect {r:?}"),

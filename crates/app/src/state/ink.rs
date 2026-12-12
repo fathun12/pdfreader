@@ -87,7 +87,11 @@ impl State {
     pub(super) fn picked_is_ink(&self) -> bool {
         self.picked
             .and_then(|id| self.store.get(id))
-            .is_some_and(|a| matches!(a.kind, Kind::Ink { .. }) && !a.style.marker)
+            .is_some_and(|a| match a.kind {
+                Kind::Ink { .. } => !a.style.marker,
+                Kind::Sign { .. } => true,
+                _ => false,
+            })
     }
 
     /// Pratinjau goresan yang sedang digambar, di koordinat konten.

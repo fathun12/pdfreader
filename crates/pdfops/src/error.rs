@@ -14,6 +14,10 @@ pub enum Error {
     Duplicate(usize),
     #[error("hasil punya {found} halaman, seharusnya {expected}")]
     Mismatch { found: usize, expected: usize },
+    #[error("teks ini tidak bisa diedit: bukan teks biasa di halaman (hasil scan, teks tak terlihat, atau di dalam objek lain)")]
+    NotEditable,
+    #[error("karakter '{0}' belum didukung, hanya huruf Latin")]
+    Char(char),
     #[error("file sudah ada: {0}")]
     Exists(String),
 }

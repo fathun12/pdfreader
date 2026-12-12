@@ -177,6 +177,32 @@ fn kind_entries(d: &mut Dictionary, a: &Annotation, frame: &Frame) {
             d.set("Name", "Comment");
             d.set("Open", false);
         }
+        Kind::Sign { strokes } => {
+            let list: Vec<Object> = strokes
+                .iter()
+                .map(|s| {
+                    let flat: Vec<f32> = s
+                        .iter()
+                        .flat_map(|&[x, y, _]| frame.to_user([x, y]))
+                        .collect();
+                    Object::Array(numbers(&flat))
+                })
+                .collect();
+            d.set("InkList", list);
+            // Kunci pribadi: tebal tiap titik, supaya tanda tangan bisa dibaca ulang utuh.
+            let widths: Vec<Object> = strokes
+                .iter()
+                .map(|s| {
+                    let w: Vec<f32> = s.iter().map(|p| p[2]).collect();
+                    Object::Array(numbers(&w))
+                })
+                .collect();
+            d.set("PRW", widths);
+            let peak = strokes.iter().flatten().map(|p| p[2]).fold(0.0, f32::max);
+            let mut border = Dictionary::new();
+            border.set("W", peak);
+            d.set("BS", border);
+        }
         Kind::Ink { strokes, width } => {
             let list: Vec<Object> = strokes
                 .iter()
@@ -198,7 +224,7 @@ fn subtype(kind: &Kind) -> &'static str {
         Kind::Highlight { .. } => "Highlight",
         Kind::Underline { .. } => "Underline",
         Kind::Note { .. } => "Text",
-        Kind::Ink { .. } => "Ink",
+        Kind::Ink { .. } | Kind::Sign { .. } => "Ink",
     }
 }
 

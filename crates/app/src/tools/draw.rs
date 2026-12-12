@@ -74,6 +74,7 @@ impl Pen {
 pub fn palette(a: &Annotation) -> &'static [(&'static str, [u8; 3])] {
     match a.kind {
         Kind::Ink { .. } if !a.style.marker => &INKS,
+        Kind::Sign { .. } => &INKS,
         _ => &PALETTE,
     }
 }

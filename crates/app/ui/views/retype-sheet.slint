@@ -1,0 +1,65 @@
+import { TextEdit } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { IconButton } from "../components/icon-button.slint";
+import { PlaceState } from "../place/state.slint";
+
+export component RetypeSheet inherits Rectangle {
+    width: 420px;
+    height: 176px;
+    background: Theme.surface;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.line;
+    drop-shadow-blur: 16px;
+    drop-shadow-color: Theme.shadow;
+
+    init => {
+        input.focus();
+    }
+
+    TouchArea {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+    }
+
+    VerticalLayout {
+        padding: 8px;
+        spacing: 6px;
+
+        Text {
+            text: "Edit teks";
+            color: Theme.text-muted;
+            font-size: 12px;
+        }
+
+        input := TextEdit {
+            text <=> PlaceState.retype-text;
+            wrap: word-wrap;
+            font-size: 14px;
+        }
+
+        HorizontalLayout {
+            alignment: end;
+            spacing: 2px;
+
+            IconButton {
+                icon: Icons.close;
+                tip: "Batal";
+                clicked => {
+                    PlaceState.retype-cancel();
+                }
+            }
+
+            IconButton {
+                icon: Icons.check;
+                tip: "Terapkan";
+                clicked => {
+                    PlaceState.retype-apply(PlaceState.retype-text);
+                }
+            }
+        }
+    }
+}

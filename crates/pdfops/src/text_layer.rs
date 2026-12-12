@@ -136,7 +136,7 @@ fn mount(
     Ok(())
 }
 
-fn stream(content: Vec<u8>) -> Stream {
+pub(crate) fn stream(content: Vec<u8>) -> Stream {
     let mut stream = Stream::new(Dictionary::new(), content);
     // Gagal kompres berarti stream ditulis apa adanya.
     let _ = stream.compress();
@@ -158,14 +158,14 @@ fn old_contents(doc: &Document, page: ObjectId) -> Vec<Object> {
 }
 
 // Resources (bisa diwarisi atau dibagi) disalin jadi milik halaman ini.
-fn resources(doc: &Document, page: ObjectId) -> Dictionary {
+pub(crate) fn resources(doc: &Document, page: ObjectId) -> Dictionary {
     inherited(doc, page, b"Resources")
         .and_then(|o| o.as_dict().ok())
         .cloned()
         .unwrap_or_else(Dictionary::new)
 }
 
-fn fonts(doc: &Document, resources: &Dictionary) -> Dictionary {
+pub(crate) fn fonts(doc: &Document, resources: &Dictionary) -> Dictionary {
     resources
         .get(b"Font")
         .ok()

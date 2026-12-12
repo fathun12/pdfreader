@@ -5,7 +5,7 @@ use slint::ComponentHandle;
 
 use crate::controllers::{
     annotation, backdrop, compress, dialog, dropped, home, merge, ocr as scan_ui, organize,
-    palette, search, selection, settings as prefs_ui, split, tabs, tools,
+    palette, place, retype, search, selection, settings as prefs_ui, split, tabs, tools,
 };
 use crate::state::{self, Update, View};
 use crate::{autosave, shortcuts};
@@ -106,6 +106,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
     crate::controllers::autoscroll::wire(&window);
     dropped::wire(&window);
     tools::wire(&window);
+    place::wire(&window);
+    retype::wire(&window);
     home::wire(&window);
     prefs_ui::wire(&window);
     persist::wire(&window);
@@ -187,6 +189,7 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
         Event::Detached => {
             organize::detached(&window);
             compress::detached(&window);
+            retype::detached(&window);
             persist::run(&window);
         }
         Event::PageFailed { .. } => {}

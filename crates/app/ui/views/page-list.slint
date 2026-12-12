@@ -77,6 +77,8 @@ export component PageList inherits Rectangle {
     callback ink-move(length, length);
     callback ink-up();
     in property <bool> note-tool;
+    in property <bool> place-tool;
+    callback place-click(length, length);
     in property <bool> note-visible;
     in property <length> note-x;
     in property <length> note-y;
@@ -235,7 +237,7 @@ export component PageList inherits Rectangle {
                     EventResult.reject
                 }
             }
-            mouse-cursor: root.panning ? MouseCursor.move : root.eraser-tool ? MouseCursor.none : root.marker-tool ? MouseCursor.text : root.zoom-tool || root.ink-tool ? MouseCursor.crosshair : root.select-tool ? MouseCursor.text : root.note-tool ? MouseCursor.pointer : MouseCursor.default;
+            mouse-cursor: root.panning ? MouseCursor.move : root.eraser-tool ? MouseCursor.none : root.marker-tool ? MouseCursor.text : root.zoom-tool || root.ink-tool || root.place-tool ? MouseCursor.crosshair : root.select-tool ? MouseCursor.text : root.note-tool ? MouseCursor.pointer : MouseCursor.default;
             changed mouse-x => {
                 if root.panning {
                     root.pan-move(self.mouse-x, self.mouse-y);
@@ -294,6 +296,9 @@ export component PageList inherits Rectangle {
                     }
                     if root.note-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
                         root.note-click(self.mouse-x, self.mouse-y);
+                    }
+                    if root.place-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                        root.place-click(self.mouse-x, self.mouse-y);
                     }
                 }
             }

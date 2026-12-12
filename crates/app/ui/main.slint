@@ -1,5 +1,10 @@
 import { Palette } from "std-widgets.slint";
 import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { PlaceState } from "place/state.slint";
+import { IconButton } from "components/icon-button.slint";
+import { SignaturePad } from "views/signature-pad.slint";
+import { RetypeSheet } from "views/retype-sheet.slint";
 import { SettingsState } from "settings/state.slint";
 import { ToastHost, ToastState } from "components/toast.slint";
 import { MiniToastHost, MiniToastState } from "components/mini-toast.slint";
@@ -29,7 +34,7 @@ import { MergeView, MergeRow, MergeInfo } from "views/merge-view.slint";
 import { SplitView, SplitInfo } from "views/split-view.slint";
 import { PaletteView, PaletteRow } from "views/palette-view.slint";
 
-export { Theme, SettingsState, ToastState, MiniToastState, PageItem, BadgeItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, HomeRow, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo, PaletteRow }
+export { Theme, SettingsState, PlaceState, ToastState, MiniToastState, PageItem, BadgeItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, HomeRow, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo, PaletteRow }
 
 export component MainWindow inherits Window {
     callback open-file();
@@ -97,6 +102,7 @@ export component MainWindow inherits Window {
     in property <length> note-y;
     in-out property <string> note-text;
     callback note-click(length, length);
+    callback place-click(length, length);
     callback note-changed(string);
     callback note-save();
     callback note-remove();
@@ -245,7 +251,7 @@ export component MainWindow inherits Window {
     preferred-width: 1280px;
     preferred-height: 800px;
     min-width: 800px;
-    min-height: 620px;
+    min-height: 680px;
     background: Theme.bg;
 
     init => {
@@ -272,6 +278,7 @@ export component MainWindow inherits Window {
 
     changed tool => {
         root.tool-changed(root.tool);
+        PlaceState.retype-open = false;
         if root.tool != root.last-tool {
             root.last-tool = root.tool;
             root.options-open = true;
@@ -415,6 +422,11 @@ export component MainWindow inherits Window {
                     root.ink-up();
                 }
                 note-tool: root.tool == "note";
+                place-tool: root.tool == "fill" || root.tool == "sign" || root.tool == "edit";
+                place-click(x, y) => {
+                    root.options-open = false;
+                    root.place-click(x, y);
+                }
                 note-visible: root.note-visible;
                 note-x: root.note-x;
                 note-y: root.note-y;
@@ -623,6 +635,108 @@ export component MainWindow inherits Window {
                                     root.width-index = index;
                                     root.width-picked(index);
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+                        Springy {
+                x: parent.width - self.width - 72px - root.dock-gap;
+                y: tools.y + 306px;
+                width: fill-opts.preferred-width;
+                height: 44px;
+                visible: !root.covered;
+                dx: 16px;
+                dy: 0px;
+                open: root.tool == "fill" && root.has-doc && root.options-open && tools.open;
+
+                Popover {
+                    width: parent.width;
+                    height: parent.height;
+
+                    fill-opts := HorizontalLayout {
+                        padding: 8px;
+                        spacing: 4px;
+
+                        IconButton {
+                            icon: Icons.check;
+                            tip: "Centang";
+                            active: PlaceState.fill-shape == "check";
+                            clicked => {
+                                PlaceState.fill-shape = "check";
+                                PlaceState.fill-shape-picked("check");
+                            }
+                        }
+                        IconButton {
+                            icon: Icons.close;
+                            tip: "Silang";
+                            active: PlaceState.fill-shape == "cross";
+                            clicked => {
+                                PlaceState.fill-shape = "cross";
+                                PlaceState.fill-shape-picked("cross");
+                            }
+                        }
+                        IconButton {
+                            icon: Icons.circle;
+                            tip: "Lingkaran";
+                            active: PlaceState.fill-shape == "circle";
+                            clicked => {
+                                PlaceState.fill-shape = "circle";
+                                PlaceState.fill-shape-picked("circle");
+                            }
+                        }
+                        IconButton {
+                            icon: Icons.dot;
+                            tip: "Titik";
+                            active: PlaceState.fill-shape == "dot";
+                            clicked => {
+                                PlaceState.fill-shape = "dot";
+                                PlaceState.fill-shape-picked("dot");
+                            }
+                        }
+                        for tag[index] in ["S", "M", "L"]: Chip {
+                            label: tag;
+                            active: PlaceState.fill-size == index;
+                            clicked => {
+                                PlaceState.fill-size = index;
+                                PlaceState.fill-size-picked(index);
+                            }
+                        }
+                    }
+                }
+            }
+            Springy {
+                x: parent.width - self.width - 72px - root.dock-gap;
+                y: tools.y + 344px;
+                width: sign-opts.preferred-width;
+                height: 44px;
+                visible: !root.covered;
+                dx: 16px;
+                dy: 0px;
+                open: root.tool == "sign" && root.has-doc && root.options-open && tools.open;
+
+                Popover {
+                    width: parent.width;
+                    height: parent.height;
+
+                    sign-opts := HorizontalLayout {
+                        padding: 8px;
+                        spacing: 4px;
+
+                        IconButton {
+                            icon: Icons.sign;
+                            tip: "Buat atau ganti tanda tangan";
+                            clicked => {
+                                PlaceState.pad-open = true;
+                                PlaceState.pad-opened();
+                            }
+                        }
+                        for tag[index] in ["S", "M", "L"]: Chip {
+                            label: tag;
+                            active: PlaceState.sign-size == index;
+                            clicked => {
+                                PlaceState.sign-size = index;
+                                PlaceState.sign-size-picked(index);
                             }
                         }
                     }
@@ -891,6 +1005,16 @@ export component MainWindow inherits Window {
 
     ToastHost {
                 bound: parent.width;
+            }
+                        if PlaceState.retype-open && !root.covered: RetypeSheet {
+                x: (parent.width - self.width) / 2;
+                y: 16px;
+            }
+            if PlaceState.pad-open: SignaturePad {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
             }
             if root.palette-open: PaletteView {
                 x: 0px;

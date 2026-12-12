@@ -21,3 +21,6 @@ pub mod tools;
 pub mod backdrop;
 
 pub mod appearance;
+pub mod pad;
+pub mod place;
+pub mod retype;

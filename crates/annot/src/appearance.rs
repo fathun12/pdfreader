@@ -35,6 +35,7 @@ pub fn build(a: &Annotation, frame: &Frame) -> Option<Appearance> {
             })
         }
         Kind::Ink { strokes, width } => ink(strokes, *width, frame, rgb),
+        Kind::Sign { strokes } => sign(strokes, frame, rgb),
     }
 }
 
@@ -102,6 +103,49 @@ fn ink(strokes: &[Vec<[f32; 2]>], width: f32, frame: &Frame, rgb: [f32; 3]) -> O
     }
     Some(Appearance {
         rect: union(&rects, width / 2.0 + 1.0)?,
+        content,
+        multiply: false,
+    })
+}
+
+// Tiap ruas digores sendiri dengan rata-rata tebal ujungnya, ujung bulat.
+fn sign(strokes: &[Vec<[f32; 3]>], frame: &Frame, rgb: [f32; 3]) -> Option<Appearance> {
+    let mut content = format!("{} RG\n1 J\n1 j\n", nums(&rgb));
+    let mut rects = Vec::new();
+    let mut widest: f32 = 0.0;
+    for stroke in strokes {
+        let points: Vec<([f32; 2], f32)> = stroke
+            .iter()
+            .map(|&[x, y, w]| (frame.to_user([x, y]), w))
+            .collect();
+        match points.as_slice() {
+            [(p, w)] => {
+                content += &format!(
+                    "{} w\n{} m\n{} l\nS\n",
+                    num(*w),
+                    nums(p),
+                    nums(&[p[0] + 0.01, p[1]])
+                );
+            }
+            _ => {
+                for pair in points.windows(2) {
+                    let ((a, wa), (b, wb)) = (pair[0], pair[1]);
+                    content += &format!(
+                        "{} w\n{} m\n{} l\nS\n",
+                        num((wa + wb) / 2.0),
+                        nums(&a),
+                        nums(&b)
+                    );
+                }
+            }
+        }
+        for &(p, w) in &points {
+            rects.push([p[0], p[1], p[0], p[1]]);
+            widest = widest.max(w);
+        }
+    }
+    Some(Appearance {
+        rect: union(&rects, widest / 2.0 + 1.0)?,
         content,
         multiply: false,
     })

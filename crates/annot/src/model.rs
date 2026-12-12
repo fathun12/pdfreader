@@ -29,6 +29,10 @@ pub enum Kind {
     Note {
         point: [f32; 2],
     },
+    /// Tanda tangan: titik [x, y, tebal] di ruang PDF (asal kiri-bawah), tebal berubah sepanjang goresan.
+    Sign {
+        strokes: Vec<Vec<[f32; 3]>>,
+    },
     /// Goresan pena: deret titik di ruang PDF (asal kiri-bawah); `width` dalam point.
     Ink {
         strokes: Vec<Vec<[f32; 2]>>,
@@ -48,8 +52,30 @@ impl Kind {
                 top: *y,
             }],
             Self::Ink { strokes, width } => ink_bounds(strokes, *width),
+            Self::Sign { strokes } => sign_bounds(strokes),
         }
     }
+}
+
+fn sign_bounds(strokes: &[Vec<[f32; 3]>]) -> Vec<Quad> {
+    let mut points = strokes.iter().flatten();
+    let Some(&[x0, y0, w0]) = points.next() else {
+        return Vec::new();
+    };
+    let (mut left, mut bottom) = (x0 - w0 / 2.0, y0 - w0 / 2.0);
+    let (mut right, mut top) = (x0 + w0 / 2.0, y0 + w0 / 2.0);
+    for &[x, y, w] in points {
+        left = left.min(x - w / 2.0);
+        bottom = bottom.min(y - w / 2.0);
+        right = right.max(x + w / 2.0);
+        top = top.max(y + w / 2.0);
+    }
+    vec![Quad {
+        left,
+        bottom,
+        right,
+        top,
+    }]
 }
 
 // Kotak pembungkus semua titik, diperbesar setengah tebal garis.

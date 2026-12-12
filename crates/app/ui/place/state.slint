@@ -1,0 +1,25 @@
+export global PlaceState {
+    in-out property <string> fill-shape: "check";
+    in-out property <int> fill-size: 1;
+    in-out property <int> sign-size: 1;
+    callback fill-shape-picked(string);
+    callback fill-size-picked(int);
+    callback sign-size-picked(int);
+
+    in-out property <bool> pad-open;
+    in property <image> pad-image;
+    in property <int> pad-strokes;
+    callback pad-opened();
+    callback pad-down(length, length);
+    callback pad-move(length, length);
+    callback pad-up();
+    callback pad-undo();
+    callback pad-clear();
+    callback pad-done();
+    callback pad-cancel();
+
+    in-out property <bool> retype-open;
+    in-out property <string> retype-text;
+    callback retype-apply(string);
+    callback retype-cancel();
+}
