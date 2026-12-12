@@ -1,0 +1,12 @@
+import { Icons } from "../icons.slint";
+import { IconStrip } from "../components/icon-strip.slint";
+
+export component FillBar inherits IconStrip {
+    tip-side: "left";
+    label: "Isi dan tanda tangan";
+    glyph: root.value == "sign" ? Icons.sign : Icons.fill;
+    items: [
+        { id: "fill", icon: Icons.fill, tip: "Isi formulir" },
+        { id: "sign", icon: Icons.sign, tip: "Tanda tangan" },
+    ];
+}

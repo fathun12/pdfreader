@@ -3,7 +3,7 @@ use std::path::Path;
 use lopdf::{Dictionary, Document, LoadOptions, Object};
 
 use crate::error::Error;
-use crate::model::{Kind, ObjRef, Quad, Rgb, Style};
+use crate::model::{Art, Kind, ObjRef, Placement, Quad, Rgb, Style};
 use crate::page::{self, Frame};
 
 const DEFAULT_COLOR: Rgb = [255, 229, 138];
@@ -140,6 +140,9 @@ fn note_point(doc: &Document, frame: &Frame, d: &Dictionary) -> Option<[f32; 2]>
 }
 
 fn ink(doc: &Document, frame: &Frame, d: &Dictionary) -> Option<Kind> {
+    if let Some(kind) = art(doc, d) {
+        return Some(kind);
+    }
     let list = doc
         .dereference(d.get(b"InkList").ok()?)
         .ok()?
@@ -165,6 +168,16 @@ fn ink(doc: &Document, frame: &Frame, d: &Dictionary) -> Option<Kind> {
         strokes,
         width: ink_width(doc, d),
     })
+}
+
+// Tanda tangan gambar, ketikan, atau berkas membawa isi dan letaknya di /PRA.
+fn art(doc: &Document, d: &Dictionary) -> Option<Kind> {
+    let (_, payload) = doc.dereference(d.get(b"PRA").ok()?).ok()?;
+    let Object::String(bytes, _) = payload else {
+        return None;
+    };
+    let (art, size, at): (Art, [f32; 2], Placement) = serde_json::from_slice(bytes).ok()?;
+    Some(Kind::Art { art, size, at })
 }
 
 // Tanda tangan buatan pdfreader membawa tebal per titik di /PRW.

@@ -1,3 +1,4 @@
+use annot::Art;
 use engine::PageBitmap;
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 use tiny_skia::{
@@ -6,6 +7,7 @@ use tiny_skia::{
 
 use crate::app::OverlayItem;
 
+pub mod art;
 pub mod ink;
 pub mod sign;
 
@@ -43,6 +45,11 @@ pub enum Mark {
     /// Tanda tangan: titik [x, y, tebal] dalam point, asal kiri-atas.
     Sign {
         strokes: Vec<Vec<[f32; 3]>>,
+    },
+    /// Tanda tangan: `m` memetakan ruang seni ke point halaman (asal kiri-atas).
+    Art {
+        art: Art,
+        m: [f32; 6],
     },
     /// Goresan pena: titik dalam point (asal kiri-atas), tebal dalam point.
     Ink {
@@ -126,6 +133,9 @@ pub fn composite(bitmap: &PageBitmap, marks: &[(Mark, [u8; 4])], scale: f32) -> 
                 for stroke in strokes {
                     sign::paint(&mut pixmap, stroke, scale, [*r, *g, *b, *a]);
                 }
+            }
+            Mark::Art { art, m } => {
+                art::paint(&mut pixmap, art, (*m).map(|v| v * scale), [*r, *g, *b, *a]);
             }
             Mark::Ink {
                 strokes,

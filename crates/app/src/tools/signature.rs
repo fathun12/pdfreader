@@ -1,18 +1,20 @@
-use std::fs;
-use std::path::PathBuf;
-
+use annot::Art;
 use serde::{Deserialize, Serialize};
 
+pub mod library;
 pub mod pen;
+pub mod picture;
+pub mod typed;
 
 /// Ukuran area gambar di layar, piksel logis.
 pub const PAD_W: f32 = 400.0;
 pub const PAD_H: f32 = 180.0;
+/// Tinta tanda tangan gambar.
 pub const COLOR: [u8; 3] = [0x1E, 0x3A, 0x8A];
-/// Lebar tanda tangan di halaman dalam point: kecil, sedang, besar.
-pub const WIDTHS: [f32; 3] = [90.0, 140.0, 200.0];
+/// Tinta tanda tangan ketikan dan dari file (sama dengan Hitam di palet pena).
+pub const BLACK: [u8; 3] = [0x22, 0x25, 0x2E];
 
-/// Tanda tangan jadi: titik [x, y, tebal] dalam piksel area gambar, asal kiri-atas kotak pembungkus.
+/// Hasil pad gambar: titik [x, y, tebal] dalam piksel area gambar, asal kiri-atas kotak pembungkus.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Signature {
     pub width: f32,
@@ -21,34 +23,20 @@ pub struct Signature {
 }
 
 impl Signature {
-    /// Goresan diskalakan ke lebar `target` point. Mengembalikan (goresan, lebar, tinggi).
-    pub fn placed(&self, target: f32) -> (Vec<Vec<[f32; 3]>>, f32, f32) {
-        let k = target / self.width.max(1.0);
-        let strokes = self
-            .strokes
-            .iter()
-            .map(|s| s.iter().map(|&[x, y, w]| [x * k, y * k, w * k]).collect())
-            .collect();
-        (strokes, target, self.height * k)
+    pub fn into_art(self) -> (Art, [f32; 2]) {
+        let size = [self.width.max(1.0), self.height.max(1.0)];
+        (Art::Strokes(self.strokes), size)
     }
 }
 
-fn file() -> Option<PathBuf> {
-    let base = std::env::var_os("LOCALAPPDATA")?;
-    Some(PathBuf::from(base).join("pdfreader").join("signature.json"))
+pub fn color_of(art: &Art) -> [u8; 3] {
+    match art {
+        Art::Strokes(_) => COLOR,
+        _ => BLACK,
+    }
 }
 
-pub fn load() -> Option<Signature> {
-    let bytes = fs::read(file()?).ok()?;
-    serde_json::from_slice(&bytes).ok()
-}
-
-pub fn save(signature: &Signature) -> Result<(), String> {
-    let path = file().ok_or("folder data tidak ditemukan")?;
-    let dir = path.parent().ok_or("folder data tidak ditemukan")?;
-    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let json = serde_json::to_vec(signature).map_err(|e| e.to_string())?;
-    let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, json).map_err(|e| e.to_string())?;
-    fs::rename(&tmp, &path).map_err(|e| e.to_string())
+/// Lebar awal di halaman, dalam point: tinggi sekitar 60 pt, lebar paling banyak 140 pt.
+pub fn default_width(size: [f32; 2]) -> f32 {
+    (60.0 * size[0] / size[1].max(1.0)).min(140.0)
 }

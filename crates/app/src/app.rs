@@ -235,6 +235,13 @@ pub fn apply(window: &MainWindow, update: &Update) {
     window.set_bar_color(update.picked.unwrap_or(-1));
     window.set_bar_ink(update.ink);
     window.set_doc_dirty(update.dirty);
+    let [ax, ay, aw, ah] = update.art.unwrap_or_default();
+    window.set_art_visible(update.art.is_some());
+    window.set_art_x(ax);
+    window.set_art_y(ay);
+    window.set_art_w(aw);
+    window.set_art_h(ah);
+    window.global::<PlaceState>().set_ghost_on(update.armed);
     state::with(|s| s.refresh_badges());
     let [nx, ny] = update.note.unwrap_or_default();
     window.set_note_visible(update.note.is_some());

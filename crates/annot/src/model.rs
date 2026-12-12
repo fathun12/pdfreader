@@ -1,3 +1,8 @@
+use std::io::{Read, Write};
+
+use flate2::read::ZlibDecoder;
+use flate2::write::ZlibEncoder;
+use flate2::Compression;
 use serde::{Deserialize, Serialize};
 
 pub type Rgb = [u8; 3];
@@ -38,6 +43,111 @@ pub enum Kind {
         strokes: Vec<Vec<[f32; 2]>>,
         width: f32,
     },
+    /// Tanda tangan gambar, ketikan, atau berkas. `size` = ukuran ruang seni, `at` = letaknya di halaman.
+    Art {
+        art: Art,
+        size: [f32; 2],
+        at: Placement,
+    },
+}
+
+/// Isi tanda tangan di ruang seni (asal kiri-atas, y ke bawah).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Art {
+    /// Goresan: titik [x, y, tebal].
+    Strokes(Vec<Vec<[f32; 3]>>),
+    /// Kontur terisi, mis. huruf ketikan.
+    Shapes(Vec<Vec<[f32; 2]>>),
+    /// Topeng alfa 8 bit (zlib); warnanya mengikuti warna anotasi.
+    Mask { w: u32, h: u32, z: Vec<u8> },
+}
+
+impl Art {
+    pub fn mask(w: u32, h: u32, alpha: &[u8]) -> Option<Self> {
+        let mut packer = ZlibEncoder::new(Vec::new(), Compression::fast());
+        packer.write_all(alpha).ok()?;
+        Some(Self::Mask {
+            w,
+            h,
+            z: packer.finish().ok()?,
+        })
+    }
+
+    /// Alfa mentah (w * h byte) dari topeng.
+    pub fn alpha(&self) -> Option<Vec<u8>> {
+        let Self::Mask { w, h, z } = self else {
+            return None;
+        };
+        let want = (*w as usize) * (*h as usize);
+        let mut out = Vec::with_capacity(want);
+        ZlibDecoder::new(z.as_slice()).read_to_end(&mut out).ok()?;
+        (out.len() == want).then_some(out)
+    }
+}
+
+/// Letak tanda tangan di ruang anotasi (point, asal kiri-bawah).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Placement {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    /// Derajat, searah jarum jam di layar.
+    pub turn: f32,
+    /// Cermin atas-bawah.
+    pub flip: bool,
+}
+
+impl Placement {
+    /// Titik ruang seni (asal kiri-atas) ke ruang anotasi (asal kiri-bawah).
+    pub fn map(&self, size: [f32; 2], [ax, ay]: [f32; 2]) -> [f32; 2] {
+        let k = self.width / size[0].max(1.0);
+        let (lx, mut ly) = ((ax - size[0] / 2.0) * k, (ay - size[1] / 2.0) * k);
+        if self.flip {
+            ly = -ly;
+        }
+        let (s, c) = self.turn.to_radians().sin_cos();
+        [self.x + lx * c - ly * s, self.y - (lx * s + ly * c)]
+    }
+
+    /// Matriks [a b c d e f] dari ruang seni ke ruang tujuan `to`.
+    pub fn matrix(&self, size: [f32; 2], to: impl Fn([f32; 2]) -> [f32; 2]) -> [f32; 6] {
+        let at = |p: [f32; 2]| to(self.map(size, p));
+        let (o, x, y) = (at([0.0, 0.0]), at([1.0, 0.0]), at([0.0, 1.0]));
+        [
+            x[0] - o[0],
+            x[1] - o[1],
+            y[0] - o[0],
+            y[1] - o[1],
+            o[0],
+            o[1],
+        ]
+    }
+}
+
+fn art_bounds(size: [f32; 2], at: &Placement) -> Vec<Quad> {
+    let corners = [
+        [0.0, 0.0],
+        [size[0], 0.0],
+        [0.0, size[1]],
+        [size[0], size[1]],
+    ];
+    let mut it = corners.map(|p| at.map(size, p)).into_iter();
+    let Some(first) = it.next() else {
+        return Vec::new();
+    };
+    let mut q = Quad {
+        left: first[0],
+        bottom: first[1],
+        right: first[0],
+        top: first[1],
+    };
+    for [x, y] in it {
+        q.left = q.left.min(x);
+        q.bottom = q.bottom.min(y);
+        q.right = q.right.max(x);
+        q.top = q.top.max(y);
+    }
+    vec![q]
 }
 
 impl Kind {
@@ -53,6 +163,7 @@ impl Kind {
             }],
             Self::Ink { strokes, width } => ink_bounds(strokes, *width),
             Self::Sign { strokes } => sign_bounds(strokes),
+            Self::Art { size, at, .. } => art_bounds(*size, at),
         }
     }
 }
@@ -137,4 +248,27 @@ pub struct Annotation {
     pub created: u64,
     pub modified: u64,
     pub note: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn placement_center_corner_and_flip() {
+        let at = Placement {
+            x: 100.0,
+            y: 200.0,
+            width: 50.0,
+            turn: 0.0,
+            flip: false,
+        };
+        let size = [40.0, 20.0];
+        let c = at.map(size, [20.0, 10.0]);
+        assert!((c[0] - 100.0).abs() < 1e-3 && (c[1] - 200.0).abs() < 1e-3);
+        let corner = at.map(size, [0.0, 0.0]);
+        assert!(corner[0] < 100.0 && corner[1] > 200.0);
+        let flipped = Placement { flip: true, ..at }.map(size, [0.0, 0.0]);
+        assert!(flipped[1] < 200.0);
+    }
 }

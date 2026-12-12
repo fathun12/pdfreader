@@ -1,7 +1,7 @@
 import { Palette } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
-import { PlaceState } from "place/state.slint";
+import { PlaceState, SlotItem } from "place/state.slint";
 import { IconButton } from "components/icon-button.slint";
 import { SignaturePad } from "views/signature-pad.slint";
 import { RetypeSheet } from "views/retype-sheet.slint";
@@ -11,6 +11,8 @@ import { MiniToastHost, MiniToastState } from "components/mini-toast.slint";
 import { Tooltip, TipState } from "components/tooltip.slint";
 import { TopBar } from "views/top-bar.slint";
 import { ToolPalette } from "views/tool-palette.slint";
+import { FillBar } from "views/fill-bar.slint";
+import { SignFlyout } from "views/sign-flyout.slint";
 import { SideRail } from "views/side-rail.slint";
 import { HomeView, HomeRow } from "views/home-view.slint";
 import { ToolStart } from "views/tool-start.slint";
@@ -34,7 +36,7 @@ import { MergeView, MergeRow, MergeInfo } from "views/merge-view.slint";
 import { SplitView, SplitInfo } from "views/split-view.slint";
 import { PaletteView, PaletteRow } from "views/palette-view.slint";
 
-export { Theme, SettingsState, PlaceState, ToastState, MiniToastState, PageItem, BadgeItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, HomeRow, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo, PaletteRow }
+export { Theme, SettingsState, PlaceState, SlotItem, ToastState, MiniToastState, PageItem, BadgeItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, HomeRow, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo, PaletteRow }
 
 export component MainWindow inherits Window {
     callback open-file();
@@ -103,6 +105,20 @@ export component MainWindow inherits Window {
     in-out property <string> note-text;
     callback note-click(length, length);
     callback place-click(length, length);
+    in property <bool> art-visible;
+    in property <length> art-x;
+    in property <length> art-y;
+    in property <length> art-w;
+    in property <length> art-h;
+    callback art-down(length, length) -> bool;
+    callback art-move(length, length);
+    callback art-up();
+    callback art-grip(length, length);
+    callback art-hit(length, length) -> bool;
+    callback art-scale(bool);
+    callback art-turn();
+    callback art-flip();
+    callback art-nudge(int, int);
     callback note-changed(string);
     callback note-save();
     callback note-remove();
@@ -272,6 +288,14 @@ export component MainWindow inherits Window {
         TipState.shown = false;
     }
 
+    // Tanda tangan siap ditempel: flyout menutup.
+    property <bool> armed: PlaceState.ghost-on;
+    changed armed => {
+        if root.armed {
+            root.options-open = false;
+        }
+    }
+
     changed is-dark => {
         root.dark-changed(root.is-dark);
     }
@@ -279,6 +303,10 @@ export component MainWindow inherits Window {
     changed tool => {
         root.tool-changed(root.tool);
         PlaceState.retype-open = false;
+        PlaceState.ghost-on = false;
+        if root.tool == "fill" || root.tool == "sign" {
+            fillbar.open = true;
+        }
         if root.tool != root.last-tool {
             root.last-tool = root.tool;
             root.options-open = true;
@@ -422,7 +450,42 @@ export component MainWindow inherits Window {
                     root.ink-up();
                 }
                 note-tool: root.tool == "note";
-                place-tool: root.tool == "fill" || root.tool == "sign" || root.tool == "edit";
+                place-tool: root.tool == "fill" || root.tool == "edit";
+                art-tool: root.tool == "sign";
+                px-per-pt: root.zoom-percent * 1.0 / 75;
+                art-visible: root.art-visible;
+                art-x: root.art-x;
+                art-y: root.art-y;
+                art-w: root.art-w;
+                art-h: root.art-h;
+                art-down(x, y) => {
+                    root.options-open = false;
+                    root.art-down(x, y)
+                }
+                art-move(x, y) => {
+                    root.art-move(x, y);
+                }
+                art-up() => {
+                    root.art-up();
+                }
+                art-grip(x, y) => {
+                    root.art-grip(x, y);
+                }
+                art-hit(x, y) => {
+                    root.art-hit(x, y)
+                }
+                art-scale(up) => {
+                    root.art-scale(up);
+                }
+                art-turn() => {
+                    root.art-turn();
+                }
+                art-flip() => {
+                    root.art-flip();
+                }
+                art-nudge(dx, dy) => {
+                    root.art-nudge(dx, dy);
+                }
                 place-click(x, y) => {
                     root.options-open = false;
                     root.place-click(x, y);
@@ -503,6 +566,16 @@ export component MainWindow inherits Window {
                 visible: !root.covered;
                 x: parent.width - self.width - 16px;
                 y: rail.y + rail.height + 8px;
+                value <=> root.tool;
+                picked(id) => {
+                    root.options-open = id == root.last-tool ? !root.options-open : true;
+                    root.last-tool = id;
+                }
+            }
+            fillbar := FillBar {
+                visible: !root.covered;
+                x: parent.width - self.width - 16px;
+                y: tools.y + tools.height + 8px;
                 value <=> root.tool;
                 picked(id) => {
                     root.options-open = id == root.last-tool ? !root.options-open : true;
@@ -642,13 +715,13 @@ export component MainWindow inherits Window {
             }
                         Springy {
                 x: parent.width - self.width - 72px - root.dock-gap;
-                y: tools.y + 306px;
+                y: fillbar.y + 40px;
                 width: fill-opts.preferred-width;
                 height: 44px;
                 visible: !root.covered;
                 dx: 16px;
                 dy: 0px;
-                open: root.tool == "fill" && root.has-doc && root.options-open && tools.open;
+                open: root.tool == "fill" && root.has-doc && root.options-open && fillbar.open;
 
                 Popover {
                     width: parent.width;
@@ -707,37 +780,30 @@ export component MainWindow inherits Window {
             }
             Springy {
                 x: parent.width - self.width - 72px - root.dock-gap;
-                y: tools.y + 344px;
+                y: fillbar.y + 68px;
                 width: sign-opts.preferred-width;
-                height: 44px;
+                height: 64px;
                 visible: !root.covered;
                 dx: 16px;
                 dy: 0px;
-                open: root.tool == "sign" && root.has-doc && root.options-open && tools.open;
+                open: root.tool == "sign" && root.has-doc && root.options-open && fillbar.open;
 
                 Popover {
                     width: parent.width;
                     height: parent.height;
 
-                    sign-opts := HorizontalLayout {
-                        padding: 8px;
-                        spacing: 4px;
-
-                        IconButton {
-                            icon: Icons.sign;
-                            tip: "Buat atau ganti tanda tangan";
-                            clicked => {
-                                PlaceState.pad-open = true;
-                                PlaceState.pad-opened();
-                            }
+                    sign-opts := SignFlyout {
+                        slots: PlaceState.slots;
+                        choose(index) => {
+                            PlaceState.sign-use(index);
+                            root.options-open = false;
                         }
-                        for tag[index] in ["S", "M", "L"]: Chip {
-                            label: tag;
-                            active: PlaceState.sign-size == index;
-                            clicked => {
-                                PlaceState.sign-size = index;
-                                PlaceState.sign-size-picked(index);
-                            }
+                        remove(index) => {
+                            PlaceState.sign-remove(index);
+                        }
+                        add() => {
+                            PlaceState.pad-open = true;
+                            PlaceState.pad-opened();
                         }
                     }
                 }

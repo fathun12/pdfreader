@@ -147,6 +147,9 @@ impl State {
 
     pub(super) fn picked_bar(&self) -> Option<[f32; 2]> {
         let a = self.picked_annotation()?;
+        if matches!(a.kind, Kind::Art { .. }) {
+            return None;
+        }
         let [x, y, w, _] = self.annotation_rects(a, 0.0)?.into_iter().next()?;
         Some([x + w / 2.0, y])
     }
@@ -236,6 +239,10 @@ impl State {
                             .iter()
                             .map(|s| s.iter().map(|&[x, y, w]| [x, height - y - dy, w]).collect())
                             .collect(),
+                    },
+                    Kind::Art { art, size, at } => Mark::Art {
+                        art: art.clone(),
+                        m: at.matrix(*size, |p| [p[0], height - p[1] - dy]),
                     },
                     Kind::Ink { strokes, width } => Mark::Ink {
                         strokes: strokes

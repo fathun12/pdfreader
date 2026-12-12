@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use crate::history::{History, States};
-use crate::model::{Annotation, Kind, ObjRef, Rgb, Style};
+use crate::model::{Annotation, Kind, ObjRef, Placement, Rgb, Style};
 use crate::plan::{Plan, Saved, Stale};
 use crate::reader::Found;
 
@@ -114,6 +114,24 @@ impl Store {
             .filter(|a| matches!(a.kind, Kind::Ink { .. }) && a.kind.hit(x, y, radius))
             .map(|a| a.id)
             .collect()
+    }
+
+    /// Tanda tangan teratas di titik ruang PDF.
+    pub fn hit_art(&self, page: usize, x: f32, y: f32, pad: f32) -> Option<u64> {
+        self.items
+            .iter()
+            .rev()
+            .find(|a| a.page == page && matches!(a.kind, Kind::Art { .. }) && a.kind.hit(x, y, pad))
+            .map(|a| a.id)
+    }
+
+    /// Mengganti letak tanda tangan. Mengembalikan halaman bila berubah.
+    pub fn set_art(&mut self, id: u64, at: Placement) -> Option<usize> {
+        self.change(id, |a| {
+            if let Kind::Art { at: old, .. } = &mut a.kind {
+                *old = at;
+            }
+        })
     }
 
     pub fn on_page(&self, page: usize) -> impl Iterator<Item = &Annotation> {

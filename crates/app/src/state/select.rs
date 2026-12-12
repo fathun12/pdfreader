@@ -78,6 +78,8 @@ impl State {
     }
 
     pub fn select_clear(&mut self) -> Update {
+        self.place.armed = None;
+        self.place.drag = None;
         self.close_editor(true);
         self.dragging = false;
         self.press = None;

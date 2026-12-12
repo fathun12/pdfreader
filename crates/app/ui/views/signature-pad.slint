@@ -1,7 +1,113 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { IconButton } from "../components/icon-button.slint";
+import { Chip } from "../components/chip.slint";
+import { ActionButton } from "../components/action-button.slint";
 import { PlaceState } from "../place/state.slint";
+
+component TypePanel inherits Rectangle {
+    background: #ffffff;
+    border-radius: Theme.radius-md;
+    clip: true;
+
+    init => {
+        input.focus();
+    }
+
+    Rectangle {
+        x: 12px;
+        y: 10px;
+        width: 376px;
+        height: 32px;
+        border-radius: Theme.radius-sm;
+        border-width: 1px;
+        border-color: input.has-focus ? Theme.accent : #d4d4d8;
+
+        input := TextInput {
+            x: 10px;
+            y: 0px;
+            width: parent.width - 20px;
+            height: parent.height;
+            text <=> PlaceState.type-text;
+            vertical-alignment: center;
+            font-size: 14px;
+            color: #1d1f23;
+            edited => {
+                PlaceState.type-edited(self.text);
+            }
+        }
+
+        if PlaceState.type-text == "": Text {
+            x: 10px;
+            y: 0px;
+            width: parent.width - 20px;
+            height: parent.height;
+            text: "Ketik nama atau inisial";
+            vertical-alignment: center;
+            font-size: 14px;
+            color: #a1a1aa;
+        }
+    }
+
+    Image {
+        x: 12px;
+        y: 50px;
+        width: 376px;
+        height: 72px;
+        source: PlaceState.type-preview;
+        image-fit: contain;
+    }
+
+    for name[index] in PlaceState.type-fonts: Chip {
+        x: 12px + Math.mod(index, 3) * 128px;
+        y: 130px + Math.floor(index / 3) * 32px;
+        label: name;
+        active: PlaceState.type-font == index;
+        clicked => {
+            PlaceState.type-font = index;
+            PlaceState.font-picked(index);
+        }
+    }
+}
+
+component ImagePanel inherits Rectangle {
+    background: #ffffff;
+    border-radius: Theme.radius-md;
+    clip: true;
+
+    if PlaceState.image-ready: Image {
+        x: 12px;
+        y: 8px;
+        width: 376px;
+        height: 118px;
+        source: PlaceState.image-preview;
+        image-fit: contain;
+    }
+
+    if !PlaceState.image-ready: Text {
+        x: 32px;
+        y: 24px;
+        width: 336px;
+        height: 80px;
+        text: "Pilih foto atau pindaian tanda tangan (JPG, PNG, GIF, BMP). Latar terang dibuang otomatis.";
+        wrap: word-wrap;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        font-size: 13px;
+        color: #71717a;
+    }
+
+    ActionButton {
+        x: (parent.width - self.width) / 2;
+        y: 132px;
+        icon: Icons.upload;
+        label: PlaceState.image-ready ? "Ganti gambar" : "Pilih gambar";
+        primary: true;
+        clicked => {
+            PlaceState.image-pick();
+        }
+    }
+}
 
 // Area gambar 400x180 px logis; ukurannya harus sama dengan PAD_W dan PAD_H di tools/signature.rs.
 export component SignaturePad inherits Rectangle {
@@ -18,7 +124,7 @@ export component SignaturePad inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         width: 440px;
-        height: 276px;
+        height: 316px;
         background: Theme.surface;
         border-radius: Theme.radius-lg;
         border-width: 1px;
@@ -33,9 +139,26 @@ export component SignaturePad inherits Rectangle {
             height: parent.height;
         }
 
-        Rectangle {
+        HorizontalLayout {
             x: 20px;
             y: 20px;
+            width: 400px;
+            height: 28px;
+            spacing: 6px;
+            alignment: start;
+
+            for tab in [{ id: "draw", name: "Gambar" }, { id: "type", name: "Ketik" }, { id: "image", name: "Gambar file" }]: Chip {
+                label: tab.name;
+                active: PlaceState.pad-mode == tab.id;
+                clicked => {
+                    PlaceState.pad-mode = tab.id;
+                }
+            }
+        }
+
+        if PlaceState.pad-mode == "draw": Rectangle {
+            x: 20px;
+            y: 60px;
             width: 400px;
             height: 180px;
             background: #ffffff;
@@ -99,15 +222,29 @@ export component SignaturePad inherits Rectangle {
             }
         }
 
+        if PlaceState.pad-mode == "type": TypePanel {
+            x: 20px;
+            y: 60px;
+            width: 400px;
+            height: 180px;
+        }
+
+        if PlaceState.pad-mode == "image": ImagePanel {
+            x: 20px;
+            y: 60px;
+            width: 400px;
+            height: 180px;
+        }
+
         HorizontalLayout {
             x: 20px;
-            y: 216px;
+            y: 252px;
             width: 400px;
             height: 44px;
             alignment: end;
             spacing: 4px;
 
-            IconButton {
+            if PlaceState.pad-mode == "draw": IconButton {
                 icon: Icons.undo;
                 tip: "Urungkan goresan";
                 tip-side: "top";
@@ -116,7 +253,7 @@ export component SignaturePad inherits Rectangle {
                 }
             }
 
-            IconButton {
+            if PlaceState.pad-mode == "draw": IconButton {
                 icon: Icons.trash;
                 tip: "Bersihkan";
                 tip-side: "top";

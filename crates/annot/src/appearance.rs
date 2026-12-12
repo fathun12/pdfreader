@@ -1,4 +1,4 @@
-use crate::model::{Annotation, Kind, Quad};
+use crate::model::{Annotation, Art, Kind, Placement, Quad};
 use crate::page::Frame;
 
 pub struct Appearance {
@@ -36,6 +36,7 @@ pub fn build(a: &Annotation, frame: &Frame) -> Option<Appearance> {
         }
         Kind::Ink { strokes, width } => ink(strokes, *width, frame, rgb),
         Kind::Sign { strokes } => sign(strokes, frame, rgb),
+        Kind::Art { art, size, at } => art_look(art, *size, at, frame, rgb),
     }
 }
 
@@ -106,6 +107,76 @@ fn ink(strokes: &[Vec<[f32; 2]>], width: f32, frame: &Frame, rgb: [f32; 3]) -> O
         content,
         multiply: false,
     })
+}
+
+fn art_look(
+    art: &Art,
+    size: [f32; 2],
+    at: &Placement,
+    frame: &Frame,
+    rgb: [f32; 3],
+) -> Option<Appearance> {
+    match art {
+        Art::Strokes(strokes) => {
+            let k = at.width / size[0].max(1.0);
+            let mapped: Vec<Vec<[f32; 3]>> = strokes
+                .iter()
+                .map(|s| {
+                    s.iter()
+                        .map(|&[x, y, w]| {
+                            let [mx, my] = at.map(size, [x, y]);
+                            [mx, my, w * k]
+                        })
+                        .collect()
+                })
+                .collect();
+            sign(&mapped, frame, rgb)
+        }
+        Art::Shapes(shapes) => {
+            let mut content = format!("{} rg\n", nums(&rgb));
+            let mut points = Vec::new();
+            for shape in shapes {
+                for (i, &p) in shape.iter().enumerate() {
+                    let u = frame.to_user(at.map(size, p));
+                    let op = if i == 0 { "m" } else { "l" };
+                    content += &format!("{} {op}\n", nums(&u));
+                    points.push([u[0], u[1], u[0], u[1]]);
+                }
+                content += "h\n";
+            }
+            content += "f\n";
+            Some(Appearance {
+                rect: union(&points, 1.0)?,
+                content,
+                multiply: false,
+            })
+        }
+        Art::Mask { .. } => {
+            let [w, h] = size;
+            let unit = |u: f32, v: f32| frame.to_user(at.map(size, [u * w, (1.0 - v) * h]));
+            let (o, x, y) = (unit(0.0, 0.0), unit(1.0, 0.0), unit(0.0, 1.0));
+            let m = [
+                x[0] - o[0],
+                x[1] - o[1],
+                y[0] - o[0],
+                y[1] - o[1],
+                o[0],
+                o[1],
+            ];
+            let corners = [
+                unit(0.0, 0.0),
+                unit(1.0, 0.0),
+                unit(0.0, 1.0),
+                unit(1.0, 1.0),
+            ]
+            .map(|c| [c[0], c[1], c[0], c[1]]);
+            Some(Appearance {
+                rect: union(&corners, 1.0)?,
+                content: format!("q {} cm /Im0 Do Q\n", nums(&m)),
+                multiply: false,
+            })
+        }
+    }
 }
 
 // Tiap ruas digores sendiri dengan rata-rata tebal ujungnya, ujung bulat.

@@ -79,6 +79,7 @@ const ALL: &[Entry] = &[
     entry("tool-note", "Alat: Catatan", "", Command::Tool("note")),
     entry("tool-draw", "Alat: Gambar", "", Command::Tool("draw")),
     entry("tool-eraser", "Alat: Hapus", "", Command::Tool("eraser")),
+    entry("sign", "Alat: Tanda tangan", "", Command::Tool("sign")),
     entry("zoom-in", "Perbesar", "Ctrl+=", Command::Zoom("in")),
     entry("zoom-out", "Perkecil", "Ctrl+-", Command::Zoom("out")),
     entry(

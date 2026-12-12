@@ -1,0 +1,101 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Pill } from "../components/pill.slint";
+import { IconButton } from "../components/icon-button.slint";
+import { Swatch, SwatchItem } from "../components/swatch.slint";
+
+// Toolbar tanda tangan terpilih: ukuran, putar, cermin, warna (melebar), hapus.
+export component SignBar inherits Pill {
+    in property <[SwatchItem]> swatches;
+    in property <int> active-color: -1;
+    callback smaller();
+    callback larger();
+    callback turn();
+    callback flip();
+    callback recolor(int);
+    callback remove();
+
+    property <bool> colors: false;
+
+    width: row.preferred-width;
+    height: Theme.control + 8px;
+    animate width {
+        duration: Theme.dur;
+        easing: ease-out;
+    }
+
+    TouchArea { }
+
+    row := HorizontalLayout {
+        padding: 4px;
+        spacing: 2px;
+
+        IconButton {
+            icon: Icons.smaller;
+            tip: "Perkecil";
+            clicked => {
+                root.smaller();
+            }
+        }
+
+        IconButton {
+            icon: Icons.larger;
+            tip: "Perbesar";
+            clicked => {
+                root.larger();
+            }
+        }
+
+        IconButton {
+            icon: Icons.turn-right;
+            tip: "Putar";
+            clicked => {
+                root.turn();
+            }
+        }
+
+        IconButton {
+            icon: Icons.flip;
+            tip: "Balik atas-bawah";
+            clicked => {
+                root.flip();
+            }
+        }
+
+        IconButton {
+            icon: Icons.palette;
+            tip: "Warna";
+            active: root.colors;
+            clicked => {
+                root.colors = !root.colors;
+            }
+        }
+
+        if root.colors: HorizontalLayout {
+            padding-left: 4px;
+            padding-right: 4px;
+            spacing: 6px;
+
+            for swatch[index] in root.swatches: VerticalLayout {
+                alignment: center;
+
+                Swatch {
+                    fill: swatch.color;
+                    tip: swatch.name;
+                    active: index == root.active-color;
+                    clicked => {
+                        root.recolor(index);
+                    }
+                }
+            }
+        }
+
+        IconButton {
+            icon: Icons.trash;
+            tip: "Hapus";
+            clicked => {
+                root.remove();
+            }
+        }
+    }
+}

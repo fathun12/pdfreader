@@ -8,6 +8,7 @@ annot = { version = "0.1.0", path = "../annot" }
 arboard = { version = "3.7.0", default-features = false }
 convert = { version = "0.1.0", path = "../convert" }
 engine = { version = "0.1.0", path = "../engine" }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "bmp"] }
 ocr = { version = "0.1.0", path = "../ocr" }
 pdfops = { version = "0.1.0", path = "../pdfops" }
 rfd = "0.18.0"
@@ -15,6 +16,7 @@ serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 slint = { version = "1.19.1", features = ["unstable-winit-030", "raw-window-handle-06", "renderer-femtovg-wgpu"] }
 tiny-skia = "0.12.0"
+ttf-parser = "0.25.1"
 
 [build-dependencies]
 slint-build = "1.19.1"

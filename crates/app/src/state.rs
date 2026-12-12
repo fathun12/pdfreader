@@ -1,4 +1,5 @@
 mod annots;
+mod art;
 mod badges;
 mod compress;
 mod conversion;
@@ -95,6 +96,10 @@ pub struct Update {
     pub note: Option<[f32; 2]>,
     /// Ada perubahan anotasi yang belum disimpan ke file.
     pub dirty: bool,
+    /// Kotak tanda tangan terpilih di koordinat konten.
+    pub art: Option<[f32; 4]>,
+    /// Tanda tangan sedang mengikuti kursor, siap ditempel.
+    pub armed: bool,
 }
 
 pub struct State {
@@ -450,6 +455,8 @@ impl State {
             ink: self.picked_is_ink(),
             note: self.editor_at(),
             dirty: self.store.dirty(),
+            art: self.picked_art(),
+            armed: self.place.armed.is_some(),
         }
     }
 

@@ -1,12 +1,24 @@
+export struct SlotItem {
+    preview: image,
+}
+
 export global PlaceState {
     in-out property <string> fill-shape: "check";
     in-out property <int> fill-size: 1;
-    in-out property <int> sign-size: 1;
     callback fill-shape-picked(string);
     callback fill-size-picked(int);
-    callback sign-size-picked(int);
+
+    // Tanda tangan tersimpan (maksimal dua) dan pratinjau yang mengikuti kursor.
+    in property <[SlotItem]> slots;
+    callback sign-use(int);
+    callback sign-remove(int);
+    in-out property <bool> ghost-on;
+    in property <image> ghost-image;
+    in property <float> ghost-w;
+    in property <float> ghost-h;
 
     in-out property <bool> pad-open;
+    in-out property <string> pad-mode: "draw";
     in property <image> pad-image;
     in property <int> pad-strokes;
     callback pad-opened();
@@ -17,6 +29,18 @@ export global PlaceState {
     callback pad-clear();
     callback pad-done();
     callback pad-cancel();
+
+    in-out property <string> type-text;
+    in-out property <int> type-font: 0;
+    in property <[string]> type-fonts;
+    in property <image> type-preview;
+    in property <bool> type-ready;
+    callback type-edited(string);
+    callback font-picked(int);
+
+    in property <image> image-preview;
+    in property <bool> image-ready;
+    callback image-pick();
 
     in-out property <bool> retype-open;
     in-out property <string> retype-text;

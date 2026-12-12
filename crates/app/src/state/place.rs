@@ -4,13 +4,14 @@ use annot::{Kind, Style};
 use engine::PageText;
 use pdfops::Edit;
 
+use super::art::Drag;
 use super::{State, Update};
 use crate::app::OverlayItem;
 use crate::overlay;
 use crate::tools::draw::INKS;
 use crate::tools::fill::{Shape, SIZES};
 use crate::tools::select;
-use crate::tools::signature::{self, Signature};
+use crate::tools::signature::library::Saved;
 
 // Ukuran font untuk teks baru, dalam point.
 const NEW_TEXT_SIZE: f32 = 12.0;
@@ -57,10 +58,9 @@ pub struct Job {
     pub plan: annot::Plan,
 }
 
-/// Hasil klik alat Isi, Tanda tangan, atau Edit teks.
+/// Hasil klik alat Isi atau Edit teks.
 pub enum Click {
     Done,
-    NeedSignature,
     Edit(String),
 }
 
@@ -68,10 +68,13 @@ pub struct Place {
     tool: Active,
     shape: Shape,
     size: usize,
-    sign_size: usize,
-    sign: Option<Signature>,
     retype: Option<Retype>,
     job: Option<Job>,
+    /// Tanda tangan tersimpan (maksimal dua).
+    pub(super) lib: Vec<Saved>,
+    /// Tanda tangan yang mengikuti kursor sampai ditempel.
+    pub(super) armed: Option<Saved>,
+    pub(super) drag: Option<Drag>,
 }
 
 impl Default for Place {
@@ -80,10 +83,11 @@ impl Default for Place {
             tool: Active::None,
             shape: Shape::default(),
             size: 1,
-            sign_size: 1,
-            sign: None,
             retype: None,
             job: None,
+            lib: Vec::new(),
+            armed: None,
+            drag: None,
         }
     }
 }
@@ -91,6 +95,10 @@ impl Default for Place {
 impl State {
     pub(super) fn place_tool(&mut self, id: &str) {
         self.place.tool = Active::from_id(id);
+        if id != "sign" {
+            self.place.armed = None;
+        }
+        self.place.drag = None;
         if self.place.retype.take().is_some() {
             self.refresh_overlay();
         }
@@ -106,16 +114,6 @@ impl State {
         }
     }
 
-    pub fn place_sign_size(&mut self, index: usize) {
-        if index < signature::WIDTHS.len() {
-            self.place.sign_size = index;
-        }
-    }
-
-    pub fn place_signature(&mut self, sign: Signature) {
-        self.place.sign = Some(sign);
-    }
-
     pub fn place_click(&mut self, x: f32, y: f32) -> (Update, Click) {
         self.close_editor(true);
         let click = match self.place.tool {
@@ -123,13 +121,8 @@ impl State {
                 self.stamp_shape(x, y);
                 Click::Done
             }
-            Active::Sign if self.place.sign.is_some() => {
-                self.stamp_sign(x, y);
-                Click::Done
-            }
-            Active::Sign => Click::NeedSignature,
             Active::Edit => self.begin_retype(x, y),
-            Active::None => Click::Done,
+            Active::Sign | Active::None => Click::Done,
         };
         (self.steady(), click)
     }
@@ -246,31 +239,6 @@ impl State {
         let color = INKS[self.ink_color].1;
         self.store
             .add_styled(page, Kind::Ink { strokes, width }, color, Style::default());
-        self.recompose(page);
-    }
-
-    fn stamp_sign(&mut self, x: f32, y: f32) {
-        let Some((page, px, py)) = self.page_point(x, y) else {
-            return;
-        };
-        let Some(&(pw, ph)) = self.sizes.get(page) else {
-            return;
-        };
-        let Some(sign) = &self.place.sign else { return };
-        let (shape, w, h) = sign.placed(signature::WIDTHS[self.place.sign_size]);
-        let left = (px - w / 2.0).clamp(0.0, (pw - w).max(0.0));
-        let top = (py - h / 2.0).clamp(0.0, (ph - h).max(0.0));
-        let strokes: Vec<Vec<[f32; 3]>> = shape
-            .into_iter()
-            .map(|s| {
-                s.into_iter()
-                    .map(|[sx, sy, sw]| [left + sx, ph - (top + sy), sw])
-                    .collect()
-            })
-            .collect();
-        self.store.begin();
-        self.store
-            .add(page, Kind::Sign { strokes }, signature::COLOR);
         self.recompose(page);
     }
 }

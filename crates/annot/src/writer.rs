@@ -1,11 +1,14 @@
 use std::fs;
+use std::io::Write;
 use std::path::Path;
 
+use flate2::write::ZlibEncoder;
+use flate2::Compression;
 use lopdf::{Dictionary, Document, IncrementalDocument, Object, ObjectId, Stream};
 
 use crate::appearance::{self, Appearance};
 use crate::error::Error;
-use crate::model::{Annotation, Kind};
+use crate::model::{Annotation, Art, Kind};
 use crate::page::{self, Frame};
 use crate::plan::{Plan, Saved};
 
@@ -87,7 +90,9 @@ fn add_annotation(
     form.set("Subtype", "Form");
     form.set("BBox", numbers(&ap.rect));
     let alpha = f32::from(a.style.opacity) / 100.0;
-    form.set("Resources", resources(ap.multiply || a.style.marker, alpha));
+    let mut res = resources(ap.multiply || a.style.marker, alpha);
+    mask_image(doc, a, &mut res)?;
+    form.set("Resources", res);
     let content = format!("/GS gs\n{}", ap.content);
     let stream = doc.try_add_object(Stream::new(form, content.into_bytes()))?;
     let mut appearance = Dictionary::new();
@@ -203,6 +208,23 @@ fn kind_entries(d: &mut Dictionary, a: &Annotation, frame: &Frame) {
             border.set("W", peak);
             d.set("BS", border);
         }
+        Kind::Art { art, size, at } => {
+            let corners: Vec<f32> = a.kind.bounds().first().map_or_else(Vec::new, |q| {
+                let [l, b, r, t] = frame.rect_to_user(q);
+                vec![l, b, r, b, r, t, l, t, l, b]
+            });
+            d.set("InkList", vec![Object::Array(numbers(&corners))]);
+            // Kunci pribadi: isi dan letak asli, supaya bisa dibaca ulang utuh.
+            if let Ok(json) = serde_json::to_vec(&(art, size, at)) {
+                d.set(
+                    "PRA",
+                    Object::String(json, lopdf::StringFormat::Hexadecimal),
+                );
+            }
+            let mut border = Dictionary::new();
+            border.set("W", 1);
+            d.set("BS", border);
+        }
         Kind::Ink { strokes, width } => {
             let list: Vec<Object> = strokes
                 .iter()
@@ -219,12 +241,51 @@ fn kind_entries(d: &mut Dictionary, a: &Annotation, frame: &Frame) {
     }
 }
 
+/// Tanda tangan dari file gambar: satu warna dengan SMask abu-abu sebagai bentuknya.
+fn mask_image(doc: &mut Document, a: &Annotation, res: &mut Dictionary) -> Result<(), Error> {
+    let Kind::Art {
+        art: Art::Mask { w, h, z },
+        ..
+    } = &a.kind
+    else {
+        return Ok(());
+    };
+    let mut soft = Dictionary::new();
+    soft.set("Type", "XObject");
+    soft.set("Subtype", "Image");
+    soft.set("Width", i64::from(*w));
+    soft.set("Height", i64::from(*h));
+    soft.set("ColorSpace", "DeviceGray");
+    soft.set("BitsPerComponent", 8);
+    soft.set("Filter", "FlateDecode");
+    let soft_id = doc.try_add_object(Stream::new(soft, z.clone()))?;
+
+    let pixels = (*w as usize) * (*h as usize);
+    let raw: Vec<u8> = a.color.iter().copied().cycle().take(pixels * 3).collect();
+    let mut packer = ZlibEncoder::new(Vec::new(), Compression::fast());
+    packer.write_all(&raw)?;
+    let mut image = Dictionary::new();
+    image.set("Type", "XObject");
+    image.set("Subtype", "Image");
+    image.set("Width", i64::from(*w));
+    image.set("Height", i64::from(*h));
+    image.set("ColorSpace", "DeviceRGB");
+    image.set("BitsPerComponent", 8);
+    image.set("Filter", "FlateDecode");
+    image.set("SMask", soft_id);
+    let image_id = doc.try_add_object(Stream::new(image, packer.finish()?))?;
+    let mut xobjects = Dictionary::new();
+    xobjects.set("Im0", image_id);
+    res.set("XObject", xobjects);
+    Ok(())
+}
+
 fn subtype(kind: &Kind) -> &'static str {
     match kind {
         Kind::Highlight { .. } => "Highlight",
         Kind::Underline { .. } => "Underline",
         Kind::Note { .. } => "Text",
-        Kind::Ink { .. } | Kind::Sign { .. } => "Ink",
+        Kind::Ink { .. } | Kind::Sign { .. } | Kind::Art { .. } => "Ink",
     }
 }
 

@@ -7,6 +7,8 @@ import { SwatchItem } from "../components/swatch.slint";
 import { ScrollBar } from "../components/scrollbar.slint";
 import { CommentBadge } from "../components/comment-badge.slint";
 import { TipState } from "../components/tooltip.slint";
+import { PlaceState } from "../place/state.slint";
+import { SignBar } from "sign-bar.slint";
 
 export struct PageItem {
     x: length,
@@ -78,6 +80,25 @@ export component PageList inherits Rectangle {
     callback ink-up();
     in property <bool> note-tool;
     in property <bool> place-tool;
+    in property <bool> art-tool;
+    in property <float> px-per-pt: 1.333;
+    in property <bool> art-visible;
+    in property <length> art-x;
+    in property <length> art-y;
+    in property <length> art-w;
+    in property <length> art-h;
+    callback art-down(length, length) -> bool;
+    callback art-move(length, length);
+    callback art-up();
+    callback art-grip(length, length);
+    callback art-hit(length, length) -> bool;
+    callback art-scale(bool);
+    callback art-turn();
+    callback art-flip();
+    callback art-nudge(int, int);
+    property <bool> over-art;
+    property <bool> dragging-art;
+    property <bool> gripping;
     callback place-click(length, length);
     in property <bool> note-visible;
     in property <length> note-x;
@@ -134,11 +155,28 @@ export component PageList inherits Rectangle {
 
         key-pressed(event) => {
             if event.text == Key.Escape {
+                PlaceState.ghost-on = false;
                 if root.panning {
                     root.pan-stop();
                 } else {
                     root.select-clear();
                 }
+                return EventResult.accept;
+            }
+            if root.art-visible && event.text == Key.LeftArrow {
+                root.art-nudge(event.modifiers.shift ? -10 : -1, 0);
+                return EventResult.accept;
+            }
+            if root.art-visible && event.text == Key.RightArrow {
+                root.art-nudge(event.modifiers.shift ? 10 : 1, 0);
+                return EventResult.accept;
+            }
+            if root.art-visible && event.text == Key.UpArrow {
+                root.art-nudge(0, event.modifiers.shift ? -10 : -1);
+                return EventResult.accept;
+            }
+            if root.art-visible && event.text == Key.DownArrow {
+                root.art-nudge(0, event.modifiers.shift ? 10 : 1);
                 return EventResult.accept;
             }
             if event.text == Key.Delete && root.bar-picked {
@@ -237,15 +275,21 @@ export component PageList inherits Rectangle {
                     EventResult.reject
                 }
             }
-            mouse-cursor: root.panning ? MouseCursor.move : root.eraser-tool ? MouseCursor.none : root.marker-tool ? MouseCursor.text : root.zoom-tool || root.ink-tool || root.place-tool ? MouseCursor.crosshair : root.select-tool ? MouseCursor.text : root.note-tool ? MouseCursor.pointer : MouseCursor.default;
+            mouse-cursor: root.panning ? MouseCursor.move : root.art-tool ? (root.dragging-art ? MouseCursor.move : (PlaceState.ghost-on || root.over-art) ? MouseCursor.pointer : MouseCursor.default) : root.eraser-tool ? MouseCursor.none : root.marker-tool ? MouseCursor.text : root.zoom-tool || root.ink-tool || root.place-tool ? MouseCursor.crosshair : root.select-tool ? MouseCursor.text : root.note-tool ? MouseCursor.pointer : MouseCursor.default;
             changed mouse-x => {
                 if root.panning {
                     root.pan-move(self.mouse-x, self.mouse-y);
+                }
+                if root.art-tool && !self.pressed {
+                    root.over-art = root.art-hit(self.mouse-x, self.mouse-y);
                 }
             }
             changed mouse-y => {
                 if root.panning {
                     root.pan-move(self.mouse-x, self.mouse-y);
+                }
+                if root.art-tool && !self.pressed {
+                    root.over-art = root.art-hit(self.mouse-x, self.mouse-y);
                 }
             }
             moved => {
@@ -255,6 +299,9 @@ export component PageList inherits Rectangle {
                     }
                     if root.ink-tool {
                         root.ink-move(self.mouse-x, self.mouse-y);
+                    }
+                    if root.art-tool && root.dragging-art {
+                        root.art-move(self.mouse-x, self.mouse-y);
                     }
                 }
             }
@@ -284,9 +331,16 @@ export component PageList inherits Rectangle {
                         if root.ink-tool && event.button == PointerEventButton.left {
                             root.ink-down(self.mouse-x, self.mouse-y);
                         }
+                        if root.art-tool && event.button == PointerEventButton.left {
+                            root.dragging-art = root.art-down(self.mouse-x, self.mouse-y);
+                        }
                     }
                     if root.ink-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
                         root.ink-up();
+                    }
+                    if root.art-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                        root.dragging-art = false;
+                        root.art-up();
                     }
                     if root.select-tool && event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
                         root.select-up();
@@ -312,6 +366,75 @@ export component PageList inherits Rectangle {
             border-radius: 12px;
             border-width: 1.5px;
             border-color: Theme.text;
+        }
+
+        if root.art-tool && PlaceState.ghost-on && touch.has-hover: Image {
+            source: PlaceState.ghost-image;
+            width: PlaceState.ghost-w * 1px * root.px-per-pt;
+            height: PlaceState.ghost-h * 1px * root.px-per-pt;
+            x: touch.mouse-x - self.width / 2;
+            y: touch.mouse-y - self.height / 2;
+            opacity: 0.65;
+        }
+
+        if root.art-visible: Rectangle {
+            x: root.art-x + root.art-w + root.scroll-x - 6px;
+            y: root.art-y + root.art-h + root.scroll-y - 6px;
+            width: 12px;
+            height: 12px;
+            border-radius: 6px;
+            background: Theme.accent;
+            border-width: 2px;
+            border-color: Theme.surface;
+
+            TouchArea {
+                x: -4px;
+                y: -4px;
+                width: 20px;
+                height: 20px;
+                mouse-cursor: MouseCursor.nwse-resize;
+
+                pointer-event(event) => {
+                    if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                        root.gripping = true;
+                        root.art-grip(parent.x + self.x + self.mouse-x, parent.y + self.y + self.mouse-y);
+                    } else if event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel {
+                        root.gripping = false;
+                        root.art-up();
+                    }
+                }
+                moved => {
+                    if root.gripping {
+                        root.art-move(parent.x + self.x + self.mouse-x, parent.y + self.y + self.mouse-y);
+                    }
+                }
+            }
+        }
+
+        if root.art-visible: SignBar {
+            x: clamp(root.art-x + root.scroll-x + root.art-w / 2 - self.width / 2, 8px, root.width - self.width - 8px);
+            y: root.art-y + root.scroll-y - self.height - 10px > 8px ? root.art-y + root.scroll-y - self.height - 10px : root.art-y + root.scroll-y + root.art-h + 14px;
+            visible: root.art-y + root.scroll-y + root.art-h > 0px && root.art-y + root.scroll-y < root.height;
+            swatches: root.ink-swatches;
+            active-color: root.bar-color;
+            smaller => {
+                root.art-scale(false);
+            }
+            larger => {
+                root.art-scale(true);
+            }
+            turn => {
+                root.art-turn();
+            }
+            flip => {
+                root.art-flip();
+            }
+            recolor(index) => {
+                root.recolor-annotation(index);
+            }
+            remove => {
+                root.delete-annotation();
+            }
         }
 
         if root.panning: Rectangle {
