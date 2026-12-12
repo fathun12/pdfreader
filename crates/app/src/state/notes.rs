@@ -97,6 +97,12 @@ impl State {
         }
     }
 
+    pub fn note_has_text(&self) -> bool {
+        self.edit
+            .as_ref()
+            .is_some_and(|e| !e.draft.trim().is_empty())
+    }
+
     pub fn note_save(&mut self) -> Update {
         self.close_editor(true);
         self.steady()

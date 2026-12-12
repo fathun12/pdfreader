@@ -69,7 +69,19 @@ pub fn wire(window: &MainWindow) {
 
     window.on_note_changed(|text| state::with(|s| s.note_changed(text.as_str())));
     let weak = window.as_weak();
-    window.on_note_save(move || run(&weak, State::note_save));
+        window.on_note_save(move || {
+        use crate::controllers::dialog::toast::{self, Kind};
+        let has_text = state::with(|s| s.note_has_text());
+        run(&weak, State::note_save);
+        if let Some(window) = weak.upgrade() {
+            let (kind, text) = if has_text {
+                (Kind::Ok, "Catatan disimpan. Simpan PDF untuk menulis ke file")
+            } else {
+                (Kind::Error, "Catatan kosong, tidak disimpan")
+            };
+            toast::show(&window, kind, text.to_string());
+        }
+    });
     let weak = window.as_weak();
     window.on_note_remove(move || run(&weak, State::note_remove));
 }
