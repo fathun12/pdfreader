@@ -4,8 +4,10 @@
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
+use std::time::Duration;
 
-use slint::{ComponentHandle, SharedString};
+use raw_window_handle::HasWindowHandle;
+use slint::{ComponentHandle, SharedString, Timer, TimerMode};
 
 use super::merge::alert;
 use crate::app::MainWindow;
@@ -17,8 +19,12 @@ pub mod toast;
 // Satu dialog saja pada satu waktu: jendela utama tetap bisa diklik.
 static OPEN: AtomicBool = AtomicBool::new(false);
 
+const READY_EVERY: Duration = Duration::from_millis(50);
+const READY_TRIES: u32 = 100;
+
 thread_local! {
     static PARENT: RefCell<Option<slint::Weak<MainWindow>>> = const { RefCell::new(None) };
+    static READY: Timer = Timer::default();
 }
 
 /// Dipanggil sekali di thread UI, sebelum dialog pesan mana pun.
@@ -29,14 +35,54 @@ pub fn bind(window: &MainWindow) {
 /// Semua dialog pesan lewat sini, hanya dari thread UI. Tanpa jendela induk, dialog
 /// bisa muncul di belakang jendela utama dan mengunci jendela tanpa terlihat.
 pub fn show(dialog: rfd::MessageDialog) -> rfd::MessageDialogResult {
-    let handle = PARENT.with(|p| {
-        let window = p.borrow().as_ref()?.upgrade()?;
-        Some(window.window().window_handle())
-    });
-    match handle {
-        Some(handle) => dialog.set_parent(&handle).show(),
-        None => dialog.show(),
+    show_owned(dialog).unwrap_or_else(|dialog| dialog.show())
+}
+
+/// Err bila jendela atau HWND-nya belum ada: rfd diam-diam membuang induk yang gagal
+/// dibaca, dan dialog tanpa induk nyasar ke belakang jendela.
+fn show_owned(dialog: rfd::MessageDialog) -> Result<rfd::MessageDialogResult, rfd::MessageDialog> {
+    let window = PARENT.with(|p| p.borrow().as_ref().and_then(slint::Weak::upgrade));
+    let Some(window) = window else {
+        return Err(dialog);
+    };
+    let handle = window.window().window_handle();
+    if handle.window_handle().is_err() {
+        return Err(dialog);
     }
+    Ok(dialog.set_parent(&handle).show())
+}
+
+/// Untuk dialog yang bisa muncul saat start: menunggu HWND ada (maks 5 detik), lalu tampil
+/// sebagai anak jendela. `then` jalan di thread UI setelah dialog dijawab.
+pub fn show_when_ready(
+    dialog: rfd::MessageDialog,
+    then: impl FnOnce(rfd::MessageDialogResult) + 'static,
+) {
+    let dialog = match show_owned(dialog) {
+        Ok(answer) => return then(answer),
+        Err(dialog) => dialog,
+    };
+    let mut waiting = Some((dialog, then));
+    let mut tries = 0;
+    READY.with(|timer| {
+        timer.start(TimerMode::Repeated, READY_EVERY, move || {
+            tries += 1;
+            let Some((dialog, then)) = waiting.take() else {
+                return;
+            };
+            match show_owned(dialog) {
+                Ok(answer) => {
+                    READY.with(Timer::stop);
+                    then(answer);
+                }
+                Err(dialog) if tries < READY_TRIES => waiting = Some((dialog, then)),
+                Err(dialog) => {
+                    READY.with(Timer::stop);
+                    then(dialog.show());
+                }
+            }
+        });
+    });
 }
 
 /// Toast tanpa jendela di tangan, lewat jendela induk dari `bind`. Hanya dari thread UI.

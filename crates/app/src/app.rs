@@ -198,11 +198,12 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
             let (update, more) = state::with(|s| s.open_failed(&path));
             let message = format!("{}: {message}", file_name(&path));
             if more {
-                let _ = dialog::show(
+                dialog::show_when_ready(
                     rfd::MessageDialog::new()
                         .set_level(rfd::MessageLevel::Error)
                         .set_title("Gagal membuka")
                         .set_description(message),
+                    |_| {},
                 );
             } else {
                 window.set_error(message.into());

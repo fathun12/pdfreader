@@ -42,10 +42,12 @@ pub fn load(window: &MainWindow, path: PathBuf) {
             }
             let update = state::with(|s| s.import(&path, found));
             apply(&window, &update);
-            if let Some(draft) = draft {
-                recover(&window, &path, draft);
+            match draft {
+                Some(draft) => recover(&window, &path, draft),
+                None => {
+                    state::with(|s| s.draft_ready(&path));
+                }
             }
-            state::with(|s| s.draft_ready(&path));
         });
     });
 }
@@ -68,35 +70,53 @@ pub fn run(window: &MainWindow) {
     });
 }
 
+/// Selalu berakhir dengan `draft_ready`, juga bila dialog baru dijawab nanti.
 fn recover(window: &MainWindow, path: &Path, draft: annot::Draft) {
-    if !state::with(|s| s.is_current(path)) {
+    let path = path.to_path_buf();
+    if !state::with(|s| s.is_current(&path)) {
+        state::with(|s| {
+            s.draft_ready(&path);
+        });
         return;
     }
-    if draft.stamp != annot::Stamp::of(path) {
-        if let Some(kept) = autosave::set_aside(path) {
-            let _ = dialog::show(
+    if draft.stamp != annot::Stamp::of(&path) {
+        if let Some(kept) = autosave::set_aside(&path) {
+            dialog::show_when_ready(
                 rfd::MessageDialog::new()
                     .set_title("Draft tidak dipulihkan")
                     .set_description(format!(
                         "File berubah sejak draft dibuat. Draft disimpan di {}",
                         kept.display()
                     )),
+                |_| {},
             );
         }
+        state::with(|s| {
+            s.draft_ready(&path);
+        });
         return;
     }
-    let answer = dialog::show(
+    let weak = window.as_weak();
+    dialog::show_when_ready(
         rfd::MessageDialog::new()
             .set_title("Pulihkan draft")
             .set_description("Ada perubahan yang belum disimpan. Pulihkan?")
             .set_buttons(rfd::MessageButtons::YesNo),
+        move |answer| {
+            if answer != rfd::MessageDialogResult::Yes {
+                autosave::remove(&path);
+            } else if let Some(window) = weak
+                .upgrade()
+                .filter(|_| state::with(|s| s.is_current(&path)))
+            {
+                let update = state::with(|s| s.restore(draft.snapshot));
+                apply(&window, &update);
+            }
+            state::with(|s| {
+                s.draft_ready(&path);
+            });
+        },
     );
-    if answer == rfd::MessageDialogResult::Yes {
-        let update = state::with(|s| s.restore(draft.snapshot));
-        apply(window, &update);
-    } else {
-        autosave::remove(path);
-    }
 }
 
 fn start(window: &MainWindow, ask: bool) {
