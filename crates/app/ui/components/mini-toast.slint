@@ -1,0 +1,44 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Pill } from "pill.slint";
+
+export global MiniToastState {
+    in-out property <bool> shown;
+    in-out property <string> text;
+}
+
+export component MiniToastHost inherits Pill {
+    width: label.preferred-width + 48px;
+    height: 32px;
+    opacity: MiniToastState.shown ? 1 : 0;
+    transform-scale: MiniToastState.shown ? 1.0 : 0.85;
+    animate opacity {
+        duration: Theme.dur;
+        easing: ease-out;
+    }
+    animate transform-scale {
+        duration: 240ms;
+        easing: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    Image {
+        x: 12px;
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        source: Icons.check;
+        colorize: Theme.success;
+    }
+
+    label := Text {
+        x: 34px;
+        y: 0px;
+        width: root.width - 46px;
+        height: parent.height;
+        text: MiniToastState.text;
+        overflow: elide;
+        vertical-alignment: center;
+        font-size: 13px;
+        color: Theme.text;
+    }
+}

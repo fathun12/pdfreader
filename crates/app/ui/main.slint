@@ -2,6 +2,7 @@ import { Palette } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { SettingsState } from "settings/state.slint";
 import { ToastHost, ToastState } from "components/toast.slint";
+import { MiniToastHost, MiniToastState } from "components/mini-toast.slint";
 import { Tooltip, TipState } from "components/tooltip.slint";
 import { TopBar } from "views/top-bar.slint";
 import { ToolPalette } from "views/tool-palette.slint";
@@ -28,7 +29,7 @@ import { MergeView, MergeRow, MergeInfo } from "views/merge-view.slint";
 import { SplitView, SplitInfo } from "views/split-view.slint";
 import { PaletteView, PaletteRow } from "views/palette-view.slint";
 
-export { Theme, SettingsState, ToastState, PageItem, BadgeItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, HomeRow, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo, PaletteRow }
+export { Theme, SettingsState, ToastState, MiniToastState, PageItem, BadgeItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, HomeRow, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo, PaletteRow }
 
 export component MainWindow inherits Window {
     callback open-file();
@@ -883,7 +884,12 @@ export component MainWindow inherits Window {
                     root.focus-pages();
                 }
             }
-            ToastHost {
+            MiniToastHost {
+        x: 20px;
+        y: parent.height - self.height - 20px;
+    }
+
+    ToastHost {
                 bound: parent.width;
             }
             if root.palette-open: PaletteView {

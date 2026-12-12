@@ -11,6 +11,7 @@ use super::merge::alert;
 use crate::app::MainWindow;
 use crate::state;
 
+pub mod mini_toast;
 pub mod toast;
 
 // Satu dialog saja pada satu waktu: jendela utama tetap bisa diklik.
