@@ -96,6 +96,19 @@ impl State {
         self.steady()
     }
 
+    /// Alasan klik simpan tidak memulai penulisan; None bila penulisan dimulai.
+    pub fn save_skipped(&self) -> Option<&'static str> {
+        if self.job.is_some() {
+            None
+        } else if self.path.is_none() {
+            Some("Tidak ada dokumen yang terbuka")
+        } else if self.saving {
+            Some("Masih menyimpan, tunggu sebentar")
+        } else {
+            Some("Tidak ada perubahan untuk disimpan")
+        }
+    }
+
     pub fn take_job(&mut self) -> Option<Job> {
         self.job.take()
     }

@@ -132,7 +132,7 @@ fn describe(doc: &Document, entry: &Object, problems: &mut usize) {
             _ => flag(problems, "QuadPoints hilang atau bukan kelipatan 8"),
         }
     }
-    if kind != "Popup" {
+    if !matches!(kind.as_str(), "Popup" | "Link") {
         match appearance_size(doc, d) {
             Some(len) => println!("    AP/N: ada ({len} byte)"),
             None => {
