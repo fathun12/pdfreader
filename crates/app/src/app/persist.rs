@@ -118,11 +118,7 @@ fn start(window: &MainWindow, ask: bool) {
 
 fn save(window: &MainWindow, dest: Option<PathBuf>) {
     let update = state::with(|s| s.begin_save(dest));
-    let skipped = state::with(|s| s.save_skipped());
     apply(window, &update);
-    if let Some(reason) = skipped {
-        toast::show(window, Kind::Ok, reason.to_string());
-    }
 }
 
 fn pick(name: String) -> Option<PathBuf> {
