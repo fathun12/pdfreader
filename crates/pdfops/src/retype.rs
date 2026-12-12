@@ -35,7 +35,7 @@ pub fn retype(src: &Path, dest: &Path, page: usize, edit: &Edit, text: &str) -> 
     let bytes = latin::encode(text)?;
     let frame = Frame::of(&doc, id);
     let font = add_font(&mut doc)?;
-    let ops = Content::decode(&doc.get_page_content(id)?)?.operations;
+    let ops = Content::decode(&doc.get_page_content(id))?.operations;
     let ops = match edit {
         Edit::Replace { rect } => replace(ops, user_rect(frame, *rect), &bytes)?,
         Edit::Add { at, size } => add(ops, frame, *at, *size, &bytes),

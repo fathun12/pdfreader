@@ -8,13 +8,10 @@ pub fn paint(pixmap: &mut Pixmap, points: &[[f32; 3]], scale: f32, [r, g, b, a]:
     color.anti_alias = true;
     match points {
         [] => {}
-        [only] => line(
-            pixmap,
-            &color,
-            [only[0], only[1]],
-            [only[0] + 0.01, only[1]],
-            only[2] * scale,
-        ),
+        [only] => {
+            let at = [only[0] * scale, only[1] * scale];
+            line(pixmap, &color, at, [at[0] + 0.01, at[1]], only[2] * scale);
+        }
         _ => {
             for pair in points.windows(2) {
                 let width = (pair[0][2] + pair[1][2]) / 2.0 * scale;
