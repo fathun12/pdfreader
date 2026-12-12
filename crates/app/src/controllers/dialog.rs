@@ -35,19 +35,21 @@ pub fn bind(window: &MainWindow) {
 /// Semua dialog pesan lewat sini, hanya dari thread UI. Tanpa jendela induk, dialog
 /// bisa muncul di belakang jendela utama dan mengunci jendela tanpa terlihat.
 pub fn show(dialog: rfd::MessageDialog) -> rfd::MessageDialogResult {
-    show_owned(dialog).unwrap_or_else(|dialog| dialog.show())
+    show_owned(dialog).unwrap_or_else(|dialog| (*dialog).show())
 }
 
 /// Err bila jendela atau HWND-nya belum ada: rfd diam-diam membuang induk yang gagal
 /// dibaca, dan dialog tanpa induk nyasar ke belakang jendela.
-fn show_owned(dialog: rfd::MessageDialog) -> Result<rfd::MessageDialogResult, rfd::MessageDialog> {
+fn show_owned(
+    dialog: rfd::MessageDialog,
+) -> Result<rfd::MessageDialogResult, Box<rfd::MessageDialog>> {
     let window = PARENT.with(|p| p.borrow().as_ref().and_then(slint::Weak::upgrade));
     let Some(window) = window else {
-        return Err(dialog);
+        return Err(Box::new(dialog));
     };
     let handle = window.window().window_handle();
     if handle.window_handle().is_err() {
-        return Err(dialog);
+        return Err(Box::new(dialog));
     }
     Ok(dialog.set_parent(&handle).show())
 }
@@ -70,7 +72,7 @@ pub fn show_when_ready(
             let Some((dialog, then)) = waiting.take() else {
                 return;
             };
-            match show_owned(dialog) {
+            match show_owned(*dialog) {
                 Ok(answer) => {
                     READY.with(Timer::stop);
                     then(answer);
@@ -78,7 +80,7 @@ pub fn show_when_ready(
                 Err(dialog) if tries < READY_TRIES => waiting = Some((dialog, then)),
                 Err(dialog) => {
                     READY.with(Timer::stop);
-                    then(dialog.show());
+                    then((*dialog).show());
                 }
             }
         });
