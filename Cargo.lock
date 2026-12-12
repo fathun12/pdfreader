@@ -3690,7 +3690,6 @@ dependencies = [
  "image",
  "ocr",
  "pdfops",
- "raw-window-handle",
  "rfd",
  "serde",
  "serde_json",

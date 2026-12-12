@@ -1,0 +1,138 @@
+import { Theme } from "../theme.slint";
+
+export global ConfirmState {
+    in-out property <bool> shown;
+    in-out property <string> title;
+    in-out property <string> text;
+    in-out property <string> yes: "Ya";
+    in-out property <string> no: "Tidak";
+    callback answer(bool);
+}
+
+component ConfirmButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary;
+    callback clicked();
+
+    width: 96px;
+    height: 36px;
+    border-radius: Theme.radius-md;
+    border-width: root.primary ? 0px : 1px;
+    border-color: Theme.line;
+    background: root.primary ? (area.pressed ? Theme.accent.darker(0.15) : Theme.accent) : (area.has-hover ? Theme.hover : transparent);
+
+    Text {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        text: root.label;
+        font-size: 13px;
+        font-weight: 600;
+        color: root.primary ? #ffffff : Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    area := TouchArea {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// Dipasang di akar jendela, di atas semua lapisan. Modal: klik di belakangnya tertahan.
+export component ConfirmHost inherits Rectangle {
+    init => {
+        scope.focus();
+    }
+
+    scope := FocusScope {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        key-pressed(event) => {
+            if event.text == Key.Return {
+                ConfirmState.answer(true);
+            } else if event.text == Key.Escape {
+                ConfirmState.answer(false);
+            }
+            EventResult.accept
+        }
+    }
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        background: #00000073;
+    }
+
+    TouchArea {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+    }
+
+    card := Rectangle {
+        width: 400px;
+        height: msg.y + msg.height + 74px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        background: Theme.paper;
+        border-radius: Theme.radius-lg;
+        border-width: 1px;
+        border-color: Theme.line;
+        drop-shadow-blur: 32px;
+        drop-shadow-color: Theme.shadow;
+        drop-shadow-offset-y: 8px;
+
+        heading := Text {
+            x: 20px;
+            y: 20px;
+            width: parent.width - 40px;
+            text: ConfirmState.title;
+            font-size: 15px;
+            font-weight: 600;
+            color: Theme.text;
+            overflow: elide;
+        }
+
+        msg := Text {
+            x: 20px;
+            y: heading.y + heading.height + 10px;
+            width: parent.width - 40px;
+            text: ConfirmState.text;
+            font-size: 13px;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+
+        ConfirmButton {
+            x: parent.width - 20px - self.width;
+            y: msg.y + msg.height + 18px;
+            label: ConfirmState.yes;
+            primary: true;
+            clicked => {
+                ConfirmState.answer(true);
+            }
+        }
+
+        if ConfirmState.no != "": ConfirmButton {
+            x: parent.width - 20px - self.width * 2 - 8px;
+            y: msg.y + msg.height + 18px;
+            label: ConfirmState.no;
+            clicked => {
+                ConfirmState.answer(false);
+            }
+        }
+    }
+}

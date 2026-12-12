@@ -8,6 +8,7 @@ import { RetypeSheet } from "views/retype-sheet.slint";
 import { SettingsState } from "settings/state.slint";
 import { ToastHost, ToastState } from "components/toast.slint";
 import { MiniToastHost, MiniToastState } from "components/mini-toast.slint";
+import { ConfirmHost, ConfirmState } from "components/confirm.slint";
 import { Tooltip, TipState } from "components/tooltip.slint";
 import { TopBar } from "views/top-bar.slint";
 import { ToolPalette } from "views/tool-palette.slint";
@@ -36,7 +37,7 @@ import { MergeView, MergeRow, MergeInfo } from "views/merge-view.slint";
 import { SplitView, SplitInfo } from "views/split-view.slint";
 import { PaletteView, PaletteRow } from "views/palette-view.slint";
 
-export { Theme, SettingsState, PlaceState, SlotItem, ToastState, MiniToastState, PageItem, BadgeItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, HomeRow, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo, PaletteRow }
+export { Theme, SettingsState, PlaceState, SlotItem, ToastState, MiniToastState, ConfirmState, PageItem, BadgeItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, HomeRow, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo, PaletteRow }
 
 export component MainWindow inherits Window {
     callback open-file();
@@ -325,6 +326,13 @@ export component MainWindow inherits Window {
 
     changed has-doc => {
         pill.reveal();
+    }
+
+    property <bool> confirming: ConfirmState.shown;
+    changed confirming => {
+        if !root.confirming {
+            pages-view.focus-keys();
+        }
     }
 
     changed home-shown => {
@@ -1103,6 +1111,13 @@ export component MainWindow inherits Window {
         }
     }
 
+    }
+
+    if ConfirmState.shown: ConfirmHost {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
     }
 
     Tooltip {

@@ -70,6 +70,22 @@ pub fn run(window: &MainWindow) {
     });
 }
 
+/// Jalur panjang tidak punya spasi, jadi dipecah per folder supaya teks dialog membungkus.
+fn wrapped(path: &Path) -> String {
+    let mut out = String::new();
+    let mut line = 0;
+    for part in path.display().to_string().split_inclusive('\\') {
+        let len = part.chars().count();
+        if line > 0 && line + len > 44 {
+            out.push('\n');
+            line = 0;
+        }
+        out.push_str(part);
+        line += len;
+    }
+    out
+}
+
 /// Selalu berakhir dengan `draft_ready`, juga bila dialog baru dijawab nanti.
 fn recover(window: &MainWindow, path: &Path, draft: annot::Draft) {
     let path = path.to_path_buf();
@@ -81,15 +97,11 @@ fn recover(window: &MainWindow, path: &Path, draft: annot::Draft) {
     }
     if draft.stamp != annot::Stamp::of(&path) {
         if let Some(kept) = autosave::set_aside(&path) {
-            dialog::show_when_ready(
-                rfd::MessageDialog::new()
-                    .set_title("Draft tidak dipulihkan")
-                    .set_description(format!(
-                        "File berubah sejak draft dibuat. Draft disimpan di {}",
-                        kept.display()
-                    )),
-                |_| {},
+            let text = format!(
+                "File berubah sejak draft dibuat.\nDraft disimpan di:\n{}",
+                wrapped(&kept)
             );
+            dialog::confirm::tell(window, "Draft tidak dipulihkan", &text);
         }
         state::with(|s| {
             s.draft_ready(&path);
@@ -97,20 +109,20 @@ fn recover(window: &MainWindow, path: &Path, draft: annot::Draft) {
         return;
     }
     let weak = window.as_weak();
-    dialog::show_when_ready(
-        rfd::MessageDialog::new()
-            .set_title("Pulihkan draft")
-            .set_description("Ada perubahan yang belum disimpan. Pulihkan?")
-            .set_buttons(rfd::MessageButtons::YesNo),
-        move |answer| {
-            if answer != rfd::MessageDialogResult::Yes {
-                autosave::remove(&path);
-            } else if let Some(window) = weak
-                .upgrade()
-                .filter(|_| state::with(|s| s.is_current(&path)))
-            {
-                let update = state::with(|s| s.restore(draft.snapshot));
-                apply(&window, &update);
+    dialog::confirm::ask(
+        window,
+        "Pulihkan draft",
+        "Ada perubahan yang belum disimpan. Pulihkan?",
+        move |yes| {
+            if let Some(window) = weak.upgrade() {
+                if !yes {
+                    autosave::remove(&path);
+                    toast::show(&window, Kind::Info, "Draft dibuang");
+                } else if state::with(|s| s.is_current(&path)) {
+                    let update = state::with(|s| s.restore(draft.snapshot));
+                    apply(&window, &update);
+                    toast::show(&window, Kind::Ok, "Draft dipulihkan");
+                }
             }
             state::with(|s| {
                 s.draft_ready(&path);
