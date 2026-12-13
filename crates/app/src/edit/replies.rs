@@ -1,0 +1,116 @@
+use engine::PageBitmap;
+use pdfedit::Id;
+use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
+
+use super::reader::{Drawn, Reply, Request};
+use super::{boxes, close, pixel_width, poll, send, view, with};
+use crate::app::MainWindow;
+use crate::controllers::dialog::toast::{self, Kind};
+
+fn image(bitmap: &PageBitmap) -> Image {
+    let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
+        &bitmap.rgba,
+        bitmap.width,
+        bitmap.height,
+    );
+    Image::from_rgba8(buffer)
+}
+
+pub(super) fn received(window: &MainWindow, reply: Reply) {
+    if with(|_| ()).is_none() {
+        return;
+    }
+    match reply {
+        Reply::Broken(message) => {
+            close(window);
+            toast::show(window, Kind::Error, format!("Tidak bisa diedit: {message}"));
+        }
+        Reply::Opened(model) => {
+            let page = model.page_index;
+            let empty = boxes::texts(&model).next().is_none();
+            if with(|s| s.page) != Some(page) {
+                return;
+            }
+            with(|s| s.model = Some(model));
+            window.set_edit_busy(false);
+            if empty {
+                toast::show(
+                    window,
+                    Kind::Info,
+                    "Tidak ada teks yang terbaca di halaman ini",
+                );
+            }
+            send(Request::Draw {
+                page,
+                active: None,
+                width: pixel_width(window),
+            });
+            view::paint(window);
+        }
+        Reply::Drawn(drawn) => drawn_page(window, drawn),
+        Reply::Rejected {
+            page,
+            id,
+            content,
+            message,
+        } => {
+            with(|s| {
+                let typing = s.typing.as_mut().filter(|t| s.page == page && t.id == id);
+                if let Some(t) = typing {
+                    t.reset(&content);
+                }
+                s.typed.insert((page, id.0), content.clone());
+            });
+            toast::show(window, Kind::Error, message);
+            view::paint(window);
+        }
+        Reply::Unwritable { page, message } => {
+            if with(|s| s.page) != Some(page) {
+                return;
+            }
+            // Hanya kegagalan saat masuk ke kotak yang minta gambar ulang, supaya tidak berputar.
+            if with(|s| s.typing.take().is_some()) == Some(true) {
+                send(Request::Draw {
+                    page,
+                    active: None,
+                    width: pixel_width(window),
+                });
+            }
+            toast::show(window, Kind::Error, format!("Tidak bisa diedit: {message}"));
+            view::paint(window);
+        }
+    }
+}
+
+fn drawn_page(window: &MainWindow, drawn: Drawn) {
+    let fresh = with(|s| {
+        s.changed = drawn.changed;
+        let active = s.typing.as_ref().map(|t| t.id);
+        if s.page != drawn.page || active != drawn.active {
+            return false;
+        }
+        s.ms = drawn.ms;
+        s.shot = drawn.shot.as_ref().map(image);
+        s.moved = drawn.boxes;
+        if let Some(t) = s.typing.as_mut() {
+            t.laid(drawn.carets);
+        }
+        true
+    });
+    if fresh == Some(true) {
+        view::paint(window);
+        poll(window);
+    }
+}
+
+/// Isi terbaru tiap kotak yang sudah diketik, per halaman.
+pub(super) fn remember(id: Id, content: &str) {
+    with(|s| {
+        let key = (s.page, id.0);
+        s.typed.insert(key, content.to_string());
+    });
+}
+
+pub(super) fn latest(id: Id) -> Option<String> {
+    with(|s| s.typed.get(&(s.page, id.0)).cloned()).flatten()
+}

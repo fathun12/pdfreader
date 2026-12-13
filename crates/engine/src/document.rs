@@ -41,6 +41,15 @@ impl Engine {
     }
 }
 
+impl Engine {
+    /// Dokumen dari memori, untuk pratinjau edit.
+    pub fn open_bytes(&self, bytes: Vec<u8>) -> Result<Document, Error> {
+        Ok(Document {
+            inner: self.pdfium.load_pdf_from_byte_vec(bytes, None)?,
+        })
+    }
+}
+
 pub type PageSize = (f32, f32);
 
 pub struct Document {

@@ -16,6 +16,7 @@ mod model;
 mod obj;
 mod pack;
 mod patch;
+mod preview;
 mod read;
 mod show;
 mod spans;
@@ -39,4 +40,5 @@ pub use model::{
     ColorRgba, FontStatus, Id, ImageObject, Link, LinkTarget, ListKind, ObjectKind, PageObject,
     PdfPageModel, RectPt, Script, SourceOp, Span, TextAlign, TextBlock, TextState, TextStyle,
 };
+pub use preview::{Caret, Preview, Previewer};
 pub use read::PdfFile;

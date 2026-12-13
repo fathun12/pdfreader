@@ -145,3 +145,15 @@ fn subset_keeps_only_used_glyphs() {
     assert_eq!(small.glyph_hor_advance(b), face.glyph_hor_advance(b));
     assert!(bytes.len() < data.len() / 4);
 }
+
+#[test]
+fn preview_has_one_caret_per_position() -> Result<(), Error> {
+    let source = build(SIMPLE.into(), false, "Arial", arial());
+    let page = source.page(0)?;
+    let id = text_id(&page, "Halo dunia")?;
+    let out = Previewer::default().render(&source, &page, &page, Some(id))?;
+    assert_eq!(out.carets.len(), 11);
+    assert!(out.carets[0].x < out.carets[1].x);
+    assert!(out.pdf.starts_with(b"%PDF"));
+    Ok(())
+}

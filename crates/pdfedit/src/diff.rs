@@ -6,7 +6,7 @@ use crate::fonts::traits;
 use crate::history::Pages;
 use crate::layout::Flow;
 use crate::model::{
-    FontStatus, ListKind, ObjectKind, PageObject, PdfPageModel, Script, SourceOp, TextBlock,
+    FontStatus, Id, ListKind, ObjectKind, PageObject, PdfPageModel, Script, SourceOp, TextBlock,
     TextState, TextStyle,
 };
 use crate::patch::Target;
@@ -34,6 +34,7 @@ impl Placed {
 
 /// Satu kotak yang berubah: `new` kosong berarti dihapus.
 pub(crate) struct Edit {
+    pub id: Id,
     pub target: Target,
     pub sources: Vec<SourceOp>,
     pub new: Option<Placed>,
@@ -54,30 +55,43 @@ fn locked(font: FontStatus) -> Error {
 }
 
 impl PdfFile {
+    pub(crate) fn page_id(&self, index: usize) -> Result<ObjectId, Error> {
+        let number = u32::try_from(index + 1).map_err(|_| Error::NoPage(index))?;
+        let pages = self.doc.get_pages();
+        pages.get(&number).copied().ok_or(Error::NoPage(index))
+    }
+
     /// Membandingkan halaman hasil edit dengan isi file; menolak yang belum bisa ditulis.
     pub(crate) fn changes(&self, pages: &Pages) -> Result<Vec<Edit>, Error> {
         let mut edits = Vec::new();
         for (&index, edited) in pages {
             let original = self.page(index)?;
-            let number = u32::try_from(index + 1).map_err(|_| Error::NoPage(index))?;
-            let page = *self
-                .doc
-                .get_pages()
-                .get(&number)
-                .ok_or(Error::NoPage(index))?;
-            if edited.frame != original.frame {
-                return Err(unsupported("crop halaman: bagian 49c"));
-            }
-            same_objects(&original, edited)?;
-            for old in &original.objects {
-                let new = edited.objects.iter().find(|o| o.id == old.id);
-                if new != Some(old) {
-                    edits.push(edit(page, old, new)?);
-                }
-            }
+            let page = self.page_id(index)?;
+            edits.extend(page_changes(page, &original, edited, None)?);
         }
         Ok(edits)
     }
+}
+
+/// `force` ikut ditulis ulang walau tidak berubah.
+pub(crate) fn page_changes(
+    page: ObjectId,
+    original: &PdfPageModel,
+    edited: &PdfPageModel,
+    force: Option<Id>,
+) -> Result<Vec<Edit>, Error> {
+    if edited.frame != original.frame {
+        return Err(unsupported("crop halaman: bagian 49c"));
+    }
+    same_objects(original, edited)?;
+    let mut edits = Vec::new();
+    for old in &original.objects {
+        let new = edited.objects.iter().find(|o| o.id == old.id);
+        if new != Some(old) || force == Some(old.id) {
+            edits.push(edit(page, old, new)?);
+        }
+    }
+    Ok(edits)
 }
 
 fn same_objects(old: &PdfPageModel, new: &PdfPageModel) -> Result<(), Error> {
@@ -114,6 +128,7 @@ fn edit(page: ObjectId, old: &PageObject, new: Option<&PageObject>) -> Result<Ed
     let sources = old.source.clone();
     let Some(new) = new else {
         return Ok(Edit {
+            id: old.id,
             target,
             sources,
             new: None,
@@ -152,6 +167,7 @@ fn edit(page: ObjectId, old: &PageObject, new: Option<&PageObject>) -> Result<Ed
         ));
     }
     Ok(Edit {
+        id: old.id,
         target,
         sources,
         new: Some(Placed {

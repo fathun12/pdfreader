@@ -1,36 +1,85 @@
 mod boxes;
+mod input;
+mod keys;
 mod reader;
+mod replies;
+mod view;
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 
-use pdfedit::PdfPageModel;
-use slint::{ComponentHandle, ModelRc, VecModel};
+use pdfedit::{Id, PdfPageModel, RectPt};
+use slint::{ComponentHandle, Image, ModelRc, VecModel};
 
 use crate::app::{apply, EditBox, EditInfo, MainWindow};
 use crate::controllers::dialog::toast::{self, Kind};
 use crate::state;
+use keys::Typing;
+use reader::Request;
 
 struct Session {
     path: PathBuf,
     page: usize,
-    ticket: u64,
     model: Option<PdfPageModel>,
+    moved: Vec<(Id, RectPt)>,
+    selected: Option<Id>,
+    typing: Option<Typing>,
+    /// Pratinjau hasil edit; None berarti gambar asli.
+    shot: Option<Image>,
+    width: u32,
+    changed: bool,
+    ms: u128,
+    typed: HashMap<(usize, u32), String>,
+}
+
+impl Session {
+    fn new(path: PathBuf, page: usize) -> Self {
+        Self {
+            path,
+            page,
+            model: None,
+            moved: Vec::new(),
+            selected: None,
+            typing: None,
+            shot: None,
+            width: 0,
+            changed: false,
+            ms: 0,
+            typed: HashMap::new(),
+        }
+    }
 }
 
 thread_local! {
     static SESSION: RefCell<Option<Session>> = const { RefCell::new(None) };
-    static READER: RefCell<Option<Sender<reader::Request>>> = const { RefCell::new(None) };
-    static TICKET: Cell<u64> = const { Cell::new(0) };
+    static SENDER: RefCell<Option<Sender<Request>>> = const { RefCell::new(None) };
+}
+
+fn with<R>(f: impl FnOnce(&mut Session) -> R) -> Option<R> {
+    SESSION.with(|s| s.borrow_mut().as_mut().map(f))
+}
+
+fn send(request: Request) {
+    SENDER.with(|s| {
+        if let Some(sender) = s.borrow().as_ref() {
+            let _ = sender.send(request);
+        }
+    });
+}
+
+fn pixel_width(window: &MainWindow) -> u32 {
+    let width = window.get_edit_page_w() * window.window().scale_factor();
+    width.round().clamp(1.0, 2400.0) as u32
 }
 
 pub fn wire(window: &MainWindow) {
     let weak = window.as_weak();
-    let sender = reader::spawn(move |ticket, result| {
-        let _ = weak.upgrade_in_event_loop(move |window| boxes::loaded(&window, ticket, result));
+    let sender = reader::spawn(move |reply| {
+        let _ = weak.upgrade_in_event_loop(move |window| replies::received(&window, reply));
     });
-    READER.with(|r| *r.borrow_mut() = Some(sender));
+    SENDER.with(|s| *s.borrow_mut() = Some(sender));
 
     let weak = window.as_weak();
     window.on_edit(move || {
@@ -64,10 +113,21 @@ pub fn wire(window: &MainWindow) {
         }
     });
     let weak = window.as_weak();
-    window.on_edit_pick(move |index| {
+    window.on_edit_press(move |x, y, shift| {
         if let Some(window) = weak.upgrade() {
-            boxes::pick(&window, index);
+            input::press(&window, x, y, shift);
         }
+    });
+    let weak = window.as_weak();
+    window.on_edit_drag(move |x, y| {
+        if let Some(window) = weak.upgrade() {
+            input::drag(&window, x, y);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_edit_key(move |name, ctrl, shift| {
+        weak.upgrade()
+            .is_some_and(|window| input::key(&window, name.as_str(), ctrl, shift))
     });
 }
 
@@ -86,38 +146,35 @@ pub fn open(window: &MainWindow) {
         toast::show(window, Kind::Info, "Buka dokumen dulu");
         return;
     };
-    SESSION.with(|s| {
-        *s.borrow_mut() = Some(Session {
-            path,
-            page,
-            ticket: 0,
-            model: None,
-        });
-    });
+    SESSION.with(|s| *s.borrow_mut() = Some(Session::new(path, page)));
     window.set_home_open(false);
     window.set_editing(true);
     show(window, page, true);
 }
 
 fn close(window: &MainWindow) {
+    let changed = with(|s| s.changed).unwrap_or(false);
     SESSION.with(|s| *s.borrow_mut() = None);
     window.set_editing(false);
     window.set_edit_boxes(ModelRc::new(VecModel::<EditBox>::default()));
+    window.set_edit_marks(ModelRc::new(VecModel::<EditBox>::default()));
+    window.set_edit_has_caret(false);
     window.invoke_focus_pages();
+    if changed {
+        let text = "Perubahan teks dibuang: simpan baru ada di bagian 47h";
+        toast::show(window, Kind::Info, text);
+    }
 }
 
 fn show(window: &MainWindow, page: usize, reload: bool) {
-    let ticket = TICKET.with(|t| {
-        t.set(t.get() + 1);
-        t.get()
-    });
-    let path = SESSION.with(|s| {
-        let mut session = s.borrow_mut();
-        let session = session.as_mut()?;
-        session.page = page;
-        session.ticket = ticket;
-        session.model = None;
-        Some(session.path.clone())
+    let path = with(|s| {
+        s.page = page;
+        s.model = None;
+        s.moved.clear();
+        s.selected = None;
+        s.typing = None;
+        s.shot = None;
+        s.path.clone()
     });
     let Some(path) = path else { return };
     let update = state::with(|s| s.edit_show(page));
@@ -126,37 +183,33 @@ fn show(window: &MainWindow, page: usize, reload: bool) {
     window.set_edit_selected(-1);
     window.set_edit_info(EditInfo::default());
     window.set_edit_boxes(ModelRc::new(VecModel::<EditBox>::default()));
+    window.set_edit_marks(ModelRc::new(VecModel::<EditBox>::default()));
+    window.set_edit_has_caret(false);
     window.set_edit_busy(true);
-    READER.with(|r| {
-        if let Some(sender) = r.borrow().as_ref() {
-            let _ = sender.send(reader::Request {
-                path,
-                page,
-                reload,
-                ticket,
-            });
-        }
-    });
+    if let Some(renderer) = state::with(|s| s.edit_worker()) {
+        send(Request::Open {
+            path,
+            page,
+            reload,
+            renderer,
+        });
+    }
     poll(window);
 }
 
 fn zoom(window: &MainWindow, out: bool) {
     let update = state::with(|s| s.edit_zoom(out));
     apply(window, &update);
-    let page = SESSION.with(|s| s.borrow().as_ref().map(|x| x.page));
-    if let Some(page) = page {
+    if let Some(page) = with(|s| s.page) {
         let update = state::with(|s| s.edit_show(page));
         apply(window, &update);
         poll(window);
     }
 }
 
-/// Mengambil gambar halaman terbaru; mode ditutup bila dokumennya berganti.
+/// Memasang gambar halaman; mode ditutup bila dokumennya berganti.
 fn poll(window: &MainWindow) {
-    let Some((path, page)) = SESSION.with(|s| {
-        let session = s.borrow();
-        session.as_ref().map(|x| (x.path.clone(), x.page))
-    }) else {
+    let Some((path, page, shot)) = with(|s| (s.path.clone(), s.page, s.shot.clone())) else {
         return;
     };
     if state::with(|s| s.edit_target()).is_none_or(|(now, _)| now != path) {
@@ -166,8 +219,22 @@ fn poll(window: &MainWindow) {
     let Some(sheet) = state::with(|s| s.edit_sheet(page)) else {
         return;
     };
-    window.set_edit_image(sheet.image);
     window.set_edit_page_w(sheet.width);
     window.set_edit_page_h(sheet.height);
     window.set_edit_percent(sheet.percent);
+    let showing = shot.is_some();
+    window.set_edit_image(shot.unwrap_or(sheet.image));
+    let width = pixel_width(window);
+    let redraw = with(|s| {
+        let stale = s.width != width && (showing || s.typing.is_some());
+        s.width = width;
+        stale.then(|| s.typing.as_ref().map(|t| t.id))
+    });
+    if let Some(Some(active)) = redraw {
+        send(Request::Draw {
+            page,
+            active,
+            width,
+        });
+    }
 }

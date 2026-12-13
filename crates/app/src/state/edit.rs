@@ -15,6 +15,10 @@ pub struct Sheet {
 }
 
 impl State {
+    pub fn edit_worker(&self) -> Option<engine::Worker> {
+        self.worker.clone()
+    }
+
     /// Dokumen dan halaman yang sedang dilihat.
     pub fn edit_target(&self) -> Option<(PathBuf, usize)> {
         if self.sizes.is_empty() {

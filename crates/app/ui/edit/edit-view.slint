@@ -23,7 +23,12 @@ export component EditView inherits Rectangle {
     in property <int> page;
     in property <[ThumbItem]> thumbs;
     in property <length> thumbs-total;
-    callback pick(int);
+    in property <EditBox> caret;
+    in property <bool> has-caret;
+    in property <[EditBox]> marks;
+    callback press(float, float, bool);
+    callback drag(float, float);
+    callback typed(string, bool, bool) -> bool;
     callback go(int);
     callback zoom(string);
     callback done();
@@ -31,11 +36,30 @@ export component EditView inherits Rectangle {
     callback thumbs-view(length, length);
 
     property <bool> rail-open: true;
+    property <bool> blink: true;
 
     background: Theme.bg-window;
 
     init => {
         keys.focus();
+    }
+
+    changed caret => {
+        root.blink = true;
+    }
+
+    pure function name(text: string) -> string {
+        if text == Key.LeftArrow { return "<left>"; }
+        if text == Key.RightArrow { return "<right>"; }
+        if text == Key.UpArrow { return "<up>"; }
+        if text == Key.DownArrow { return "<down>"; }
+        if text == Key.Home { return "<home>"; }
+        if text == Key.End { return "<end>"; }
+        if text == Key.Backspace { return "<back>"; }
+        if text == Key.Delete { return "<del>"; }
+        if text == Key.Return { return "<enter>"; }
+        if text == Key.Escape { return "<esc>"; }
+        return text;
     }
 
     Timer {
@@ -46,12 +70,19 @@ export component EditView inherits Rectangle {
         }
     }
 
+    Timer {
+        interval: 530ms;
+        running: root.has-caret;
+        triggered => {
+            root.blink = !root.blink;
+        }
+    }
+
     keys := FocusScope {
         width: 0px;
         height: 0px;
         key-pressed(event) => {
-            if event.text == Key.Escape {
-                root.pick(-1);
+            if root.typed(root.name(event.text), event.modifiers.control && !event.modifiers.alt, event.modifiers.shift) {
                 return EventResult.accept;
             }
             EventResult.reject
@@ -98,13 +129,14 @@ export component EditView inherits Rectangle {
                     height: parent.height;
                     content-width: max(self.width, root.page-w + 48px);
                     content-height: max(self.height, root.page-h + 48px);
+                    interactive: false;
 
                     TouchArea {
                         width: flick.content-width;
                         height: flick.content-height;
                         clicked => {
                             keys.focus();
-                            root.pick(-1);
+                            root.press(-1, -1, false);
                         }
                     }
 
@@ -129,19 +161,44 @@ export component EditView inherits Rectangle {
                             border-color: Theme.edit-edge;
                         }
 
+                        for mark in root.marks: Rectangle {
+                            x: mark.x * paper.width;
+                            y: mark.y * paper.height;
+                            width: mark.w * paper.width;
+                            height: mark.h * paper.height;
+                            background: #1473e640;
+                        }
+
                         for box[index] in root.boxes: Rectangle {
                             x: box.x * paper.width;
                             y: box.y * paper.height;
                             width: box.w * paper.width;
                             height: box.h * paper.height;
                             border-width: 1px;
-                            border-color: index == root.selected ? Theme.accent-primary : touch.has-hover ? #00000099 : #00000040;
+                            border-color: index == root.selected ? Theme.accent-primary : #00000040;
+                        }
 
-                            touch := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => {
+                        if root.has-caret && root.blink: Rectangle {
+                            x: root.caret.x * paper.width;
+                            y: root.caret.y * paper.height;
+                            width: max(root.caret.w * paper.width, 1.5px);
+                            height: max(root.caret.h * paper.height, 1.5px);
+                            background: #000000;
+                        }
+
+                        TouchArea {
+                            width: parent.width;
+                            height: parent.height;
+                            mouse-cursor: MouseCursor.text;
+                            pointer-event(event) => {
+                                if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
                                     keys.focus();
-                                    root.pick(index);
+                                    root.press(self.mouse-x / self.width, self.mouse-y / self.height, event.modifiers.shift);
+                                }
+                            }
+                            moved => {
+                                if self.pressed {
+                                    root.drag(self.mouse-x / self.width, self.mouse-y / self.height);
                                 }
                             }
                         }

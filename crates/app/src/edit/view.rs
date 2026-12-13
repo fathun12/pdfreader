@@ -1,0 +1,112 @@
+use std::collections::BTreeMap;
+
+use pdfedit::{FontStatus, RectPt, TextAlign, TextBlock};
+use slint::{Color, ModelRc, VecModel};
+
+use super::keys::Typing;
+use super::{boxes, with};
+use crate::app::{EditBox, EditInfo, MainWindow};
+
+struct Screen {
+    boxes: Vec<EditBox>,
+    selected: i32,
+    info: EditInfo,
+    caret: Option<EditBox>,
+    marks: Vec<EditBox>,
+}
+
+pub(super) fn status(font: FontStatus) -> &'static str {
+    match font {
+        FontStatus::Installed => "Font terpasang: bisa diedit penuh",
+        FontStatus::EmbeddedOnly => "Font hanya tertanam: warna dan ukuran saja",
+        FontStatus::Missing => "Font tidak tersedia: tidak bisa diedit",
+    }
+}
+
+fn info(text: &TextBlock) -> EditInfo {
+    let color = text.style.color;
+    let align = match text.style.align {
+        TextAlign::Left => "Rata kiri",
+        TextAlign::Center => "Rata tengah",
+        TextAlign::Right => "Rata kanan",
+        TextAlign::Justify => "Rata kiri-kanan",
+    };
+    EditInfo {
+        selected: true,
+        font: text.style.font_family.as_str().into(),
+        size: format!("{:.1} pt", text.style.font_size).into(),
+        align: align.into(),
+        status: status(text.font).into(),
+        color: Color::from_rgb_u8(color.r, color.g, color.b),
+    }
+}
+
+/// Satu kotak seleksi per baris.
+fn marks(typing: &Typing) -> Vec<RectPt> {
+    let (lo, hi) = typing.range();
+    let mut lines: BTreeMap<usize, (f32, f32, f32, f32)> = BTreeMap::new();
+    for pair in typing.carets.get(lo..=hi).unwrap_or(&[]).windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        if a.line != b.line {
+            continue;
+        }
+        let entry = lines.entry(a.line).or_insert((a.x, b.x, a.y, a.h));
+        entry.0 = entry.0.min(a.x);
+        entry.1 = entry.1.max(b.x);
+    }
+    lines
+        .into_values()
+        .map(|(left, right, y, h)| RectPt {
+            x: left,
+            y,
+            w: right - left,
+            h,
+        })
+        .collect()
+}
+
+pub(super) fn paint(window: &MainWindow) {
+    let screen = with(|s| {
+        let model = s.model.as_ref()?;
+        let mut screen = Screen {
+            boxes: Vec::new(),
+            selected: -1,
+            info: EditInfo::default(),
+            caret: None,
+            marks: Vec::new(),
+        };
+        for ((object, text), index) in boxes::texts(model).zip(0..) {
+            let rect = boxes::rect_of(object, &s.moved);
+            screen.boxes.push(boxes::fraction(model, rect));
+            if s.selected == Some(object.id) {
+                screen.selected = index;
+                screen.info = info(text);
+            }
+        }
+        if let Some(t) = &s.typing {
+            screen.info.status = format!("Mengetik, pratinjau {} ms", s.ms).into();
+            screen.caret = t.carets.get(t.caret).map(|c| {
+                let line = RectPt {
+                    x: c.x,
+                    y: c.y,
+                    w: 0.0,
+                    h: c.h,
+                };
+                boxes::fraction(model, line)
+            });
+            screen.marks = marks(t)
+                .into_iter()
+                .map(|r| boxes::fraction(model, r))
+                .collect();
+        }
+        Some(screen)
+    })
+    .flatten();
+    let Some(screen) = screen else { return };
+    window.set_edit_boxes(ModelRc::new(VecModel::from(screen.boxes)));
+    window.set_edit_selected(screen.selected);
+    window.set_edit_info(screen.info);
+    window.set_edit_marks(ModelRc::new(VecModel::from(screen.marks)));
+    window.set_edit_has_caret(screen.caret.is_some());
+    window.set_edit_caret(screen.caret.unwrap_or_default());
+}

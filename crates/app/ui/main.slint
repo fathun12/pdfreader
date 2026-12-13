@@ -172,7 +172,12 @@ export component MainWindow inherits Window {
     in property <int> edit-percent;
     in property <int> edit-page;
     callback edit();
-    callback edit-pick(int);
+    in property <EditBox> edit-caret;
+    in property <bool> edit-has-caret;
+    in property <[EditBox]> edit-marks;
+    callback edit-press(float, float, bool);
+    callback edit-drag(float, float);
+    callback edit-key(string, bool, bool) -> bool;
     callback edit-go(int);
     callback edit-zoom(string);
     callback edit-done();
@@ -1076,8 +1081,17 @@ export component MainWindow inherits Window {
                 page: root.edit-page;
                 thumbs: root.thumbs;
                 thumbs-total: root.thumbs-total;
-                pick(index) => {
-                    root.edit-pick(index);
+                caret: root.edit-caret;
+                has-caret: root.edit-has-caret;
+                marks: root.edit-marks;
+                press(x, y, shift) => {
+                    root.edit-press(x, y, shift);
+                }
+                drag(x, y) => {
+                    root.edit-drag(x, y);
+                }
+                typed(name, ctrl, shift) => {
+                    return root.edit-key(name, ctrl, shift);
                 }
                 go(number) => {
                     root.edit-go(number);

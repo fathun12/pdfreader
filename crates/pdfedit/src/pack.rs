@@ -37,6 +37,14 @@ fn embeddable(face: &Face) -> bool {
 }
 
 impl Packs {
+    /// Data font dipertahankan; daftar huruf terpakai dikosongkan.
+    pub fn reset(&mut self) {
+        for pack in self.map.values_mut() {
+            pack.used.clear();
+            pack.name.clear();
+        }
+    }
+
     fn load(&mut self, installed: &InstalledFonts, family: &str) -> Result<(), Error> {
         if self.map.contains_key(family) {
             return Ok(());

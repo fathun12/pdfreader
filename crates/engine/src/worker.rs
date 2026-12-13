@@ -28,6 +28,11 @@ enum Command {
         width: u32,
         reply: Sender<Option<(PageBitmap, f32)>>,
     },
+    Preview {
+        bytes: Vec<u8>,
+        width: u32,
+        reply: Sender<Option<PageBitmap>>,
+    },
     ReadText {
         path: PathBuf,
         page: i32,
@@ -170,6 +175,18 @@ impl Worker {
         answer.recv().ok()?
     }
 
+    /// Merender halaman pertama PDF di memori dan menunggu hasilnya (memblokir pemanggil).
+    pub fn preview(&self, bytes: Vec<u8>, width: u32) -> Option<PageBitmap> {
+        let (reply, answer) = channel();
+        let command = Command::Preview {
+            bytes,
+            width,
+            reply,
+        };
+        self.tx.send(command).ok()?;
+        answer.recv().ok()?
+    }
+
     /// Teks satu halaman (dari 0) dan menunggu hasilnya (memblokir pemanggil).
     /// None bila yang terbuka bukan `path` atau halaman gagal dibaca.
     pub fn read_text(&self, path: &Path, page: i32) -> Option<PageText> {
@@ -282,6 +299,18 @@ fn run(rx: &Receiver<Command>, emit: &dyn Fn(Event)) {
                     .as_ref()
                     .filter(|_| loaded.as_ref() == Some(&path))
                     .and_then(|d| d.render_scan(page, width).ok());
+                let _ = reply.send(shot);
+            }
+            Command::Preview {
+                bytes,
+                width,
+                reply,
+            } => {
+                let shot = engine
+                    .as_ref()
+                    .ok()
+                    .and_then(|e| e.open_bytes(bytes).ok())
+                    .and_then(|d| d.render(0, width).ok());
                 let _ = reply.send(shot);
             }
             Command::ReadText { path, page, reply } => {

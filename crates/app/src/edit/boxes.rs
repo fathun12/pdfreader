@@ -1,110 +1,59 @@
-use pdfedit::{FontStatus, ObjectKind, PageObject, PdfPageModel, TextAlign, TextBlock, PX_PER_PT};
-use slint::{Color, ModelRc, VecModel};
+use pdfedit::{Id, ObjectKind, PageObject, PdfPageModel, RectPt, TextBlock, PX_PER_PT};
 
-use super::{close, SESSION};
-use crate::app::{EditBox, EditInfo, MainWindow};
-use crate::controllers::dialog::toast::{self, Kind};
+use crate::app::EditBox;
 
-fn texts(model: &PdfPageModel) -> impl Iterator<Item = (&PageObject, &TextBlock)> {
+pub(super) fn texts(model: &PdfPageModel) -> impl Iterator<Item = (&PageObject, &TextBlock)> {
     model.objects.iter().filter_map(|o| match &o.kind {
         ObjectKind::Text(text) => Some((o, text)),
         _ => None,
     })
 }
 
-/// Kotak dalam pecahan ukuran halaman, jadi pas pada zoom berapa pun.
-fn fractions(model: &PdfPageModel) -> Vec<EditBox> {
-    let (width, height) = model.frame.view_size();
-    let (width, height) = (width * PX_PER_PT, height * PX_PER_PT);
+pub(super) fn find(model: &PdfPageModel, id: Id) -> Option<&TextBlock> {
+    texts(model).find(|(o, _)| o.id == id).map(|(_, t)| t)
+}
+
+/// Kotak hasil tata letak bila teksnya sudah ditulis ulang.
+pub(super) fn rect_of(object: &PageObject, moved: &[(Id, RectPt)]) -> RectPt {
+    let new = moved.iter().find(|(id, _)| *id == object.id);
+    new.map_or(object.bounds, |(_, r)| *r)
+}
+
+fn page_px(model: &PdfPageModel) -> (f32, f32) {
+    let (w, h) = model.frame.view_size();
+    (w * PX_PER_PT, h * PX_PER_PT)
+}
+
+/// Kotak PDF sebagai pecahan ukuran halaman, jadi pas pada zoom berapa pun.
+pub(super) fn fraction(model: &PdfPageModel, rect: RectPt) -> EditBox {
+    let (width, height) = page_px(model);
+    let [x, y, w, h] = model.frame.rect_to_px(rect, 1.0);
+    EditBox {
+        x: x / width,
+        y: y / height,
+        w: w / width,
+        h: h / height,
+    }
+}
+
+pub(super) fn point(model: &PdfPageModel, x: f32, y: f32) -> [f32; 2] {
+    let (width, height) = page_px(model);
+    model.frame.px_to_pt([x * width, y * height], 1.0)
+}
+
+fn contains(r: RectPt, [x, y]: [f32; 2], grow: f32) -> bool {
+    x >= r.x - grow && x <= r.x + r.w + grow && y >= r.y - grow && y <= r.y + r.h + grow
+}
+
+/// Kotak terkecil di titik itu; `true` bila di dalam huruf, `false` bila di garisnya.
+pub(super) fn at(
+    model: &PdfPageModel,
+    moved: &[(Id, RectPt)],
+    point: [f32; 2],
+) -> Option<(Id, bool)> {
     texts(model)
-        .map(|(object, _)| {
-            let [x, y, w, h] = model.frame.rect_to_px(object.bounds, 1.0);
-            EditBox {
-                x: x / width,
-                y: y / height,
-                w: w / width,
-                h: h / height,
-            }
-        })
-        .collect()
-}
-
-pub(super) fn loaded(window: &MainWindow, ticket: u64, result: Result<PdfPageModel, String>) {
-    let current = SESSION.with(|s| s.borrow().as_ref().is_some_and(|x| x.ticket == ticket));
-    if !current {
-        return;
-    }
-    window.set_edit_busy(false);
-    let model = match result {
-        Ok(model) => model,
-        Err(message) => {
-            close(window);
-            toast::show(window, Kind::Error, format!("Tidak bisa diedit: {message}"));
-            return;
-        }
-    };
-    let boxes = fractions(&model);
-    if boxes.is_empty() {
-        toast::show(
-            window,
-            Kind::Info,
-            "Tidak ada teks yang terbaca di halaman ini",
-        );
-    }
-    window.set_edit_boxes(ModelRc::new(VecModel::from(boxes)));
-    SESSION.with(|s| {
-        if let Some(session) = s.borrow_mut().as_mut() {
-            session.model = Some(model);
-        }
-    });
-}
-
-fn status(font: FontStatus) -> &'static str {
-    match font {
-        FontStatus::Installed => "Font terpasang: bisa diedit penuh",
-        FontStatus::EmbeddedOnly => "Font hanya tertanam: warna dan ukuran saja",
-        FontStatus::Missing => "Font tidak tersedia: tidak bisa diedit",
-    }
-}
-
-fn info(text: &TextBlock) -> EditInfo {
-    let color = text.style.color;
-    let align = match text.style.align {
-        TextAlign::Left => "Rata kiri",
-        TextAlign::Center => "Rata tengah",
-        TextAlign::Right => "Rata kanan",
-        TextAlign::Justify => "Rata kiri-kanan",
-    };
-    EditInfo {
-        selected: true,
-        font: text.style.font_family.as_str().into(),
-        size: format!("{:.1} pt", text.style.font_size).into(),
-        align: align.into(),
-        status: status(text.font).into(),
-        color: Color::from_rgb_u8(color.r, color.g, color.b),
-    }
-}
-
-pub(super) fn pick(window: &MainWindow, index: i32) {
-    let found = usize::try_from(index).ok().and_then(|i| {
-        SESSION.with(|s| {
-            let session = s.borrow();
-            let model = session.as_ref()?.model.as_ref()?;
-            let (_, text) = texts(model).nth(i)?;
-            Some((info(text), text.font))
-        })
-    });
-    match found {
-        Some((details, font)) => {
-            window.set_edit_selected(index);
-            window.set_edit_info(details);
-            if font != FontStatus::Installed {
-                toast::show(window, Kind::Info, status(font));
-            }
-        }
-        None => {
-            window.set_edit_selected(-1);
-            window.set_edit_info(EditInfo::default());
-        }
-    }
+        .map(|(o, _)| (o.id, rect_of(o, moved)))
+        .filter(|(_, r)| contains(*r, point, 3.0))
+        .min_by(|a, b| (a.1.w * a.1.h).total_cmp(&(b.1.w * b.1.h)))
+        .map(|(id, r)| (id, contains(r, point, -0.5)))
 }

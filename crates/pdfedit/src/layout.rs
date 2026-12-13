@@ -3,6 +3,8 @@ use crate::model::{Span, TextAlign};
 pub(crate) struct Glyph {
     pub gid: u16,
     pub ch: char,
+    /// Indeks huruf di `content`.
+    pub at: usize,
     /// Lebar glyph dalam em.
     pub em: f32,
     /// Lebar di halaman (point), termasuk jarak huruf.
@@ -13,6 +15,10 @@ pub(crate) struct Glyph {
 
 pub(crate) struct Line {
     pub glyphs: Vec<Glyph>,
+    /// Spasi di ujung baris: tidak ditulis, tetapi dilewati caret.
+    pub tail: Vec<Glyph>,
+    /// Indeks huruf pertama baris ini.
+    pub start: usize,
     /// Jarak dari tepi kiri kotak.
     pub x: f32,
     /// Jarak garis dasar dari baris sebelumnya; 0 untuk baris pertama.
@@ -27,7 +33,7 @@ pub(crate) struct Flow {
     pub indent: f32,
 }
 
-/// Satu-satunya tata letak teks: dipakai penulis (dan nanti caret serta pratinjau).
+/// Satu-satunya tata letak teks: dipakai penulis, caret, dan pratinjau.
 /// `measure(potongan, huruf)` memberi glyph dan lebarnya dalam em; kegagalan mengembalikan hurufnya.
 pub(crate) fn layout(
     content: &str,
@@ -41,12 +47,14 @@ pub(crate) fn layout(
         .enumerate()
         .flat_map(|(i, s)| std::iter::repeat_n(i, s.len))
         .chain(std::iter::repeat(last));
-    let mut rows: Vec<Vec<Glyph>> = Vec::new();
+    let mut rows: Vec<(usize, Vec<Glyph>)> = Vec::new();
     let mut row: Vec<Glyph> = Vec::new();
+    let mut start = 0;
     let mut used = 0.0_f32;
-    for (ch, span) in content.chars().zip(owners) {
+    for (at, (ch, span)) in content.chars().zip(owners).enumerate() {
         if ch == '\n' {
-            rows.push(std::mem::take(&mut row));
+            rows.push((start, std::mem::take(&mut row)));
+            start = at + 1;
             used = 0.0;
             continue;
         }
@@ -57,23 +65,26 @@ pub(crate) fn layout(
         let limit = flow.width - if rows.is_empty() { flow.indent } else { 0.0 };
         if used + adv > limit && ch != ' ' && !row.is_empty() {
             let rest = match row.iter().rposition(|g| g.ch == ' ') {
-                Some(at) => row.split_off(at + 1),
+                Some(space) => row.split_off(space + 1),
                 None => Vec::new(),
             };
-            rows.push(std::mem::replace(&mut row, rest));
+            let next = rest.first().map_or(at, |g| g.at);
+            rows.push((start, std::mem::replace(&mut row, rest)));
+            start = next;
             used = row.iter().map(|g| g.adv).sum();
         }
         used += adv;
         row.push(Glyph {
             gid,
             ch,
+            at,
             em,
             adv,
             size,
             span,
         });
     }
-    rows.push(row);
+    rows.push((start, row));
     Ok(finish(
         rows,
         flow,
@@ -81,13 +92,15 @@ pub(crate) fn layout(
     ))
 }
 
-fn finish(rows: Vec<Vec<Glyph>>, flow: &Flow, base: f32) -> Vec<Line> {
+fn finish(rows: Vec<(usize, Vec<Glyph>)>, flow: &Flow, base: f32) -> Vec<Line> {
     let count = rows.len();
     let mut lines = Vec::with_capacity(count);
-    for (i, mut glyphs) in rows.into_iter().enumerate() {
-        while glyphs.last().is_some_and(|g| g.ch == ' ') {
-            glyphs.pop();
-        }
+    for (i, (start, mut glyphs)) in rows.into_iter().enumerate() {
+        let keep = glyphs
+            .iter()
+            .rposition(|g| g.ch != ' ')
+            .map_or(0, |p| p + 1);
+        let tail = glyphs.split_off(keep);
         let room = flow.width - if i == 0 { flow.indent } else { 0.0 };
         let natural: f32 = glyphs.iter().map(|g| g.adv).sum();
         if flow.align == TextAlign::Justify && i + 1 < count {
@@ -114,6 +127,8 @@ fn finish(rows: Vec<Vec<Glyph>>, flow: &Flow, base: f32) -> Vec<Line> {
         };
         lines.push(Line {
             glyphs,
+            tail,
+            start,
             x: x.max(0.0),
             lead,
         });

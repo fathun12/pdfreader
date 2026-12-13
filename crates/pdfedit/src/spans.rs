@@ -33,6 +33,13 @@ pub(crate) fn reconcile(spans: &[Span], old: &str, new: &str) -> Vec<Span> {
             _ => merged.push(span),
         }
     }
+    // Kotak yang dikosongkan tetap ingat gayanya untuk ketikan berikutnya.
+    if merged.is_empty() {
+        merged.push(Span {
+            len: 0,
+            ..spans[0].clone()
+        });
+    }
     merged
 }
 
