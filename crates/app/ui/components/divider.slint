@@ -1,0 +1,14 @@
+import { Theme } from "../theme.slint";
+
+// Garis pemisah vertikal tipis di antara kelompok tombol.
+export component Divider inherits Rectangle {
+    width: 9px;
+
+    Rectangle {
+        x: 4px;
+        y: (parent.height - self.height) / 2;
+        width: 1px;
+        height: 20px;
+        background: Theme.border-hairline;
+    }
+}

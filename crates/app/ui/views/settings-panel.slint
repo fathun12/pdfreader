@@ -3,6 +3,7 @@ import { Pill } from "../components/pill.slint";
 import { PanelHeader } from "../components/panel-header.slint";
 import { Chip } from "../components/chip.slint";
 import { Swatch, SwatchItem } from "../components/swatch.slint";
+import { CompactInput } from "../components/compact-input.slint";
 
 component Section inherits Rectangle {
     in property <string> title;
@@ -16,7 +17,8 @@ component Section inherits Rectangle {
         height: 14px;
         text: root.title;
         font-size: 11px;
-        color: Theme.text-muted;
+        font-weight: 600;
+        color: Theme.text-secondary;
     }
 
     Rectangle {
@@ -100,21 +102,14 @@ export component SettingsPanel inherits Pill {
         Section {
             title: "Penulis anotasi";
 
-            Rectangle {
-                border-radius: Theme.radius-md;
-                border-width: 1px;
-                border-color: field.has-focus ? Theme.accent : Theme.line;
+            VerticalLayout {
+                alignment: center;
 
-                field := TextInput {
-                    x: 12px;
-                    width: parent.width - 24px;
-                    height: parent.height;
+                CompactInput {
                     text <=> root.author;
-                    vertical-alignment: center;
-                    font-size: 13px;
-                    color: Theme.text;
-                    edited => {
-                        root.author-edited(self.text);
+                    placeholder: "Nama penulis";
+                    edited(value) => {
+                        root.author-edited(value);
                     }
                 }
             }

@@ -1,7 +1,7 @@
-import { TextEdit } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { IconButton } from "../components/icon-button.slint";
+import { CompactArea } from "../components/compact-area.slint";
 import { PlaceState } from "../place/state.slint";
 
 export component RetypeSheet inherits Rectangle {
@@ -10,13 +10,13 @@ export component RetypeSheet inherits Rectangle {
     background: Theme.surface;
     border-radius: Theme.radius-md;
     border-width: 1px;
-    border-color: Theme.line;
+    border-color: Theme.border-hairline;
     drop-shadow-blur: 8px;
     drop-shadow-color: Theme.shadow;
     drop-shadow-offset-y: 2px;
 
     init => {
-        input.focus();
+        input.focus-input();
     }
 
     TouchArea {
@@ -32,14 +32,13 @@ export component RetypeSheet inherits Rectangle {
 
         Text {
             text: "Edit teks";
-            color: Theme.text-muted;
+            color: Theme.text-secondary;
             font-size: 12px;
         }
 
-        input := TextEdit {
+        input := CompactArea {
             text <=> PlaceState.retype-text;
-            wrap: word-wrap;
-            font-size: 14px;
+            vertical-stretch: 1;
         }
 
         HorizontalLayout {

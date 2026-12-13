@@ -18,7 +18,7 @@ component Card inherits Rectangle {
         height: parent.height;
         border-radius: Theme.radius-md;
         border-width: 1px;
-        border-color: area.has-hover ? Theme.text-secondary : Theme.line;
+        border-color: area.has-hover ? Theme.text-secondary : Theme.border-hairline;
         background: root.add ? transparent : #ffffff;
         transform-scale: area.pressed ? 0.95 : 1.0;
         animate transform-scale {
@@ -52,7 +52,7 @@ component Card inherits Rectangle {
             text: "Tambah";
             vertical-alignment: center;
             font-size: 13px;
-            color: Theme.text;
+            color: Theme.text-primary;
         }
     }
 

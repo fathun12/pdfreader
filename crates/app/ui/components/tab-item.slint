@@ -46,7 +46,7 @@ export component TabItem inherits Rectangle {
         width: 24px;
         height: 24px;
         border-radius: Theme.radius-sm;
-        background: closer.has-hover ? Theme.hover : transparent;
+        background: closer.has-hover ? Theme.bg-hover : transparent;
 
         if root.dirty && !body.has-hover && !closer.has-hover: Rectangle {
             x: (parent.width - self.width) / 2;
@@ -63,7 +63,7 @@ export component TabItem inherits Rectangle {
             width: 14px;
             height: 14px;
             source: Icons.close;
-            colorize: Theme.text-muted;
+            colorize: Theme.text-secondary;
         }
 
         closer := TouchArea {

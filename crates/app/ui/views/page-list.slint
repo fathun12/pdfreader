@@ -366,7 +366,7 @@ export component PageList inherits Rectangle {
             height: 24px;
             border-radius: 12px;
             border-width: 1.5px;
-            border-color: Theme.text;
+            border-color: Theme.text-primary;
         }
 
         if root.art-tool && PlaceState.ghost-on && touch.has-hover: Image {
@@ -384,7 +384,7 @@ export component PageList inherits Rectangle {
             width: 12px;
             height: 12px;
             border-radius: 6px;
-            background: Theme.accent;
+            background: Theme.accent-primary;
             border-width: 2px;
             border-color: Theme.surface;
 
@@ -445,14 +445,14 @@ export component PageList inherits Rectangle {
             height: 24px;
             border-radius: Theme.radius-md;
             border-width: 1px;
-            border-color: Theme.line;
+            border-color: Theme.border-hairline;
             background: Theme.surface;
 
             Rectangle {
                 width: 6px;
                 height: 6px;
                 border-radius: 3px;
-                background: Theme.text;
+                background: Theme.text-primary;
             }
         }
 

@@ -55,7 +55,7 @@ export component ThumbsPanel inherits Pill {
                 height: item.h;
                 background: Theme.surface;
                 border-width: item.page == root.current ? 2px : 1px;
-                border-color: item.page == root.current ? Theme.text-primary : Theme.line;
+                border-color: item.page == root.current ? Theme.text-primary : Theme.border-hairline;
                 clip: true;
 
                 if item.ready: Image {

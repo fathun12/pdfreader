@@ -10,14 +10,12 @@ component FormatRow inherits Rectangle {
     in property <bool> active;
     callback clicked();
 
-    height: 44px;
+    height: 32px;
 
     face := Rectangle {
         width: parent.width;
         height: parent.height;
         border-radius: Theme.radius-md;
-        border-width: 1px;
-        border-color: Theme.border-hairline;
         background: root.active ? Theme.bg-active-pill : area.has-hover ? Theme.bg-hover : transparent;
         animate background {
             duration: Theme.dur-fast;
@@ -30,7 +28,7 @@ component FormatRow inherits Rectangle {
             height: 16px;
             border-radius: 8px;
             border-width: 2px;
-            border-color: root.active ? Theme.accent : Theme.text-muted;
+            border-color: root.active ? Theme.text-primary : Theme.text-secondary;
 
             if root.active: Rectangle {
                 x: (parent.width - self.width) / 2;
@@ -38,7 +36,7 @@ component FormatRow inherits Rectangle {
                 width: 6px;
                 height: 6px;
                 border-radius: 3px;
-                background: Theme.accent;
+                background: Theme.text-primary;
             }
         }
 
@@ -61,7 +59,7 @@ component FormatRow inherits Rectangle {
             horizontal-alignment: right;
             vertical-alignment: center;
             font-size: 11px;
-            color: Theme.text-muted;
+            color: Theme.text-secondary;
         }
     }
 
@@ -91,7 +89,7 @@ export component ToolStart inherits Rectangle {
     property <length> zone-y: root.merge ? 252px : 176px;
     property <string> target: root.convert ? "convert-" + root.fmt : root.tool;
 
-    background: Theme.bg;
+    background: Theme.bg-window;
     clip: true;
 
     init => {
@@ -157,7 +155,7 @@ export component ToolStart inherits Rectangle {
                 overflow: elide;
                 font-size: Theme.size-title;
                 font-weight: 600;
-                color: Theme.text;
+                color: Theme.text-primary;
             }
 
             Text {
@@ -169,7 +167,7 @@ export component ToolStart inherits Rectangle {
                 horizontal-alignment: center;
                 wrap: word-wrap;
                 font-size: 13px;
-                color: Theme.text-muted;
+                color: Theme.text-secondary;
             }
 
             Text {
@@ -181,7 +179,7 @@ export component ToolStart inherits Rectangle {
                 horizontal-alignment: center;
                 wrap: word-wrap;
                 font-size: 12px;
-                color: Theme.text-muted;
+                color: Theme.text-secondary;
             }
         }
 
@@ -207,7 +205,7 @@ export component ToolStart inherits Rectangle {
                 y: 0px;
                 width: 1px;
                 height: parent.height;
-                background: Theme.line;
+                background: Theme.border-hairline;
             }
 
             Text {
@@ -217,12 +215,12 @@ export component ToolStart inherits Rectangle {
                 height: 20px;
                 text: "Ekspor PDF ke";
                 font-size: 12px;
-                color: Theme.text-muted;
+                color: Theme.text-secondary;
             }
 
             for f[index] in ToolInfo.formats: FormatRow {
                 x: 24px;
-                y: 48px + index * 52px;
+                y: 48px + index * 36px;
                 width: parent.width - 48px;
                 name: f.name;
                 ext: f.ext;
@@ -235,13 +233,13 @@ export component ToolStart inherits Rectangle {
             for f in ToolInfo.formats: Text {
                 visible: f.id == root.fmt;
                 x: 24px;
-                y: 316px;
+                y: 240px;
                 width: parent.width - 48px;
                 height: 72px;
                 text: f.note;
                 wrap: word-wrap;
                 font-size: 12px;
-                color: Theme.text-muted;
+                color: Theme.text-secondary;
             }
 
             ActionButton {
@@ -263,7 +261,7 @@ export component ToolStart inherits Rectangle {
                 text: "Belum ada dokumen terbuka. Pilih file di kanan.";
                 wrap: word-wrap;
                 font-size: 12px;
-                color: Theme.text-muted;
+                color: Theme.text-secondary;
             }
         }
 
@@ -278,7 +276,7 @@ export component ToolStart inherits Rectangle {
                 y: 11px;
                 width: parent.width - 24px;
                 height: 2px;
-                background: Theme.line;
+                background: Theme.border-hairline;
             }
 
             for label[index] in ["Pilih file", "Susun halaman", "Gabung"]: Rectangle {
@@ -287,10 +285,10 @@ export component ToolStart inherits Rectangle {
                 height: 24px;
 
                 Rectangle {
-                    border-radius: 12px;
-                    border-width: 2px;
-                    border-color: index == 0 ? Theme.accent : Theme.line;
-                    background: index == 0 ? Theme.accent : Theme.surface;
+                    border-radius: Theme.radius-md;
+                    border-width: 1px;
+                    border-color: index == 0 ? Theme.text-primary : Theme.border-hairline;
+                    background: index == 0 ? Theme.text-primary : Theme.paper;
                 }
 
                 Text {
@@ -301,7 +299,7 @@ export component ToolStart inherits Rectangle {
                     vertical-alignment: center;
                     font-size: 12px;
                     font-weight: 600;
-                    color: index == 0 ? (Theme.dark ? #15161a : #ffffff) : Theme.text-muted;
+                    color: index == 0 ? Theme.paper : Theme.text-secondary;
                 }
 
                 Text {
@@ -311,7 +309,7 @@ export component ToolStart inherits Rectangle {
                     text: label;
                     horizontal-alignment: center;
                     font-size: 12px;
-                    color: index == 0 ? Theme.text : Theme.text-muted;
+                    color: index == 0 ? Theme.text-primary : Theme.text-secondary;
                 }
             }
         }
@@ -339,7 +337,7 @@ export component ToolStart inherits Rectangle {
                 horizontal-alignment: center;
                 font-size: 15px;
                 font-weight: 600;
-                color: Theme.text;
+                color: Theme.text-primary;
             }
 
             Text {
@@ -350,7 +348,7 @@ export component ToolStart inherits Rectangle {
                 horizontal-alignment: center;
                 overflow: elide;
                 font-size: 12px;
-                color: Theme.text-muted;
+                color: Theme.text-secondary;
             }
 
             HorizontalLayout {

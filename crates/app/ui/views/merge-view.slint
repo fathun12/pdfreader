@@ -29,15 +29,19 @@ component MergeItem inherits Rectangle {
     callback down();
     callback remove();
 
-    height: 72px;
+    height: 44px;
 
     Rectangle {
-        y: 4px;
-        height: 64px;
-        border-radius: Theme.radius-md;
-        border-width: 1px;
-        border-color: Theme.line;
-        background: Theme.surface;
+        y: 0px;
+        height: parent.height;
+
+        Rectangle {
+            x: 0px;
+            y: parent.height - 1px;
+            width: parent.width;
+            height: 1px;
+            background: Theme.border-subtle;
+        }
 
         HorizontalLayout {
             padding-left: 16px;
@@ -49,7 +53,7 @@ component MergeItem inherits Rectangle {
                 text: "\{root.index + 1}";
                 vertical-alignment: center;
                 font-size: 13px;
-                color: Theme.text-muted;
+                color: Theme.text-secondary;
             }
 
             VerticalLayout {
@@ -61,14 +65,14 @@ component MergeItem inherits Rectangle {
                     text: root.item.name;
                     overflow: elide;
                     font-size: 13px;
-                    color: Theme.text;
+                    color: Theme.text-primary;
                 }
 
                 Text {
                     text: root.item.error != "" ? root.item.error : root.item.count == root.item.pages ? "\{root.item.pages} halaman" : "\{root.item.count} dari \{root.item.pages} halaman";
                     overflow: elide;
                     font-size: 11px;
-                    color: root.item.error != "" ? Theme.danger : Theme.text-muted;
+                    color: root.item.error != "" ? Theme.danger : Theme.text-secondary;
                 }
             }
 
@@ -139,7 +143,7 @@ export component MergeView inherits Rectangle {
     callback apply();
     callback cancel();
 
-    background: Theme.bg;
+    background: Theme.bg-window;
     clip: true;
 
     init => {
@@ -167,8 +171,8 @@ export component MergeView inherits Rectangle {
             text: "Tambah file PDF dengan tombol +";
             horizontal-alignment: center;
             vertical-alignment: center;
-            font-size: 14px;
-            color: Theme.text-muted;
+            font-size: 13px;
+            color: Theme.text-secondary;
         }
 
         ListView {
@@ -221,7 +225,7 @@ export component MergeView inherits Rectangle {
                     horizontal-alignment: center;
                     vertical-alignment: center;
                     font-size: 13px;
-                    color: Theme.text-muted;
+                    color: Theme.text-secondary;
                 }
 
                 IconButton {
@@ -259,7 +263,7 @@ export component MergeView inherits Rectangle {
                 text: "Menggabungkan…";
                 horizontal-alignment: center;
                 vertical-alignment: center;
-                font-size: 14px;
+                font-size: 13px;
                 color: #ffffff;
             }
         }

@@ -45,7 +45,7 @@ export component OcrBanner inherits Pill {
             overflow: elide;
             vertical-alignment: center;
             font-size: 13px;
-            color: Theme.text;
+            color: Theme.text-primary;
         }
 
         if root.mode == "running" || root.mode == "fetch": VerticalLayout {
@@ -55,7 +55,7 @@ export component OcrBanner inherits Pill {
                 width: 72px;
                 height: 4px;
                 border-radius: 2px;
-                background: Theme.line;
+                background: Theme.border-hairline;
 
                 Rectangle {
                     x: 0px;

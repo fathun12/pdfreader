@@ -42,13 +42,24 @@ export component HomeView inherits Rectangle {
     property <length> bar-reserve: 16px;
     property <bool> settings-on: root.section == "settings";
     property <bool> tools-on: root.section == "recent";
-    property <int> cols: max(1, min(ToolInfo.all.length, floor((m.width - 2 * root.pad + root.gap) / (root.tile-w + root.gap))));
+    property <length> panel-pad: 12px;
+    // 0 = otomatis (menciut di jendela pendek), 1 = dibentangkan, 2 = diciutkan pengguna.
+    property <int> user-fold: 0;
+    property <bool> folded: root.user-fold == 2 || (root.user-fold == 0 && root.height < 690px);
+    property <int> cols: max(1, min(ToolInfo.all.length, floor((m.width - 2 * root.pad - 2 * root.panel-pad + root.gap) / (root.tile-w + root.gap))));
     property <int> tool-rows: ceil(ToolInfo.all.length / root.cols);
     property <length> grid-h: root.tool-rows * root.tile-h + (root.tool-rows - 1) * root.gap;
-    // "Alat" 12 + 24, jarak 8, pita, bawah 16. Tanpa pita (bagian selain Terbaru) tingginya 0.
-    property <length> ribbon-h: root.tools-on ? 12px + 24px + 8px + root.grid-h + 16px : 0px;
-    property <length> title-y: root.ribbon-h + 8px;
-    property <length> head-y: root.ribbon-h + 40px;
+    // Panel Alat: judul 36px, lalu pita, lalu bantalan bawah. Diciutkan = hanya judul.
+    property <length> panel-y: 12px;
+    property <length> panel-h: root.folded ? 36px : 36px + root.grid-h + root.panel-pad;
+    animate panel-h {
+        duration: Theme.dur;
+        easing: ease-out;
+    }
+    // Tanpa panel (bagian selain Terbaru) tingginya 0.
+    property <length> ribbon-h: root.tools-on ? root.panel-y + root.panel-h + 16px : 0px;
+    property <length> title-y: root.tools-on ? root.ribbon-h + 8px : 12px;
+    property <length> head-y: root.title-y + 32px;
     property <length> list-y: root.head-y + 24px;
     property <length> size-w: 84px;
     property <length> when-w: 120px;
@@ -147,27 +158,49 @@ export component HomeView inherits Rectangle {
         m := Rectangle {
             horizontal-stretch: 1;
 
-            if root.tools-on: Text {
+            if root.tools-on: Rectangle {
                 x: root.pad;
-                y: 12px;
+                y: root.panel-y;
                 width: parent.width - 2 * root.pad;
-                height: 24px;
-                text: "Alat";
-                vertical-alignment: center;
-                font-size: Theme.size-title;
-                font-weight: 600;
-                color: Theme.text-primary;
-            }
+                height: root.panel-h;
+                clip: true;
+                border-radius: Theme.radius-md;
+                border-width: 1px;
+                border-color: Theme.border-hairline;
 
-            for tool[index] in ToolInfo.all: ToolTile {
-                visible: root.tools-on;
-                x: root.pad + mod(index, root.cols) * (root.tile-w + root.gap);
-                y: 44px + floor(index / root.cols) * (root.tile-h + root.gap);
-                icon: tool.icon;
-                title: tool.title;
-                about: tool.about;
-                clicked => {
-                    root.tool-open(tool.id);
+                Text {
+                    x: root.panel-pad + 10px;
+                    y: 0px;
+                    width: parent.width - 2 * root.panel-pad - 60px;
+                    height: 36px;
+                    text: "Alat";
+                    vertical-alignment: center;
+                    font-size: Theme.size-title;
+                    font-weight: 600;
+                    color: Theme.text-primary;
+                }
+
+                IconButton {
+                    compact: true;
+                    x: parent.width - self.width - 8px;
+                    y: 4px;
+                    icon: root.folded ? Icons.chevron-down : Icons.chevron-up;
+                    tip: root.folded ? "Bentangkan alat" : "Ciutkan alat";
+                    clicked => {
+                        root.user-fold = root.folded ? 1 : 2;
+                    }
+                }
+
+                for tool[index] in ToolInfo.all: ToolTile {
+                    visible: !root.folded;
+                    x: root.panel-pad + mod(index, root.cols) * (root.tile-w + root.gap);
+                    y: 36px + floor(index / root.cols) * (root.tile-h + root.gap);
+                    icon: tool.icon;
+                    title: tool.title;
+                    about: tool.about;
+                    clicked => {
+                        root.tool-open(tool.id);
+                    }
                 }
             }
 

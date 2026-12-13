@@ -2,6 +2,7 @@ import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { IconButton } from "../components/icon-button.slint";
 import { Chip } from "../components/chip.slint";
+import { CompactInput } from "../components/compact-input.slint";
 import { ActionButton } from "../components/action-button.slint";
 import { PlaceState } from "../place/state.slint";
 
@@ -11,41 +12,17 @@ component TypePanel inherits Rectangle {
     clip: true;
 
     init => {
-        input.focus();
+        input.focus-input();
     }
 
-    Rectangle {
+    input := CompactInput {
         x: 12px;
         y: 10px;
         width: 376px;
-        height: 32px;
-        border-radius: Theme.radius-sm;
-        border-width: 1px;
-        border-color: input.has-focus ? Theme.accent : #d4d4d8;
-
-        input := TextInput {
-            x: 10px;
-            y: 0px;
-            width: parent.width - 20px;
-            height: parent.height;
-            text <=> PlaceState.type-text;
-            vertical-alignment: center;
-            font-size: 14px;
-            color: #1d1f23;
-            edited => {
-                PlaceState.type-edited(self.text);
-            }
-        }
-
-        if PlaceState.type-text == "": Text {
-            x: 10px;
-            y: 0px;
-            width: parent.width - 20px;
-            height: parent.height;
-            text: "Ketik nama atau inisial";
-            vertical-alignment: center;
-            font-size: 14px;
-            color: #a1a1aa;
+        text <=> PlaceState.type-text;
+        placeholder: "Ketik nama atau inisial";
+        edited(value) => {
+            PlaceState.type-edited(value);
         }
     }
 
@@ -128,7 +105,7 @@ export component SignaturePad inherits Rectangle {
         background: Theme.surface;
         border-radius: Theme.radius-lg;
         border-width: 1px;
-        border-color: Theme.line;
+        border-color: Theme.border-hairline;
         drop-shadow-blur: 16px;
         drop-shadow-color: Theme.shadow;
         drop-shadow-offset-y: 4px;

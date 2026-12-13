@@ -2,18 +2,7 @@ import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Pill } from "../components/pill.slint";
 import { IconButton } from "../components/icon-button.slint";
-
-component Divider inherits Rectangle {
-    width: 9px;
-
-    Rectangle {
-        x: 4px;
-        y: (parent.height - self.height) / 2;
-        width: 1px;
-        height: 20px;
-        background: Theme.line;
-    }
-}
+import { Divider } from "../components/divider.slint";
 
 export component StatusPill inherits Pill {
     in property <int> page: 1;
@@ -157,7 +146,7 @@ export component StatusPill inherits Pill {
         Rectangle {
             width: 40px;
             border-radius: Theme.radius-sm;
-            background: input.has-focus ? Theme.accent-soft : transparent;
+            background: input.has-focus ? Theme.bg-active-pill : transparent;
 
             input := TextInput {
                 width: parent.width;
@@ -167,7 +156,7 @@ export component StatusPill inherits Pill {
                 horizontal-alignment: center;
                 vertical-alignment: center;
                 font-size: 13px;
-                color: Theme.text;
+                color: Theme.text-primary;
                 accepted => {
                     root.peek();
                     root.goto-page(self.text);
@@ -194,7 +183,7 @@ export component StatusPill inherits Pill {
             text: "/ \{root.page-count}";
             vertical-alignment: center;
             font-size: 13px;
-            color: Theme.text-muted;
+            color: Theme.text-secondary;
         }
 
         Divider { }
@@ -214,7 +203,7 @@ export component StatusPill inherits Pill {
             horizontal-alignment: center;
             vertical-alignment: center;
             font-size: 13px;
-            color: Theme.text;
+            color: Theme.text-primary;
         }
 
         in-btn := IconButton {

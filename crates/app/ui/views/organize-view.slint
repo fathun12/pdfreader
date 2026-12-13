@@ -2,6 +2,7 @@ import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { FlatBar } from "../components/flat-bar.slint";
 import { IconButton } from "../components/icon-button.slint";
+import { Divider as Rule } from "../components/divider.slint";
 
 export struct CellItem {
     x: length,
@@ -32,18 +33,6 @@ export struct OrgInfo {
     caret-h: length,
 }
 
-component Rule inherits Rectangle {
-    width: 9px;
-
-    Rectangle {
-        x: 4px;
-        y: (parent.height - self.height) / 2;
-        width: 1px;
-        height: 20px;
-        background: Theme.line;
-    }
-}
-
 component Cell inherits Rectangle {
     in property <CellItem> item;
     in property <bool> faded;
@@ -54,7 +43,7 @@ component Cell inherits Rectangle {
         width: parent.width;
         height: parent.height;
         border-radius: Theme.radius-md;
-        background: root.item.selected ? Theme.accent-soft : transparent;
+        background: root.item.selected ? Theme.bg-active-pill : transparent;
     }
 
     Rectangle {
@@ -64,7 +53,7 @@ component Cell inherits Rectangle {
         height: root.item.ph;
         background: #ffffff;
         border-width: root.item.selected ? 2px : 1px;
-        border-color: root.item.selected ? Theme.accent : #00000026;
+        border-color: root.item.selected ? Theme.text-primary : #00000026;
         clip: true;
 
         if root.item.ready: Image {
@@ -83,7 +72,7 @@ component Cell inherits Rectangle {
         horizontal-alignment: center;
         vertical-alignment: center;
         font-size: 12px;
-        color: root.item.selected ? Theme.accent : Theme.text-muted;
+        color: root.item.selected ? Theme.text-primary : Theme.text-secondary;
     }
 }
 
@@ -104,7 +93,7 @@ export component OrganizeView inherits Rectangle {
 
     property <length> scroll-y;
 
-    background: Theme.bg;
+    background: Theme.bg-window;
     clip: true;
 
     init => {
@@ -197,7 +186,7 @@ export component OrganizeView inherits Rectangle {
                 width: 3px;
                 height: root.info.caret-h;
                 border-radius: 1.5px;
-                background: Theme.accent;
+                background: Theme.text-primary;
             }
         }
 
@@ -294,7 +283,7 @@ export component OrganizeView inherits Rectangle {
                     horizontal-alignment: center;
                     vertical-alignment: center;
                     font-size: 13px;
-                    color: Theme.text-muted;
+                    color: Theme.text-secondary;
                 }
 
                 Rule { }
@@ -334,10 +323,10 @@ export component OrganizeView inherits Rectangle {
         if root.info.dragging: Rectangle {
             x: touch.mouse-x + 14px;
             y: touch.mouse-y + 14px;
-            width: 28px;
-            height: 28px;
-            border-radius: 14px;
-            background: Theme.accent;
+            width: 24px;
+            height: 24px;
+            border-radius: Theme.radius-md;
+            background: Theme.text-primary;
 
             Text {
                 width: parent.width;
@@ -346,7 +335,7 @@ export component OrganizeView inherits Rectangle {
                 horizontal-alignment: center;
                 vertical-alignment: center;
                 font-size: 12px;
-                color: #ffffff;
+                color: Theme.paper;
             }
         }
 
@@ -363,7 +352,7 @@ export component OrganizeView inherits Rectangle {
                 text: "Memproses…";
                 horizontal-alignment: center;
                 vertical-alignment: center;
-                font-size: 14px;
+                font-size: 13px;
                 color: #ffffff;
             }
         }

@@ -19,7 +19,7 @@ export component ScrollBar inherits Rectangle {
     property <length> thick: root.hot ? 8px : 4px;
 
     visible: root.range > 0px;
-    background: root.hot ? Theme.hover : transparent;
+    background: root.hot ? Theme.bg-hover : transparent;
     border-radius: Theme.radius-sm;
     animate background { duration: Theme.dur-fast; }
 

@@ -1,7 +1,7 @@
-import { TextEdit } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { IconButton } from "../components/icon-button.slint";
+import { CompactArea } from "../components/compact-area.slint";
 
 export component NoteEditor inherits Rectangle {
     in-out property <string> text;
@@ -14,13 +14,13 @@ export component NoteEditor inherits Rectangle {
     background: Theme.surface;
     border-radius: Theme.radius-md;
     border-width: 1px;
-    border-color: Theme.line;
+    border-color: Theme.border-hairline;
     drop-shadow-blur: 8px;
     drop-shadow-color: Theme.shadow;
     drop-shadow-offset-y: 2px;
 
     init => {
-        input.focus();
+        input.focus-input();
     }
 
     TouchArea { }
@@ -29,10 +29,10 @@ export component NoteEditor inherits Rectangle {
         padding: 8px;
         spacing: 6px;
 
-        input := TextEdit {
+        input := CompactArea {
             text <=> root.text;
-            wrap: word-wrap;
-            font-size: 14px;
+            placeholder: "Tulis komentar";
+            vertical-stretch: 1;
             edited(value) => {
                 root.edited(value);
             }

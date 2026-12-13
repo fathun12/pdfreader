@@ -3,6 +3,7 @@ import { Icons } from "../icons.slint";
 import { FlatBar } from "../components/flat-bar.slint";
 import { IconButton } from "../components/icon-button.slint";
 import { Chip } from "../components/chip.slint";
+import { CompactInput } from "../components/compact-input.slint";
 
 export struct SplitInfo {
     mode: string,
@@ -27,17 +28,17 @@ export component SplitView inherits Rectangle {
     property <string> about: root.info.mode == "ranges" ? "Tiap rentang menjadi satu file, dipisah koma. Contoh: 1-3, 4-6, 7-." : root.info.mode == "count" ? "Setiap file berisi sejumlah halaman yang sama; sisanya masuk file terakhir." : root.bookmarks ? "Satu file per bookmark tingkat atas. Halaman sebelum bookmark pertama menjadi file sendiri." : "Halaman yang ditulis digabung menjadi satu file baru, sesuai urutan tulisan.";
     property <string> placeholder: root.info.mode == "ranges" ? "1-3, 4-6, 7-" : root.info.mode == "count" ? "Halaman per file, mis. 10" : "Halaman, mis. 1-3, 5";
 
-    background: Theme.bg;
+    background: Theme.bg-window;
     clip: true;
 
     init => {
-        field.focus();
+        field.focus-input();
     }
 
     function pick(mode: string) {
         root.entry = "";
         root.mode-picked(mode);
-        field.focus();
+        field.focus-input();
     }
 
     TouchArea { }
@@ -59,10 +60,6 @@ export component SplitView inherits Rectangle {
             y: 56px;
             width: min(parent.width - 32px, 560px);
             height: root.bookmarks ? 124px : 172px;
-            border-radius: Theme.radius-md;
-            border-width: 1px;
-            border-color: Theme.line;
-            background: Theme.surface;
 
             Text {
                 x: 16px;
@@ -71,7 +68,7 @@ export component SplitView inherits Rectangle {
                 text: root.title;
                 font-size: Theme.size-title;
                 font-weight: 600;
-                color: Theme.text;
+                color: Theme.text-primary;
             }
 
             Text {
@@ -82,45 +79,24 @@ export component SplitView inherits Rectangle {
                 text: root.about;
                 wrap: word-wrap;
                 font-size: 12px;
-                color: Theme.text-muted;
+                color: Theme.text-secondary;
             }
 
-            Rectangle {
+            field := CompactInput {
                 visible: !root.bookmarks;
                 x: 16px;
                 y: 80px;
                 width: parent.width - 32px;
-                height: Theme.control-compact;
-                border-radius: Theme.radius-input;
-                border-width: field.has-focus ? 2px : 1px;
-                border-color: field.has-focus ? Theme.accent-primary : root.info.error != "" && !root.info.hint ? Theme.danger : Theme.border-hairline;
-
-                field := TextInput {
-                    x: 12px;
-                    width: parent.width - 24px;
-                    height: parent.height;
-                    text <=> root.entry;
-                    vertical-alignment: center;
-                    font-size: 13px;
-                    color: Theme.text;
-                    edited => {
-                        root.edited(self.text);
-                    }
-                    accepted => {
-                        if root.info.ready {
-                            root.apply();
-                        }
-                    }
+                text <=> root.entry;
+                placeholder: root.placeholder;
+                invalid: root.info.error != "" && !root.info.hint;
+                edited(value) => {
+                    root.edited(value);
                 }
-
-                Text {
-                    visible: root.entry == "";
-                    x: 12px;
-                    height: parent.height;
-                    text: root.placeholder;
-                    vertical-alignment: center;
-                    font-size: 13px;
-                    color: Theme.text-muted;
+                accepted(value) => {
+                    if root.info.ready {
+                        root.apply();
+                    }
                 }
             }
 
@@ -130,7 +106,7 @@ export component SplitView inherits Rectangle {
                 width: parent.width - 32px;
                 text: root.info.error != "" ? root.info.error : "Hasil: \{root.info.files} file · \{root.info.pages} halaman";
                 font-size: 12px;
-                color: root.info.error == "" ? Theme.text : root.info.hint ? Theme.text-muted : Theme.danger;
+                color: root.info.error == "" ? Theme.text-primary : root.info.hint ? Theme.text-secondary : Theme.danger;
             }
         }
 
@@ -228,7 +204,7 @@ export component SplitView inherits Rectangle {
                 text: "Memproses…";
                 horizontal-alignment: center;
                 vertical-alignment: center;
-                font-size: 14px;
+                font-size: 13px;
                 color: #ffffff;
             }
         }

@@ -4,10 +4,10 @@ export component DropZone inherits Rectangle {
     in property <bool> hot;
 
     height: 232px;
-    border-radius: Theme.radius-lg;
-    border-width: 2px;
-    border-color: root.hot ? Theme.accent : Theme.line;
-    background: root.hot ? Theme.accent-soft : Theme.surface;
+    border-radius: Theme.radius-md;
+    border-width: root.hot ? 2px : 1px;
+    border-color: root.hot ? Theme.accent-primary : Theme.border-hairline;
+    background: root.hot ? Theme.bg-hover : transparent;
     animate background {
         duration: Theme.dur;
         easing: ease-out;
