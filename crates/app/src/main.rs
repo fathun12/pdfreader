@@ -6,6 +6,7 @@ mod bridge;
 mod commands;
 mod config;
 mod controllers;
+mod edit;
 mod find;
 mod layout;
 mod merge;

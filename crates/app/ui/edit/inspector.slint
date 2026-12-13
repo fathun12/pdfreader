@@ -1,0 +1,63 @@
+import { Theme } from "../theme.slint";
+
+export struct EditInfo {
+    selected: bool,
+    font: string,
+    size: string,
+    align: string,
+    status: string,
+    color: color,
+}
+
+component Line inherits Text {
+    font-size: Theme.size-body;
+    color: Theme.text-primary;
+    wrap: word-wrap;
+}
+
+export component EditInspector inherits Rectangle {
+    in property <EditInfo> info;
+
+    background: Theme.bg-sidebar;
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        alignment: start;
+
+        Text {
+            text: root.info.selected ? "FORMAT" : "EDIT PDF";
+            font-size: Theme.size-small;
+            font-weight: 600;
+            color: Theme.text-secondary;
+        }
+
+        if !root.info.selected: Line {
+            text: "Klik kotak teks di halaman.";
+        }
+        if root.info.selected: Line {
+            text: root.info.font;
+        }
+        if root.info.selected: Line {
+            text: root.info.size;
+        }
+        if root.info.selected: HorizontalLayout {
+            alignment: start;
+
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                background: root.info.color;
+                border-width: 1px;
+                border-color: Theme.border-hairline;
+            }
+        }
+        if root.info.selected: Line {
+            text: root.info.align;
+        }
+        if root.info.selected: Line {
+            text: root.info.status;
+            color: Theme.text-secondary;
+        }
+    }
+}

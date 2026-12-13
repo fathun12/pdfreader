@@ -9,6 +9,8 @@ export component TopBar inherits Rectangle {
     callback save-as();
     callback print();
     callback search();
+    callback edit();
+    in property <bool> editing;
     callback organize();
     callback merge();
     callback split();
@@ -77,6 +79,15 @@ export component TopBar inherits Rectangle {
                 closed => {
                     root.tab-closed(index);
                 }
+            }
+        }
+        IconButton {
+            compact: true;
+            icon: Icons.edit-text;
+            tip: "Edit PDF";
+            active: root.editing;
+            clicked => {
+                root.edit();
             }
         }
         IconButton {

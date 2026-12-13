@@ -3,6 +3,7 @@ mod art;
 mod badges;
 mod compress;
 mod conversion;
+mod edit;
 mod hits;
 mod home;
 mod ink;

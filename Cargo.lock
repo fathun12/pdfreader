@@ -3698,6 +3698,7 @@ dependencies = [
  "engine",
  "image",
  "ocr",
+ "pdfedit",
  "pdfops",
  "rfd",
  "serde",

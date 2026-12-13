@@ -19,16 +19,26 @@ pub struct PdfFile {
 
 impl PdfFile {
     pub fn open(path: &Path, fonts: InstalledFonts) -> Result<Self, Error> {
-        let doc = Document::load(path).map_err(pdf)?;
-        if doc.trailer.get(b"Encrypt").is_ok() {
-            return Err(Error::Encrypted);
-        }
-        Ok(Self::new(doc, fonts))
+        Ok(Self::new(load(path)?, fonts))
+    }
+
+    /// Memuat ulang dokumen tanpa memindai font lagi.
+    pub fn reload(&mut self, path: &Path) -> Result<(), Error> {
+        self.doc = load(path)?;
+        Ok(())
     }
 
     pub fn new(doc: Document, fonts: InstalledFonts) -> Self {
         Self { doc, fonts }
     }
+}
+
+fn load(path: &Path) -> Result<Document, Error> {
+    let doc = Document::load(path).map_err(pdf)?;
+    if doc.trailer.get(b"Encrypt").is_ok() {
+        return Err(Error::Encrypted);
+    }
+    Ok(doc)
 }
 
 impl PageSource for PdfFile {

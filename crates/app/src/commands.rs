@@ -14,6 +14,7 @@ pub enum Command {
     Panel(&'static str),
     Tool(&'static str),
     Zoom(&'static str),
+    EditPdf,
     Organize,
     Merge,
     Split,
@@ -96,6 +97,7 @@ const ALL: &[Entry] = &[
         "Ctrl+9",
         Command::Zoom("fit-page"),
     ),
+    entry("editpdf", "Edit PDF", "", Command::EditPdf),
     entry("organize", "Atur halaman", "", Command::Organize),
     entry("merge", "Gabung PDF", "", Command::Merge),
     entry("split", "Pecah atau ekstrak PDF", "", Command::Split),
@@ -170,6 +172,7 @@ pub fn run(window: &MainWindow, command: Command) {
         Command::Panel(name) => window.set_panel(name.into()),
         Command::Tool(name) => window.set_tool(name.into()),
         Command::Zoom(key) => window.invoke_zoom_key(key.into()),
+        Command::EditPdf => crate::edit::open(window),
         Command::Organize => window.invoke_organize(),
         Command::Merge => window.invoke_merge(),
         Command::Split => window.invoke_split(),
@@ -180,7 +183,9 @@ pub fn run(window: &MainWindow, command: Command) {
         Command::Theme => window.invoke_toggle_theme(),
     }
     // Mode layar penuh dan kolom cari mengatur fokusnya sendiri.
-    let own_focus = matches!(command, Command::Panel("search")) || state::with(|s| s.locked());
+    let own_focus = matches!(command, Command::Panel("search"))
+        || window.get_editing()
+        || state::with(|s| s.locked());
     if !own_focus {
         window.invoke_focus_pages();
     }

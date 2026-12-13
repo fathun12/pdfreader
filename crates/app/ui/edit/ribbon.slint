@@ -1,0 +1,85 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { IconButton } from "../components/icon-button.slint";
+
+export component EditRibbon inherits Rectangle {
+    in property <int> percent;
+    in-out property <bool> rail-open;
+    callback zoom(string);
+    callback done();
+
+    height: 36px;
+    background: Theme.bg-topbar;
+
+    HorizontalLayout {
+        padding: 4px;
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 2px;
+
+        IconButton {
+            compact: true;
+            icon: Icons.thumbs;
+            tip: "Thumbnail";
+            active: root.rail-open;
+            clicked => {
+                root.rail-open = !root.rail-open;
+            }
+        }
+        Rectangle {
+            width: 1px;
+            background: Theme.border-hairline;
+        }
+        IconButton {
+            compact: true;
+            icon: Icons.select;
+            tip: "Pilih";
+            active: true;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+        IconButton {
+            compact: true;
+            icon: Icons.minus;
+            tip: "Perkecil";
+            opacity: root.percent > 25 ? 1 : 0.4;
+            clicked => {
+                root.zoom("out");
+            }
+        }
+        Text {
+            width: 44px;
+            text: "\{root.percent}%";
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-size: Theme.size-body;
+            color: Theme.text-primary;
+        }
+        IconButton {
+            compact: true;
+            icon: Icons.plus;
+            tip: "Perbesar";
+            opacity: root.percent < 400 ? 1 : 0.4;
+            clicked => {
+                root.zoom("in");
+            }
+        }
+        IconButton {
+            compact: true;
+            icon: Icons.close;
+            tip: "Tutup Edit PDF";
+            clicked => {
+                root.done();
+            }
+        }
+    }
+
+    Rectangle {
+        x: 0px;
+        y: parent.height - 1px;
+        width: parent.width;
+        height: 1px;
+        background: Theme.border-hairline;
+    }
+}

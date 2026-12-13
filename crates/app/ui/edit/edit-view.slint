@@ -1,0 +1,170 @@
+import { Theme } from "../theme.slint";
+import { ThumbItem } from "../views/thumbs-panel.slint";
+import { EditRibbon } from "ribbon.slint";
+import { EditRail } from "rail.slint";
+import { EditInspector, EditInfo } from "inspector.slint";
+
+export struct EditBox {
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+}
+
+export component EditView inherits Rectangle {
+    in property <image> page-image;
+    in property <length> page-w;
+    in property <length> page-h;
+    in property <[EditBox]> boxes;
+    in property <int> selected;
+    in property <EditInfo> info;
+    in property <bool> busy;
+    in property <int> percent;
+    in property <int> page;
+    in property <[ThumbItem]> thumbs;
+    in property <length> thumbs-total;
+    callback pick(int);
+    callback go(int);
+    callback zoom(string);
+    callback done();
+    callback poll();
+    callback thumbs-view(length, length);
+
+    property <bool> rail-open: true;
+
+    background: Theme.bg-window;
+
+    init => {
+        keys.focus();
+    }
+
+    Timer {
+        interval: 100ms;
+        running: true;
+        triggered => {
+            root.poll();
+        }
+    }
+
+    keys := FocusScope {
+        width: 0px;
+        height: 0px;
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.pick(-1);
+                return EventResult.accept;
+            }
+            EventResult.reject
+        }
+    }
+
+    VerticalLayout {
+        EditRibbon {
+            percent: root.percent;
+            rail-open <=> root.rail-open;
+            zoom(key) => {
+                root.zoom(key);
+            }
+            done => {
+                root.done();
+            }
+        }
+
+        HorizontalLayout {
+            if root.rail-open: EditRail {
+                width: 160px;
+                items: root.thumbs;
+                total-height: root.thumbs-total;
+                current: root.page;
+                view-changed(top, height) => {
+                    root.thumbs-view(top, height);
+                }
+                picked(number) => {
+                    root.go(number);
+                }
+            }
+            Rectangle {
+                width: 1px;
+                background: Theme.border-hairline;
+            }
+
+            Rectangle {
+                horizontal-stretch: 1;
+                background: Theme.edit-desk;
+                clip: true;
+
+                flick := Flickable {
+                    width: parent.width;
+                    height: parent.height;
+                    content-width: max(self.width, root.page-w + 48px);
+                    content-height: max(self.height, root.page-h + 48px);
+
+                    TouchArea {
+                        width: flick.content-width;
+                        height: flick.content-height;
+                        clicked => {
+                            keys.focus();
+                            root.pick(-1);
+                        }
+                    }
+
+                    paper := Rectangle {
+                        x: (flick.content-width - self.width) / 2;
+                        y: 24px;
+                        width: root.page-w;
+                        height: root.page-h;
+                        background: #ffffff;
+
+                        Image {
+                            width: parent.width;
+                            height: parent.height;
+                            source: root.page-image;
+                            image-fit: fill;
+                        }
+
+                        Rectangle {
+                            width: parent.width;
+                            height: parent.height;
+                            border-width: 1px;
+                            border-color: Theme.edit-edge;
+                        }
+
+                        for box[index] in root.boxes: Rectangle {
+                            x: box.x * paper.width;
+                            y: box.y * paper.height;
+                            width: box.w * paper.width;
+                            height: box.h * paper.height;
+                            border-width: 1px;
+                            border-color: index == root.selected ? Theme.accent-primary : touch.has-hover ? #00000099 : #00000040;
+
+                            touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    keys.focus();
+                                    root.pick(index);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if root.busy: Text {
+                    x: 12px;
+                    y: 8px;
+                    text: "Membaca teks…";
+                    font-size: Theme.size-body;
+                    color: Theme.text-secondary;
+                }
+            }
+
+            Rectangle {
+                width: 1px;
+                background: Theme.border-hairline;
+            }
+            EditInspector {
+                width: 240px;
+                info: root.info;
+            }
+        }
+    }
+}

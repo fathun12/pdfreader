@@ -1,0 +1,84 @@
+import { Theme } from "../theme.slint";
+import { ThumbItem } from "../views/thumbs-panel.slint";
+
+export component EditRail inherits Rectangle {
+    in property <[ThumbItem]> items;
+    in property <length> total-height;
+    in property <int> current;
+    callback view-changed(length, length);
+    callback picked(int);
+
+    // Thumbnail panel baca diperkecil ke 110px.
+    property <float> k: root.items.length > 0 ? 110px / root.items[0].w : 1;
+
+    background: Theme.bg-sidebar;
+    clip: true;
+
+    function report() {
+        root.view-changed(-flick.content-y / root.k, flick.height / root.k);
+    }
+
+    init => {
+        root.report();
+    }
+    changed k => {
+        root.report();
+    }
+
+    flick := Flickable {
+        width: parent.width;
+        height: parent.height;
+        content-width: self.width;
+        content-height: root.total-height * root.k;
+
+        changed content-y => {
+            root.report();
+        }
+        changed height => {
+            root.report();
+        }
+
+        for item in root.items: Rectangle {
+            x: (flick.width - self.width) / 2;
+            y: item.y * root.k;
+            width: item.w * root.k;
+            height: (item.h + item.label) * root.k;
+
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: item.h * root.k;
+                background: #ffffff;
+                border-width: item.page == root.current ? 2px : 1px;
+                border-color: item.page == root.current ? Theme.accent-primary : Theme.border-hairline;
+                clip: true;
+
+                if item.ready: Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: item.source;
+                }
+            }
+
+            Text {
+                x: 0px;
+                y: item.h * root.k;
+                width: parent.width;
+                height: item.label * root.k;
+                text: "\{item.page}";
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                font-size: Theme.size-small;
+                color: Theme.text-secondary;
+            }
+
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.picked(item.page);
+                }
+            }
+        }
+    }
+}

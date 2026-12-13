@@ -113,6 +113,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     persist::wire(&window);
     shortcuts::wire(&window);
     backdrop::wire(&window);
+    crate::edit::wire(&window);
     window.set_thumbs(state::with(|s| s.thumbs_model()));
 
     let weak = window.as_weak();

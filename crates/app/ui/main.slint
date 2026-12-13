@@ -35,8 +35,10 @@ import { OrganizeView, CellItem, OrgInfo } from "views/organize-view.slint";
 import { MergeView, MergeRow, MergeInfo } from "views/merge-view.slint";
 import { SplitView, SplitInfo } from "views/split-view.slint";
 import { PaletteView, PaletteRow } from "views/palette-view.slint";
+import { EditView, EditBox } from "edit/edit-view.slint";
+import { EditInfo } from "edit/inspector.slint";
 
-export { Theme, SettingsState, PlaceState, SlotItem, ToastState, MiniToastState, ConfirmState, PageItem, BadgeItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, HomeRow, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo, PaletteRow }
+export { Theme, SettingsState, PlaceState, SlotItem, ToastState, MiniToastState, ConfirmState, PageItem, BadgeItem, ThumbItem, OutlineItem, HitItem, OverlayItem, SwatchItem, CommentItem, TabRow, HomeRow, CellItem, OrgInfo, MergeRow, MergeInfo, SplitInfo, PaletteRow, EditBox, EditInfo }
 
 export component MainWindow inherits Window {
     callback open-file();
@@ -159,6 +161,22 @@ export component MainWindow inherits Window {
     in-out property <bool> organizing;
     in property <[CellItem]> org-cells;
     in property <OrgInfo> org-info;
+    in-out property <bool> editing;
+    in property <image> edit-image;
+    in property <length> edit-page-w;
+    in property <length> edit-page-h;
+    in property <[EditBox]> edit-boxes;
+    in property <int> edit-selected: -1;
+    in property <EditInfo> edit-info;
+    in property <bool> edit-busy;
+    in property <int> edit-percent;
+    in property <int> edit-page;
+    callback edit();
+    callback edit-pick(int);
+    callback edit-go(int);
+    callback edit-zoom(string);
+    callback edit-done();
+    callback edit-poll();
     callback organize();
     callback org-view(length, length, length);
     callback org-down(length, length, bool, bool);
@@ -200,7 +218,7 @@ export component MainWindow inherits Window {
     in-out property <string> home-section: "recent";
     in-out property <bool> home-open: false;
     property <bool> home-shown: (root.home-open || !root.has-doc) && !root.merging;
-    property <bool> covered: root.home-shown || root.tool-page != "" || root.merging || root.splitting || root.organizing;
+    property <bool> covered: root.home-shown || root.tool-page != "" || root.merging || root.splitting || root.organizing || (root.editing && root.has-doc);
     callback home-refresh(bool);
     callback home-open-row(int);
     callback home-star(int);
@@ -370,6 +388,10 @@ export component MainWindow inherits Window {
         padding: 0px;
         TopBar {
             home-active: root.home-shown;
+            editing: root.editing;
+            edit => {
+                root.edit();
+            }
             home => {
                 root.home-open = !root.home-open;
             }
@@ -1038,6 +1060,39 @@ export component MainWindow inherits Window {
                 }
                 cancel() => {
                     root.split-cancel();
+                }
+            }
+            if root.editing && root.has-doc: EditView {
+                width: parent.width;
+                height: parent.height;
+                page-image: root.edit-image;
+                page-w: root.edit-page-w;
+                page-h: root.edit-page-h;
+                boxes: root.edit-boxes;
+                selected: root.edit-selected;
+                info: root.edit-info;
+                busy: root.edit-busy;
+                percent: root.edit-percent;
+                page: root.edit-page;
+                thumbs: root.thumbs;
+                thumbs-total: root.thumbs-total;
+                pick(index) => {
+                    root.edit-pick(index);
+                }
+                go(number) => {
+                    root.edit-go(number);
+                }
+                zoom(key) => {
+                    root.edit-zoom(key);
+                }
+                done => {
+                    root.edit-done();
+                }
+                poll => {
+                    root.edit-poll();
+                }
+                thumbs-view(top, height) => {
+                    root.thumbs-view(top, height);
                 }
             }
             if root.home-shown: HomeView {

@@ -10,6 +10,7 @@ convert = { version = "0.1.0", path = "../convert" }
 engine = { version = "0.1.0", path = "../engine" }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "bmp"] }
 ocr = { version = "0.1.0", path = "../ocr" }
+pdfedit = { version = "0.1.0", path = "../pdfedit" }
 pdfops = { version = "0.1.0", path = "../pdfops" }
 rfd = "0.18.0"
 serde = { version = "1.0.230", features = ["derive"] }
