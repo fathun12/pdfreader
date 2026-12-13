@@ -12,6 +12,9 @@ export struct EditInfo {
     strike: bool,
     adding: bool,
     picture: bool,
+    vector: bool,
+    cropping: bool,
+    multi: int,
     font: string,
     size: string,
     align: int,
@@ -100,7 +103,7 @@ export component EditInspector inherits Rectangle {
         alignment: start;
 
         Title {
-            text: root.info.selected ? (root.info.picture ? "OBJECTS" : "FORMAT") : "EDIT PDF";
+            text: root.info.selected ? ((root.info.picture || root.info.vector || root.info.multi > 1) ? "OBJECTS" : "FORMAT") : "EDIT PDF";
         }
         if !root.info.selected: Line {
             text: root.info.adding ? "Klik atau seret di halaman." : "Klik kotak teks di halaman.";
@@ -148,6 +151,134 @@ export component EditInspector inherits Rectangle {
                 compact: true;
                 icon: @image-url("../../../../assets/icons/trash-2.svg");
                 tip: "Hapus";
+                clicked => {
+                    root.restyle("delete", 0, #000000);
+                }
+            }
+        }
+        if root.info.selected && root.info.picture: HorizontalLayout {
+            alignment: start;
+            spacing: 2px;
+
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/obj-crop.svg");
+                tip: "Crop";
+                active: root.info.cropping;
+                clicked => {
+                    root.restyle("crop", 0, #000000);
+                }
+            }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/obj-replace.svg");
+                tip: "Ganti gambar";
+                clicked => {
+                    root.restyle("replace", 0, #000000);
+                }
+            }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/obj-front.svg");
+                tip: "Ke depan";
+                clicked => {
+                    root.restyle("order", 3, #000000);
+                }
+            }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/obj-forward.svg");
+                tip: "Majukan";
+                clicked => {
+                    root.restyle("order", 2, #000000);
+                }
+            }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/obj-backward.svg");
+                tip: "Mundurkan";
+                clicked => {
+                    root.restyle("order", 1, #000000);
+                }
+            }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/obj-back.svg");
+                tip: "Ke belakang";
+                clicked => {
+                    root.restyle("order", 0, #000000);
+                }
+            }
+        }
+        if root.info.selected && root.info.vector: HorizontalLayout {
+            alignment: start;
+            spacing: 2px;
+
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/trash-2.svg");
+                tip: "Hapus";
+                clicked => {
+                    root.restyle("delete", 0, #000000);
+                }
+            }
+        }
+        if root.info.selected && root.info.multi > 1: HorizontalLayout {
+            alignment: start;
+            spacing: 2px;
+
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/obj-al-left.svg");
+                tip: "Rata kiri";
+                clicked => {
+                    root.restyle("arrange", 0, #000000);
+                }
+            }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/obj-al-center.svg");
+                tip: "Rata tengah";
+                clicked => {
+                    root.restyle("arrange", 1, #000000);
+                }
+            }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/obj-al-right.svg");
+                tip: "Rata kanan";
+                clicked => {
+                    root.restyle("arrange", 2, #000000);
+                }
+            }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/obj-al-top.svg");
+                tip: "Rata atas";
+                clicked => {
+                    root.restyle("arrange", 3, #000000);
+                }
+            }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/obj-al-middle.svg");
+                tip: "Rata tengah vertikal";
+                clicked => {
+                    root.restyle("arrange", 4, #000000);
+                }
+            }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/obj-al-bottom.svg");
+                tip: "Rata bawah";
+                clicked => {
+                    root.restyle("arrange", 5, #000000);
+                }
+            }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/trash-2.svg");
+                tip: "Hapus semua";
                 clicked => {
                     root.restyle("delete", 0, #000000);
                 }

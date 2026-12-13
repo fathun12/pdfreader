@@ -13,6 +13,10 @@ const HANDLES: [(f32, f32); 8] = [
     (1.0, 1.0),
 ];
 
+pub(super) fn grip(handle: u8) -> Option<(f32, f32)> {
+    HANDLES.get(usize::from(handle)).copied()
+}
+
 pub(super) fn texts(model: &PdfPageModel) -> impl Iterator<Item = (&PageObject, &TextBlock)> {
     model.objects.iter().filter_map(|o| match &o.kind {
         ObjectKind::Text(text) => Some((o, text)),
@@ -176,10 +180,11 @@ pub(super) fn on_handle(
     let [x, y] = local(point, r, o.rotation_deg);
     let gap = model.height_pt() * TURN_GAP;
     let on_turn = (x - r.x - r.w / 2.0).abs() <= 5.0 && (y - r.y - r.h - gap).abs() <= 5.0;
-    if on_turn && model.frame.rotate() == 0 {
+    let vector = matches!(o.kind, ObjectKind::Path);
+    if on_turn && !vector && model.frame.rotate() == 0 {
         return Some(Side::Turn);
     }
-    if matches!(o.kind, ObjectKind::Image(_)) {
+    if matches!(o.kind, ObjectKind::Image(_) | ObjectKind::Path) {
         let near = |(fx, fy): &(f32, f32)| {
             (x - (r.x + fx * r.w)).abs() <= 5.0 && (y - (r.y + (1.0 - fy) * r.h)).abs() <= 5.0
         };
@@ -251,22 +256,22 @@ fn contains(r: RectPt, [x, y]: [f32; 2], grow: f32) -> bool {
     x >= r.x - grow && x <= r.x + r.w + grow && y >= r.y - grow && y <= r.y + r.h + grow
 }
 
-/// Gambar paling depan di titik itu.
-pub(super) fn image_at(
+/// Gambar atau objek vektor terkecil di titik itu.
+pub(super) fn shape_at(
     model: &PdfPageModel,
     moved: &[(Id, RectPt)],
     point: [f32; 2],
 ) -> Option<Id> {
     let hit = |o: &&PageObject| {
         let r = rect_of(o, moved);
-        contains(r, local(point, r, o.rotation_deg), 0.0)
+        contains(r, local(point, r, o.rotation_deg), 2.0)
     };
     model
         .objects
         .iter()
-        .rev()
-        .filter(|o| matches!(o.kind, ObjectKind::Image(_)))
-        .find(hit)
+        .filter(|o| matches!(o.kind, ObjectKind::Image(_) | ObjectKind::Path))
+        .filter(hit)
+        .min_by(|a, b| (a.bounds.w * a.bounds.h).total_cmp(&(b.bounds.w * b.bounds.h)))
         .map(|o| o.id)
 }
 

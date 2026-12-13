@@ -151,14 +151,14 @@ fn replaced_image_is_saved() -> Result<(), Error> {
     Ok(())
 }
 
-fn order_after(to: usize) -> Result<Vec<i32>, Error> {
+fn order_after(to: usize, name: &str) -> Result<Vec<i32>, Error> {
     let source = build(THREE, 3);
     let page = source.page(0)?;
     let first = images(&page)[0].id;
     let mut pages = Pages::from([(0, page)]);
     let step = Box::new(Reorder::new(first, to));
     HistoryManager::default().apply(&mut pages, 0, step)?;
-    let back = saved(source, &pages, "order")?.page(0)?;
+    let back = saved(source, &pages, name)?.page(0)?;
     Ok(images(&back)
         .iter()
         .map(|o| o.bounds.y.round() as i32)
@@ -167,13 +167,13 @@ fn order_after(to: usize) -> Result<Vec<i32>, Error> {
 
 #[test]
 fn forward_is_saved() -> Result<(), Error> {
-    assert_eq!(order_after(1)?, vec![600, 700, 500]);
+    assert_eq!(order_after(1, "order-forward")?, vec![600, 700, 500]);
     Ok(())
 }
 
 #[test]
 fn front_is_saved() -> Result<(), Error> {
-    assert_eq!(order_after(2)?, vec![600, 500, 700]);
+    assert_eq!(order_after(2, "order-front")?, vec![600, 500, 700]);
     Ok(())
 }
 

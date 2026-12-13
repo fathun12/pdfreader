@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
-use pdfedit::{Caret, FontStatus, Id, ObjectKind, PageObject, PdfPageModel, RectPt, TextBlock};
+use pdfedit::{
+    cropped, Caret, FontStatus, Id, ObjectKind, PageObject, PdfPageModel, RectPt, TextBlock,
+};
 use slint::{Color, ModelRc, SharedString, VecModel};
 
 use super::boxes::Side;
@@ -33,6 +35,9 @@ fn info(text: &TextBlock) -> EditInfo {
         editable: text.font == FontStatus::Installed,
         tweakable: text.font != FontStatus::Missing,
         picture: false,
+        vector: false,
+        cropping: false,
+        multi: 0,
         bold: text.style.bold,
         italic: text.style.italic,
         underline: text.style.underline,
@@ -62,12 +67,38 @@ fn info(text: &TextBlock) -> EditInfo {
     }
 }
 
-fn picture_info() -> EditInfo {
+fn picture_info(cropping: bool) -> EditInfo {
+    let status = if cropping {
+        "Seret pegangan untuk crop"
+    } else {
+        "Tarik pegangan untuk ubah ukuran"
+    };
     EditInfo {
         selected: true,
         picture: true,
+        cropping,
         font: "Gambar".into(),
-        status: "Tarik pegangan untuk ubah ukuran".into(),
+        status: status.into(),
+        ..Default::default()
+    }
+}
+
+fn vector_info() -> EditInfo {
+    EditInfo {
+        selected: true,
+        vector: true,
+        font: "Objek vektor".into(),
+        status: "Pindah, ubah ukuran, atau hapus".into(),
+        ..Default::default()
+    }
+}
+
+fn multi_info(count: usize) -> EditInfo {
+    EditInfo {
+        selected: true,
+        multi: i32::try_from(count).unwrap_or(0),
+        font: format!("{count} objek").into(),
+        status: "Seret untuk memindah semuanya".into(),
         ..Default::default()
     }
 }
@@ -101,10 +132,13 @@ fn shape(
     moved: &[(Id, RectPt)],
     object: &PageObject,
     grab: Option<&Grab>,
+    (cropping, group): (bool, &[Id]),
 ) -> EditBox {
     let rect = boxes::rect_of(object, moved);
     let mut shown = boxes::fraction_turned(model, rect, object.rotation_deg);
-    let Some(g) = grab.filter(|g| g.id == object.id) else {
+    let together =
+        |g: &Grab| g.edge.is_none() && group.contains(&g.id) && group.contains(&object.id);
+    let Some(g) = grab.filter(|g| g.id == object.id || together(g)) else {
         return shown;
     };
     let (dx, dy) = (g.to[0] - g.from[0], g.to[1] - g.from[1]);
@@ -126,7 +160,15 @@ fn shape(
             let a = boxes::point(model, g.from[0], g.from[1]);
             let b = boxes::point(model, g.to[0], g.to[1]);
             let delta = [b[0] - a[0], b[1] - a[1]];
-            let next = boxes::resized(rect, object.rotation_deg, n, delta, true);
+            let next = match &object.kind {
+                ObjectKind::Image(i) if cropping => boxes::grip(n)
+                    .and_then(|g| {
+                        let flips = (i.flip_h, i.flip_v);
+                        cropped(rect, i.crop, object.rotation_deg, flips, g, delta)
+                    })
+                    .map_or(rect, |(win, _)| win),
+                _ => boxes::resized(rect, object.rotation_deg, n, delta, true),
+            };
             shown = boxes::fraction_turned(model, next, object.rotation_deg);
         }
         None => {
@@ -147,23 +189,38 @@ pub(super) fn paint(window: &MainWindow) {
             caret: None,
             marks: Vec::new(),
         };
+        let many = s.picks.len() > 1;
         for object in &model.objects {
-            let (text, picture) = match &object.kind {
-                ObjectKind::Text(text) => (Some(text), false),
-                ObjectKind::Image(_) => (None, true),
+            let (text, picture, vector) = match &object.kind {
+                ObjectKind::Text(text) => (Some(text), false, false),
+                ObjectKind::Image(_) => (None, true, false),
+                ObjectKind::Path => (None, true, true),
                 _ => continue,
             };
-            let mut shown = shape(model, &s.moved, object, s.grab.as_ref());
-            shown.img = picture;
-            let installed = text.is_none_or(|t| t.font == FontStatus::Installed);
             let chosen = s.selected == Some(object.id);
-            shown.turn = chosen && installed && model.frame.rotate() == 0;
+            let grouped = s.picks.contains(&object.id);
+            if vector && !chosen && !grouped {
+                continue;
+            }
+            let mode = (s.cropping, s.picks.as_slice());
+            let mut shown = shape(model, &s.moved, object, s.grab.as_ref(), mode);
+            shown.img = picture;
+            shown.on = grouped;
+            let installed = text.is_none_or(|t| t.font == FontStatus::Installed);
+            shown.turn = chosen && installed && !vector && !many && model.frame.rotate() == 0;
             let index = i32::try_from(screen.boxes.len()).unwrap_or(-1);
             screen.boxes.push(shown);
-            if chosen {
+            if chosen && !many {
                 screen.selected = index;
-                screen.info = text.map_or_else(picture_info, info);
+                screen.info = match text {
+                    Some(t) => info(t),
+                    None if vector => vector_info(),
+                    None => picture_info(s.cropping),
+                };
             }
+        }
+        if many {
+            screen.info = multi_info(s.picks.len());
         }
         screen.info.adding = s.adding;
         if let Some(t) = &s.typing {

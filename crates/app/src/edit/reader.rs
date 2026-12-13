@@ -7,12 +7,13 @@ use std::time::Instant;
 
 use engine::{PageBitmap, Worker};
 use pdfedit::{
-    traits, Caret, ColorRgba, Delete, EditCommand, Error, FontStatus, HistoryManager, Id, Insert,
-    InstalledFonts, ListKind, ObjectKind, PageObject, PageSink, PageSource, Pages, PdfFile,
-    PdfPageModel, Previewer, RectPt, Script, Set, Span, TextAlign, TextBlock, TextStyle,
+    cropped, shifts, traits, Caret, ColorRgba, Delete, EditCommand, Error, FontStatus,
+    HistoryManager, Id, Insert, InstalledFonts, ListKind, ObjectKind, PageObject, PageSink,
+    PageSource, Pages, PdfFile, PdfPageModel, Previewer, RectPt, Reorder, Script, Set, Span,
+    TextAlign, TextBlock, TextStyle, EDGES,
 };
 
-use super::boxes::resized;
+use super::boxes::{grip, resized};
 use super::draft::{self, EditDraft, Entry, Look};
 use super::picture::decode;
 use super::spell::{Checker, Flag};
@@ -43,9 +44,25 @@ pub(super) enum Change {
     List(ListKind),
     Underline,
     Strike,
+    Order(u8),
+    Crop(u8, f32, f32),
+    Replace(PathBuf),
+}
+
+pub(super) enum Bulk {
+    Move(f32, f32),
+    Remove,
+    Align(usize),
 }
 
 pub(super) enum Request {
+    Bulk {
+        page: usize,
+        ids: Vec<Id>,
+        kind: Bulk,
+        active: Option<Id>,
+        width: u32,
+    },
     Insert {
         page: usize,
         id: Id,
@@ -252,6 +269,13 @@ fn handle(slot: &mut Option<Doc>, request: Request) -> Option<Reply> {
             width,
         } => Some(slot.as_mut()?.insert(page, id, at, span, width)),
         Request::Discard { page, id, width } => Some(slot.as_mut()?.discard(page, id, width)),
+        Request::Bulk {
+            page,
+            ids,
+            kind,
+            active,
+            width,
+        } => Some(slot.as_mut()?.bulk(page, ids, kind, active, width)),
         Request::Picture {
             page,
             id,
@@ -722,6 +746,9 @@ impl Doc {
             | Change::Resize(..)
             | Change::FlipH
             | Change::FlipV
+            | Change::Order(_)
+            | Change::Crop(..)
+            | Change::Replace(_)
             | Change::Remove => return Ok(None),
             Change::Move(dx, dy) => return Ok(Some(Set::bounds(id, rect.moved(dx, dy)))),
             Change::Width(dw) => {
@@ -791,7 +818,7 @@ impl Doc {
             .pages
             .get(&page)
             .and_then(|m| m.objects.get(m.position(id)?))
-            .is_some_and(|o| matches!(o.kind, ObjectKind::Image(_)));
+            .is_some_and(|o| matches!(o.kind, ObjectKind::Image(_) | ObjectKind::Path));
         if picture || matches!(change, Change::Remove) {
             return self.object_change(page, id, change, active, width);
         }
@@ -893,6 +920,12 @@ impl Doc {
         active: Option<Id>,
         width: u32,
     ) -> Reply {
+        if let Change::Crop(handle, dx, dy) = change {
+            return self.crop(page, id, handle, [dx, dy], active, width);
+        }
+        if let Change::Replace(path) = &change {
+            return self.replace(page, id, path, active, width);
+        }
         let found = self
             .pages
             .get(&page)
@@ -919,6 +952,13 @@ impl Doc {
             Change::FlipH => Box::new(Set::flip(id, !flip_h, flip_v)),
             Change::FlipV => Box::new(Set::flip(id, flip_h, !flip_v)),
             Change::Remove => Box::new(Delete::new(id)),
+            Change::Order(how) => match self.order_target(page, id, how) {
+                Some(to) => Box::new(Reorder::new(id, to)),
+                None => {
+                    let text = "Urutan sudah di batas";
+                    return self.shown(page, active, width, false, Some(text.into()));
+                }
+            },
             _ => {
                 let text = "Perubahan ini tidak berlaku untuk gambar";
                 return self.shown(page, active, width, false, Some(text.into()));
@@ -945,6 +985,180 @@ impl Doc {
                 }
             }
         }
+    }
+
+    fn grouped(
+        &mut self,
+        page: usize,
+        steps: Vec<Box<dyn EditCommand>>,
+        active: Option<Id>,
+        width: u32,
+    ) -> Reply {
+        self.typed = None;
+        self.group += 1;
+        let group = self.group;
+        let mut done = 0;
+        let mut result = Ok(());
+        for step in steps {
+            result = self
+                .history
+                .apply_grouped(&mut self.pages, page, step, group);
+            if result.is_err() {
+                break;
+            }
+            done += 1;
+        }
+        match result.and_then(|()| self.draw(page, active, width)) {
+            Ok(drawn) => {
+                self.remember();
+                Reply::Drawn(drawn)
+            }
+            Err(e) => {
+                for _ in 0..done {
+                    self.history.revert(&mut self.pages);
+                }
+                Reply::Unwritable {
+                    page,
+                    message: e.to_string(),
+                }
+            }
+        }
+    }
+
+    fn bulk(
+        &mut self,
+        page: usize,
+        ids: Vec<Id>,
+        kind: Bulk,
+        active: Option<Id>,
+        width: u32,
+    ) -> Reply {
+        self.fresh = None;
+        match self.bulk_steps(page, &ids, kind) {
+            Ok(steps) => self.grouped(page, steps, active, width),
+            Err(e) => Reply::Unwritable {
+                page,
+                message: e.to_string(),
+            },
+        }
+    }
+
+    fn bulk_steps(
+        &self,
+        page: usize,
+        ids: &[Id],
+        kind: Bulk,
+    ) -> Result<Vec<Box<dyn EditCommand>>, Error> {
+        let model = self.pages.get(&page).ok_or(Error::NoPage(page))?;
+        let mut rects = Vec::new();
+        for id in ids {
+            let at = model.position(*id).ok_or(Error::Missing)?;
+            rects.push(model.objects.get(at).ok_or(Error::Missing)?.bounds);
+        }
+        let mut steps: Vec<Box<dyn EditCommand>> = Vec::new();
+        match kind {
+            Bulk::Remove => {
+                for id in ids {
+                    steps.push(Box::new(Delete::new(*id)));
+                }
+            }
+            Bulk::Move(dx, dy) => {
+                for (id, r) in ids.iter().zip(&rects) {
+                    steps.push(Box::new(Set::bounds(*id, r.moved(dx, dy))));
+                }
+            }
+            Bulk::Align(at) => {
+                let edge = *EDGES.get(at).ok_or(Error::Missing)?;
+                let moves = shifts(&rects, edge);
+                for ((id, r), [dx, dy]) in ids.iter().zip(&rects).zip(moves) {
+                    steps.push(Box::new(Set::bounds(*id, r.moved(dx, dy))));
+                }
+            }
+        }
+        Ok(steps)
+    }
+
+    fn order_target(&self, page: usize, id: Id, how: u8) -> Option<usize> {
+        let model = self.pages.get(&page)?;
+        let at = model.position(id)?;
+        let last = model.objects.len().checked_sub(1)?;
+        let is_image = |o: &PageObject| matches!(o.kind, ObjectKind::Image(_));
+        match how {
+            0 => (at > 0).then_some(0),
+            3 => (at < last).then_some(last),
+            1 => model.objects.get(..at)?.iter().rposition(is_image),
+            _ => model
+                .objects
+                .get(at + 1..)?
+                .iter()
+                .position(is_image)
+                .map(|i| at + 1 + i),
+        }
+    }
+
+    fn crop(
+        &mut self,
+        page: usize,
+        id: Id,
+        handle: u8,
+        delta: [f32; 2],
+        active: Option<Id>,
+        width: u32,
+    ) -> Reply {
+        let found = self
+            .pages
+            .get(&page)
+            .and_then(|m| m.objects.get(m.position(id)?))
+            .and_then(|o| match &o.kind {
+                ObjectKind::Image(i) => {
+                    Some((o.bounds, o.rotation_deg, i.crop, (i.flip_h, i.flip_v)))
+                }
+                _ => None,
+            });
+        let cut = found.and_then(|(rect, deg, crop, flips)| {
+            cropped(rect, crop, deg, flips, grip(handle)?, delta)
+        });
+        let Some((window, crop)) = cut else {
+            let text = "Crop tidak berlaku atau terlalu kecil";
+            return self.shown(page, active, width, false, Some(text.into()));
+        };
+        let steps: Vec<Box<dyn EditCommand>> = vec![
+            Box::new(Set::crop(id, Some(crop))),
+            Box::new(Set::bounds(id, window)),
+        ];
+        self.grouped(page, steps, active, width)
+    }
+
+    fn replace(
+        &mut self,
+        page: usize,
+        id: Id,
+        path: &Path,
+        active: Option<Id>,
+        width: u32,
+    ) -> Reply {
+        let made = match self.pages.get(&page) {
+            Some(model) => decode(path, model, id),
+            None => Err(Error::NoPage(page)),
+        };
+        let data = match made.map(|o| o.kind) {
+            Ok(ObjectKind::Image(image)) => image.fresh,
+            Ok(_) => None,
+            Err(e) => {
+                return Reply::Unwritable {
+                    page,
+                    message: e.to_string(),
+                }
+            }
+        };
+        let Some(data) = data else {
+            return Reply::Unwritable {
+                page,
+                message: "gambar tidak terbaca".into(),
+            };
+        };
+        let steps: Vec<Box<dyn EditCommand>> = vec![Box::new(Set::replace(id, data))];
+        self.grouped(page, steps, active, width)
     }
 
     fn picture(&mut self, page: usize, id: Id, path: &Path, width: u32) -> Reply {

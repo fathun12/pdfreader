@@ -29,6 +29,9 @@ struct Session {
     model: Option<PdfPageModel>,
     moved: Vec<(Id, RectPt)>,
     selected: Option<Id>,
+    /// Semua objek terpilih bila lebih dari satu (Shift+klik).
+    picks: Vec<Id>,
+    cropping: bool,
     typing: Option<Typing>,
     grab: Option<input::Grab>,
     /// Alat tambah teks, dan seretan untuk menentukan lebarnya.
@@ -54,6 +57,8 @@ impl Session {
             model: None,
             moved: Vec::new(),
             selected: None,
+            picks: Vec::new(),
+            cropping: false,
             typing: None,
             grab: None,
             adding: false,
@@ -304,6 +309,8 @@ fn show(window: &MainWindow, page: usize, reload: bool) {
         s.adding = false;
         s.start = None;
         s.shot = None;
+        s.picks.clear();
+        s.cropping = false;
         s.path.clone()
     });
     let Some(path) = path else { return };

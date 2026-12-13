@@ -114,6 +114,9 @@ fn drawn_page(window: &MainWindow, drawn: Drawn) {
             s.typing = None;
         }
         s.model = Some(drawn.model);
+        if let Some(m) = s.model.as_ref() {
+            s.picks.retain(|id| m.position(*id).is_some());
+        }
         s.shot = drawn.shot.as_ref().map(image);
         s.moved = drawn.boxes;
         s.spelling = drawn.spelling;

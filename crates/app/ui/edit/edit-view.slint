@@ -15,6 +15,7 @@ export struct EditBox {
     turn: bool,
     img: bool,
     k: int,
+    on: bool,
 }
 
 global Rot {
@@ -239,7 +240,7 @@ export component EditView inherits Rectangle {
                             b: box;
                             pw: paper.width;
                             ph: paper.height;
-                            stroke: index == root.selected ? Theme.accent-primary : #00000040;
+                            stroke: (index == root.selected || box.on) ? Theme.accent-primary : #00000040;
                             stroke-width: 1px;
                         }
 

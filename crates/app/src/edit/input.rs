@@ -1,9 +1,9 @@
-use pdfedit::{ColorRgba, FontStatus, Id};
+use pdfedit::{ColorRgba, FontStatus, Id, ObjectKind};
 
 use super::boxes::Side;
 use super::draft::{ALIGNS, LISTS, SCRIPTS};
 use super::keys::{Action, Typing};
-use super::reader::{Change, Request};
+use super::reader::{Bulk, Change, Request};
 use slint::ComponentHandle;
 
 use super::{boxes, pixel_width, send, view, with};
@@ -118,17 +118,48 @@ pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
         }
         return;
     }
+    let pre = with(|s| {
+        let model = s.model.as_ref()?;
+        let hit = boxes::shape_at(model, &s.moved, boxes::point(model, x, y));
+        if shift {
+            return hit.map(|id| (id, true));
+        }
+        if let Some(id) = hit.filter(|id| s.picks.len() > 1 && s.picks.contains(id)) {
+            return Some((id, false));
+        }
+        s.picks.clear();
+        None
+    })
+    .flatten();
+    if let Some((id, toggled)) = pre {
+        leave(window);
+        with(|s| {
+            if toggled {
+                s.cropping = false;
+                toggle(s, id);
+            } else {
+                s.grab = Some(Grab {
+                    id,
+                    from: [x, y],
+                    to: [x, y],
+                    edge: None,
+                });
+            }
+        });
+        view::paint(window);
+        return;
+    }
     let effect = with(|s| {
         let model = s.model.as_ref()?;
         let point = boxes::point(model, x, y);
-        if let Some(id) = s.selected {
+        if let Some(id) = s.selected.filter(|_| s.picks.len() < 2) {
             if let Some(side) = boxes::on_handle(model, &s.moved, id, point) {
                 let font = boxes::find(model, id).map_or(FontStatus::Installed, |t| t.font);
                 return Some(Effect::Take(id, Some(side), font));
             }
         }
         let Some((id, inside)) = boxes::at(model, &s.moved, point) else {
-            return Some(match boxes::image_at(model, &s.moved, point) {
+            return Some(match boxes::shape_at(model, &s.moved, point) {
                 Some(id) => Effect::Take(id, None, FontStatus::Installed),
                 None => Effect::Outside,
             });
@@ -153,6 +184,7 @@ pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
         Some(Effect::Enter(id, content, point)) => {
             leave(window);
             with(|s| {
+                s.cropping = false;
                 s.selected = Some(id);
                 s.typing = Some(Typing::new(id, &content, point));
             });
@@ -160,11 +192,15 @@ pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
         }
         Some(Effect::Outside) => {
             leave(window);
-            with(|s| s.selected = None);
+            with(|s| {
+                s.cropping = false;
+                s.selected = None;
+            });
         }
         Some(Effect::Take(id, edge, font)) => {
             leave(window);
             with(|s| {
+                s.cropping = s.cropping && matches!(edge, Some(Side::Handle(_)));
                 s.selected = Some(id);
                 s.grab = (font == FontStatus::Installed).then_some(Grab {
                     id,
@@ -179,7 +215,10 @@ pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
         }
         Some(Effect::Locked(id, font)) => {
             leave(window);
-            with(|s| s.selected = Some(id));
+            with(|s| {
+                s.cropping = false;
+                s.selected = Some(id);
+            });
             toast::show(window, Kind::Info, view::status(font));
         }
         Some(Effect::Paint) | None => {}
@@ -250,7 +289,13 @@ fn release(window: &MainWindow, straight: bool) {
     };
     if let Some(Side::Handle(n)) = edge {
         if dx.abs() >= 1.0 || dy.abs() >= 1.0 {
-            change(window, id, Change::Resize(n, dx, dy, straight));
+            let crop = with(|s| s.cropping).unwrap_or(false);
+            let edit = if crop {
+                Change::Crop(n, dx, dy)
+            } else {
+                Change::Resize(n, dx, dy, straight)
+            };
+            change(window, id, edit);
         } else {
             view::paint(window);
         }
@@ -267,22 +312,67 @@ fn release(window: &MainWindow, straight: bool) {
         Some(Side::Turn | Side::Handle(_)) => None,
         None => (dx.abs() >= 1.0 || dy.abs() >= 1.0).then_some(Change::Move(dx, dy)),
     };
+    let many = with(|s| s.picks.len() > 1 && s.picks.contains(&id)).unwrap_or(false);
     match edit {
+        Some(Change::Move(dx, dy)) if many => {
+            let ids = with(|s| s.picks.clone()).unwrap_or_default();
+            bulk(window, ids, Bulk::Move(dx, dy));
+        }
         Some(edit) => change(window, id, edit),
         None => view::paint(window),
     }
 }
 
-fn picture(window: &MainWindow) {
+fn toggle(s: &mut super::Session, id: Id) {
+    let mut list = std::mem::take(&mut s.picks);
+    if list.is_empty() {
+        let current = s.selected.zip(s.model.as_ref());
+        let found = current.and_then(|(cur, m)| m.objects.iter().find(|o| o.id == cur));
+        if let Some(o) = found.filter(|o| !matches!(o.kind, ObjectKind::Text(_))) {
+            list.push(o.id);
+        }
+    }
+    match list.iter().position(|v| *v == id) {
+        Some(at) => {
+            list.remove(at);
+        }
+        None => list.push(id),
+    }
+    s.selected = list.last().copied();
+    if list.len() < 2 {
+        list.clear();
+    }
+    s.picks = list;
+}
+
+fn bulk(window: &MainWindow, ids: Vec<Id>, kind: Bulk) {
+    if let Some((page, active)) = with(|s| (s.page, s.typing.as_ref().map(|t| t.id))) {
+        send(Request::Bulk {
+            page,
+            ids,
+            kind,
+            active,
+            width: pixel_width(window),
+        });
+    }
+}
+
+fn pick(window: &MainWindow, then: fn(&MainWindow, std::path::PathBuf)) {
     let weak = window.as_weak();
     std::thread::spawn(move || {
         let found = rfd::FileDialog::new()
             .add_filter("Gambar", &["png", "jpg", "jpeg", "gif", "bmp"])
             .pick_file();
         if let Some(path) = found {
-            let _ = weak.upgrade_in_event_loop(move |window| place(&window, path));
+            let _ = weak.upgrade_in_event_loop(move |window| then(&window, path));
         }
     });
+}
+
+fn swap(window: &MainWindow, path: std::path::PathBuf) {
+    if let Some(id) = with(|s| s.selected).flatten() {
+        change(window, id, Change::Replace(path));
+    }
 }
 
 fn place(window: &MainWindow, path: std::path::PathBuf) {
@@ -307,6 +397,18 @@ fn place(window: &MainWindow, path: std::path::PathBuf) {
 }
 
 fn remove(window: &MainWindow) -> bool {
+    let many = with(|s| {
+        if s.typing.is_some() || s.picks.len() < 2 {
+            return None;
+        }
+        s.selected = None;
+        Some(std::mem::take(&mut s.picks))
+    })
+    .flatten();
+    if let Some(ids) = many {
+        bulk(window, ids, Bulk::Remove);
+        return true;
+    }
     let target = with(|s| {
         if s.typing.is_none() {
             s.selected.take()
@@ -374,7 +476,26 @@ pub(super) fn format(window: &MainWindow, name: &str, value: f32, color: slint::
         return;
     }
     match name {
-        "picture" => return picture(window),
+        "picture" => return pick(window, place),
+        "replace" => return pick(window, swap),
+        "crop" => {
+            with(|s| s.cropping = !s.cropping);
+            view::paint(window);
+            return;
+        }
+        "order" => {
+            if let Some(id) = with(|s| s.selected).flatten() {
+                change(window, id, Change::Order(value as u8));
+            }
+            return;
+        }
+        "arrange" => {
+            let ids = with(|s| s.picks.clone()).unwrap_or_default();
+            if ids.len() > 1 {
+                bulk(window, ids, Bulk::Align(value as usize));
+            }
+            return;
+        }
         "delete" => {
             remove(window);
             return;
@@ -471,7 +592,12 @@ pub(super) fn key(window: &MainWindow, name: &str, ctrl: bool, shift: bool) -> b
             view::paint(window);
             return true;
         }
-        if !leave(window) && with(|s| s.selected.take().is_some()) != Some(true) {
+        let left = leave(window);
+        with(|s| {
+            s.picks.clear();
+            s.cropping = false;
+        });
+        if !left && with(|s| s.selected.take().is_some()) != Some(true) {
             return false;
         }
         view::paint(window);
