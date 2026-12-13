@@ -151,6 +151,61 @@ fn left_edge_drag_is_saved() -> Result<(), Error> {
     Ok(())
 }
 
+#[test]
+fn rotated_box_survives_edit_and_turns_back() -> Result<(), Error> {
+    let fonts = arial();
+    let body = "BT /F1 12 Tf 50 700 Td (Halo dunia) Tj ET";
+    let mut source = build(body.into(), false, "Arial", fonts.clone());
+    let page = source.page(0)?;
+    let (id, text) = first_text(&page)?;
+    let mut style = text.style.clone();
+    style.underline = true;
+    let old = page.objects[0].bounds;
+    let mut pages = Pages::from([(0, page)]);
+    let mut history = HistoryManager::default();
+    history.apply(&mut pages, 0, Box::new(Set::style(id, style)))?;
+    history.apply(&mut pages, 0, Box::new(Set::rotation(id, 90.0)))?;
+    let mut back = reopened(&mut source, &pages, "turn", fonts.clone())?;
+    let page = back.page(0)?;
+    assert_eq!(contents(&page), ["Halo dunia"]);
+    assert_eq!(page.objects[0].rotation_deg, 90.0);
+    assert!((page.objects[0].bounds.x - old.x).abs() < 0.5);
+    assert_eq!(rule_groups(&back)?, 1);
+    let (id, text) = first_text(&page)?;
+    assert!(text.style.underline);
+    let mut pages = Pages::from([(0, page.clone())]);
+    let step = Box::new(Set::text(id, "lagi".into()));
+    HistoryManager::default().apply(&mut pages, 0, step)?;
+    let mut again = reopened(&mut back, &pages, "turn-again", fonts.clone())?;
+    let page = again.page(0)?;
+    assert_eq!(contents(&page), ["lagi"]);
+    assert_eq!(page.objects[0].rotation_deg, 90.0);
+    assert_eq!(rule_groups(&again)?, 1);
+    let (id, _) = first_text(&page)?;
+    let mut pages = Pages::from([(0, page.clone())]);
+    let step = Box::new(Set::rotation(id, 0.0));
+    HistoryManager::default().apply(&mut pages, 0, step)?;
+    let upright = saved(&mut again, &pages, "turn-back", fonts)?;
+    assert_eq!(contents(&upright), ["lagi"]);
+    assert_eq!(upright.objects[0].rotation_deg, 0.0);
+    Ok(())
+}
+
+#[test]
+fn native_rotated_text_stays_locked() -> Result<(), Error> {
+    let fonts = arial();
+    let body = "BT /F1 12 Tf 0 1 -1 0 100 100 Tm (Halo) Tj ET";
+    let mut source = build(body.into(), false, "Arial", fonts);
+    let page = source.page(0)?;
+    let (id, _) = first_text(&page)?;
+    let mut pages = Pages::from([(0, page)]);
+    let step = Box::new(Set::text(id, "baru".into()));
+    HistoryManager::default().apply(&mut pages, 0, step)?;
+    let result = source.write(&pages, &PathBuf::from("unused.pdf"));
+    assert!(matches!(result, Err(Error::Unsupported(_))));
+    Ok(())
+}
+
 fn rule_groups(file: &PdfFile) -> Result<usize, Error> {
     let id = file.page_id(0)?;
     let bytes = file.doc.get_page_content(id);

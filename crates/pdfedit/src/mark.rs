@@ -51,6 +51,8 @@ pub(crate) struct Mark {
     pub list: ListKind,
     pub underline: bool,
     pub strike: bool,
+    pub top: f32,
+    pub angle: f32,
 }
 
 fn real(v: f32) -> Object {
@@ -80,6 +82,8 @@ impl Mark {
             "LT" => index(&LISTS, &self.list),
             "UL" => Object::Integer(i64::from(self.underline)),
             "ST" => Object::Integer(i64::from(self.strike)),
+            "TP" => real(self.top),
+            "R" => real(self.angle),
         })
     }
 
@@ -104,6 +108,8 @@ impl Mark {
             list: *LISTS.get(at(b"LT")?)?,
             underline: int(b"UL").unwrap_or(0) != 0,
             strike: int(b"ST").unwrap_or(0) != 0,
+            top: float(b"TP").unwrap_or(0.0),
+            angle: float(b"R").unwrap_or(0.0),
         })
     }
 }

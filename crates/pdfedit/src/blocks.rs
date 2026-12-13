@@ -1,4 +1,4 @@
-use crate::mark::script_scale;
+use crate::mark::{script_scale, Mark};
 use crate::model::{
     FontStatus, Id, ObjectKind, PageObject, RectPt, Span, TextAlign, TextBlock, TextStyle,
 };
@@ -198,7 +198,7 @@ fn rebuilt(runs: &[Run]) -> Option<PageObject> {
         if breaks > 0 {
             (para, baseline) = (m.para, None);
         }
-        let y = run.origin[1];
+        let y = run.origin[1] * run.dir[0] - run.origin[0] * run.dir[1];
         if baseline.is_some_and(|old| (old - y).abs() > 0.5) && !content.ends_with('-') {
             space(&mut content, &mut spans);
         }
@@ -218,11 +218,18 @@ fn rebuilt(runs: &[Run]) -> Option<PageObject> {
     }
     let style = spans.iter().max_by_key(|s| s.len)?.style.clone();
     let all: Vec<&Run> = runs.iter().collect();
-    let mut rect = bounds(&all);
+    let mut rect = if mark.angle == 0.0 {
+        bounds(&all)
+    } else {
+        unturned(&all, &mark)
+    };
     (rect.x, rect.w) = (mark.x, mark.width);
+    if mark.angle != 0.0 {
+        rect.h = mark.top - rect.y;
+    }
     let mut matrix = first.matrix;
     (matrix[4], matrix[5]) = (mark.x + mark.indent, mark.y);
-    finish(content, spans, style, (0.0, rect, matrix), &all)
+    finish(content, spans, style, (mark.angle, rect, matrix), &all)
 }
 
 /// `placed` = sudut, kotak, matriks.
@@ -260,18 +267,25 @@ fn finish(
     })
 }
 
-fn bounds(runs: &[&Run]) -> RectPt {
-    let (mut low, mut high) = ([f32::MAX; 2], [f32::MIN; 2]);
+fn corners(runs: &[&Run]) -> Vec<[f32; 2]> {
+    let mut out = Vec::new();
     for r in runs {
         let ([x, y], [dx, dy]) = (r.origin, r.dir);
         for along in [0.0, r.width] {
             for up in [r.ascent * r.size, r.descent * r.size] {
-                let point = [x + dx * along - dy * up, y + dy * along + dx * up];
-                for i in 0..2 {
-                    low[i] = low[i].min(point[i]);
-                    high[i] = high[i].max(point[i]);
-                }
+                out.push([x + dx * along - dy * up, y + dy * along + dx * up]);
             }
+        }
+    }
+    out
+}
+
+fn extent(points: impl IntoIterator<Item = [f32; 2]>) -> RectPt {
+    let (mut low, mut high) = ([f32::MAX; 2], [f32::MIN; 2]);
+    for point in points {
+        for i in 0..2 {
+            low[i] = low[i].min(point[i]);
+            high[i] = high[i].max(point[i]);
         }
     }
     RectPt {
@@ -280,6 +294,19 @@ fn bounds(runs: &[&Run]) -> RectPt {
         w: high[0] - low[0],
         h: high[1] - low[1],
     }
+}
+
+fn bounds(runs: &[&Run]) -> RectPt {
+    extent(corners(runs))
+}
+
+fn unturned(runs: &[&Run], mark: &Mark) -> RectPt {
+    let (sin, cos) = (-mark.angle).to_radians().sin_cos();
+    let (px, py) = (mark.x, mark.top);
+    extent(corners(runs).into_iter().map(|[x, y]| {
+        let (dx, dy) = (x - px, y - py);
+        [px + dx * cos - dy * sin, py + dx * sin + dy * cos]
+    }))
 }
 
 fn align(block: &[Line]) -> TextAlign {

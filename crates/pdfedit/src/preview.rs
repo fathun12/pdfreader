@@ -94,7 +94,10 @@ fn measure(placed: &Placed, lines: &[Line]) -> (Vec<Caret>, RectPt) {
         let size = line.glyphs.iter().map(|g| g.size).fold(0.0, f32::max);
         let size = if size > 0.0 { size } else { base };
         let (y, h) = (baseline - size * 0.22, size * 1.12);
-        (top, bottom) = (top.max(y + h), bottom.min(y));
+        if number == 0 {
+            top = y + h;
+        }
+        bottom = bottom.min(y);
         let mut x = placed.left + line.x;
         let stop = |x| {
             Some(Caret {

@@ -40,6 +40,13 @@ pub(crate) struct Flow {
     pub list: ListKind,
 }
 
+pub(crate) fn rise(lines: &[Line], base: f32) -> f32 {
+    let size = lines
+        .first()
+        .map_or(0.0, |l| l.glyphs.iter().map(|g| g.size).fold(0.0, f32::max));
+    (if size > 0.0 { size } else { base }) * 0.9
+}
+
 struct Row {
     start: usize,
     para: usize,

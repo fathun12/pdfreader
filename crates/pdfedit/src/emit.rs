@@ -44,6 +44,20 @@ pub(crate) fn restore(state: &TextState) -> Vec<Operation> {
     }
 }
 
+fn turn(angle: f32, [x, y]: [f32; 2]) -> Operation {
+    let (sin, cos) = angle.to_radians().sin_cos();
+    let matrix = [cos, sin, -sin, cos, x, y];
+    op("Tm", matrix.iter().map(|&v| num(v)).collect())
+}
+
+fn spin(angle: f32, [x, y]: [f32; 2]) -> Operation {
+    let (sin, cos) = angle.to_radians().sin_cos();
+    let e = x - (x * cos - y * sin);
+    let f = y - (x * sin + y * cos);
+    let matrix = [cos, sin, -sin, cos, e, f];
+    op("cm", matrix.iter().map(|&v| num(v)).collect())
+}
+
 fn shift(out: &mut Vec<Operation>, at: &mut [f32; 2], to: [f32; 2], unit: [f32; 2]) {
     let (dx, dy) = ((to[0] - at[0]) / unit[0], (to[1] - at[1]) / unit[1]);
     if dx.abs() > 1e-4 || dy.abs() > 1e-4 {
@@ -157,6 +171,9 @@ pub(crate) fn rules(place: &Place, lines: &[Line], spans: &[Span]) -> Vec<Operat
         op("BDC", vec![Object::Name(RULES.to_vec()), tag]),
         op("q", Vec::new()),
     ];
+    if place.mark.angle != 0.0 {
+        out.push(spin(place.mark.angle, [place.left, place.mark.top]));
+    }
     out.extend(body);
     out.push(op("Q", Vec::new()));
     out.push(op("EMC", Vec::new()));
@@ -170,6 +187,10 @@ pub(crate) fn ops(place: &Place, lines: &[Line], spans: &[Span]) -> Vec<Operatio
     let original = if state.scale > 0.0 { state.scale } else { 1.0 };
     let mut out = Vec::new();
     let mut at = state.origin;
+    if place.mark.angle != 0.0 {
+        at = [place.left, place.mark.top];
+        out.push(turn(place.mark.angle, at));
+    }
     let mut baseline = place.baseline;
     let mut pen = Pen {
         color: state.color,

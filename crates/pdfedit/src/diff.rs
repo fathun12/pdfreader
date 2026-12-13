@@ -22,6 +22,8 @@ pub(crate) struct Placed {
     pub baseline: f32,
     pub indent: f32,
     pub width: f32,
+    pub angle: f32,
+    pub own: bool,
 }
 
 impl Placed {
@@ -63,6 +65,8 @@ impl Placed {
             list: style.list,
             underline: style.underline,
             strike: style.strikethrough,
+            top: 0.0,
+            angle: self.angle,
         }
     }
 }
@@ -109,6 +113,40 @@ fn unsupported(message: &str) -> Error {
     Error::Unsupported(message.into())
 }
 
+fn fresh_state() -> TextState {
+    TextState {
+        font: Vec::new(),
+        size: 0.0,
+        char_space: 0.0,
+        scale: 1.0,
+        color: ColorRgba {
+            r: 0,
+            g: 0,
+            b: 0,
+            a: 255,
+        },
+        color_ops: Vec::new(),
+        unit: [1.0, 1.0],
+        origin: [0.0, 0.0],
+        upright: true,
+        line_start: true,
+    }
+}
+
+fn page_turn(original: &PdfPageModel, edited: &PdfPageModel) -> Result<(), Error> {
+    if edited.frame.rotate() == 0 {
+        return Ok(());
+    }
+    let turned = edited.objects.iter().any(|n| {
+        let old = original.objects.iter().find(|o| o.id == n.id);
+        old.map_or(n.rotation_deg != 0.0, |o| o.rotation_deg != n.rotation_deg)
+    });
+    if turned {
+        return Err(unsupported("teks terputar di halaman terputar"));
+    }
+    Ok(())
+}
+
 fn locked(font: FontStatus) -> Error {
     Error::Locked(
         match font {
@@ -151,6 +189,7 @@ pub(crate) fn page_changes(
         return Err(unsupported("crop halaman: bagian 49c"));
     }
     same_order(original, edited)?;
+    page_turn(original, edited)?;
     let mut edits = Vec::new();
     for old in &original.objects {
         let new = edited.objects.iter().find(|o| o.id == old.id);
@@ -195,23 +234,7 @@ fn same_order(old: &PdfPageModel, new: &PdfPageModel) -> Result<(), Error> {
 
 fn added(page: ObjectId, new: &PageObject, text: &TextBlock) -> Result<Edit, Error> {
     check_spans(text)?;
-    let state = TextState {
-        font: Vec::new(),
-        size: 0.0,
-        char_space: 0.0,
-        scale: 1.0,
-        color: ColorRgba {
-            r: 0,
-            g: 0,
-            b: 0,
-            a: 255,
-        },
-        color_ops: Vec::new(),
-        unit: [1.0, 1.0],
-        origin: [0.0, 0.0],
-        upright: true,
-        line_start: true,
-    };
+    let state = fresh_state();
     let bounds = new.bounds;
     Ok(Edit {
         id: new.id,
@@ -224,6 +247,8 @@ fn added(page: ObjectId, new: &PageObject, text: &TextBlock) -> Result<Edit, Err
             baseline: bounds.y + bounds.h - text.style.font_size * 0.9,
             indent: 0.0,
             width: bounds.w,
+            angle: new.rotation_deg,
+            own: false,
         }),
         tweak: None,
     })
@@ -255,10 +280,9 @@ fn edit(page: ObjectId, old: &PageObject, new: Option<&PageObject>) -> Result<Ed
     let Some(new) = new else {
         return Ok(out);
     };
-    let same = (new.bounds.h, new.rotation_deg, new.matrix)
-        == (old.bounds.h, old.rotation_deg, old.matrix);
+    let same = (new.bounds.h, new.matrix) == (old.bounds.h, old.matrix);
     if !same || new.source != old.source {
-        return Err(unsupported("ubah tinggi atau putar: bagian 47i"));
+        return Err(unsupported("tinggi kotak mengikuti jumlah baris"));
     }
     let ObjectKind::Text(after) = &new.kind else {
         return Err(Error::NotText);
@@ -267,7 +291,11 @@ fn edit(page: ObjectId, old: &PageObject, new: Option<&PageObject>) -> Result<Ed
         let mut same = before.style.clone();
         same.color = after.style.color;
         same.font_size = after.style.font_size;
-        if same != after.style || after.content != before.content || new.bounds != old.bounds {
+        if same != after.style
+            || after.content != before.content
+            || new.bounds != old.bounds
+            || new.rotation_deg != old.rotation_deg
+        {
             return Err(locked(before.font));
         }
         let color = after.style.color;
@@ -280,27 +308,35 @@ fn edit(page: ObjectId, old: &PageObject, new: Option<&PageObject>) -> Result<Ed
     if before.font != FontStatus::Installed {
         return Err(locked(before.font));
     }
-    if old.rotation_deg != 0.0 {
-        return Err(unsupported("teks terputar: bagian 47i"));
-    }
     check(before, after)?;
+    let own = new.rotation_deg != 0.0 || old.rotation_deg != 0.0;
+    if old.rotation_deg != 0.0 && old.source.iter().any(|s| s.key.is_none()) {
+        return Err(unsupported(
+            "teks terputar bawaan file: posisinya tidak bisa diteruskan",
+        ));
+    }
     let first = old
         .source
         .iter()
         .min_by_key(|s| s.index)
         .ok_or_else(|| unsupported("kotak tanpa sumber di file"))?;
-    let state = first.state.clone();
-    let close = |a: f32, b: f32| (a - b).abs() < 1e-3;
-    let uniform = old.source.iter().all(|s| {
-        s.state.upright
-            && close(s.state.unit[0], state.unit[0])
-            && close(s.state.unit[1], state.unit[1])
-    });
-    if !uniform || !state.line_start {
-        return Err(unsupported(
-            "posisi teks di file tidak bisa diteruskan (bukan awal baris, terputar, atau skala berbeda)",
-        ));
-    }
+    let state = if own {
+        fresh_state()
+    } else {
+        let state = first.state.clone();
+        let close = |a: f32, b: f32| (a - b).abs() < 1e-3;
+        let uniform = old.source.iter().all(|s| {
+            s.state.upright
+                && close(s.state.unit[0], state.unit[0])
+                && close(s.state.unit[1], state.unit[1])
+        });
+        if !uniform || !state.line_start {
+            return Err(unsupported(
+                "posisi teks di file tidak bisa diteruskan (bukan awal baris, terputar, atau skala berbeda)",
+            ));
+        }
+        state
+    };
     out.new = Some(Placed {
         text: after.clone(),
         state,
@@ -308,6 +344,8 @@ fn edit(page: ObjectId, old: &PageObject, new: Option<&PageObject>) -> Result<Ed
         baseline: old.matrix[5] + (new.bounds.y - old.bounds.y),
         indent: (old.matrix[4] - old.bounds.x).max(0.0),
         width: new.bounds.w + 0.5,
+        angle: new.rotation_deg,
+        own,
     });
     Ok(out)
 }

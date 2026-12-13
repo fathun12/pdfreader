@@ -9,7 +9,7 @@ use crate::diff::Edit;
 use crate::emit::{ops, rules, Place};
 use crate::error::Error;
 use crate::history::Pages;
-use crate::layout::Line;
+use crate::layout::{rise, Line};
 use crate::mark::script_rise;
 use crate::pack::Packs;
 use crate::patch::{add_fonts, operations, references, rewrite, store, Rewrite, Target};
@@ -50,13 +50,15 @@ impl PdfFile {
             let mut drawn = Vec::new();
             if let (Some(p), Some(lines)) = (&edit.new, lines) {
                 let names = packs.names(&p.text.spans);
+                let mut mark = p.mark();
+                mark.top = p.baseline + rise(lines, p.text.style.font_size);
                 let place = Place {
                     state: &p.state,
                     left: p.left,
                     baseline: p.baseline,
                     dy: script_rise(p.text.style.script) * p.text.style.font_size,
                     names: &names,
-                    mark: p.mark(),
+                    mark,
                 };
                 insert = ops(&place, lines, &p.text.spans);
                 drawn = rules(&place, lines, &p.text.spans);
@@ -66,13 +68,31 @@ impl PdfFile {
                     "garis bawah atau coret di dalam form belum bisa ditulis".into(),
                 ));
             }
+            let own = edit.new.as_ref().is_some_and(|p| p.own);
+            if own && matches!(edit.target, Target::Form(_)) {
+                return Err(Error::Unsupported(
+                    "teks terputar di dalam form belum bisa ditulis".into(),
+                ));
+            }
             let group = groups.entry(edit.target).or_default();
             group.appended.extend(drawn);
             group.adds_text |= !insert.is_empty();
-            if edit.sources.is_empty() {
+            if edit.sources.is_empty() || own {
                 group.appended.push(bare("BT"));
-                group.appended.extend(insert);
+                group.appended.extend(std::mem::take(&mut insert));
                 group.appended.push(bare("ET"));
+            }
+            if edit.sources.is_empty() {
+                continue;
+            }
+            if own {
+                group.rewrites.push(Rewrite {
+                    sources: edit.sources.iter().map(|s| s.index).collect(),
+                    insert: Vec::new(),
+                    around: Vec::new(),
+                    resized: false,
+                    strip: edit.sources.iter().filter_map(|s| s.key).collect(),
+                });
                 continue;
             }
             group.rewrites.push(match &edit.tweak {

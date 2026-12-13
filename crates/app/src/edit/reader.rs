@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use engine::{PageBitmap, Worker};
 use pdfedit::{
-    traits, Caret, ColorRgba, Delete, Error, FontStatus, HistoryManager, Id, Insert,
+    traits, Caret, ColorRgba, Delete, EditCommand, Error, FontStatus, HistoryManager, Id, Insert,
     InstalledFonts, ListKind, ObjectKind, PageObject, PageSink, PageSource, Pages, PdfFile,
     PdfPageModel, Previewer, RectPt, Script, Set, Span, TextAlign, TextBlock, TextStyle,
 };
@@ -20,6 +20,7 @@ pub(super) enum Change {
     Move(f32, f32),
     Width(f32),
     Left(f32),
+    Turn(f32, f32, f32),
     Size(f32),
     Leading(f32),
     Tracking(f32),
@@ -396,6 +397,7 @@ impl Doc {
                         ObjectKind::Text(was) => {
                             was.content != now.content
                                 || was.style.font_family != now.style.font_family
+                                || before.rotation_deg != object.rotation_deg
                                 || look != Look::of(before.bounds, &was.style)
                         }
                         _ => false,
@@ -679,6 +681,7 @@ impl Doc {
         let fonts = self.file.fonts();
         let without = |what: &str| Error::Locked(format!("{} tidak punya {what}", old.font_family));
         match change {
+            Change::Turn(..) => return Ok(None),
             Change::Move(dx, dy) => return Ok(Some(Set::bounds(id, rect.moved(dx, dy)))),
             Change::Width(dw) => {
                 rect.w = (rect.w + dw).max(8.0);
@@ -740,6 +743,9 @@ impl Doc {
     ) -> Reply {
         self.typed = None;
         self.fresh = None;
+        if let Change::Turn(deg, dx, dy) = change {
+            return self.turn(page, id, (deg, dx, dy), active, width);
+        }
         let step = match self.command(page, id, change) {
             Ok(Some(step)) => step,
             Ok(None) => return self.shown(page, active, width, false, None),
@@ -765,6 +771,61 @@ impl Doc {
             }
             Err(e) => {
                 self.history.revert(&mut self.pages);
+                Reply::Rejected {
+                    page,
+                    id,
+                    content: self.content(page, id).unwrap_or_default(),
+                    message: e.to_string(),
+                }
+            }
+        }
+    }
+
+    fn turn(
+        &mut self,
+        page: usize,
+        id: Id,
+        (deg, dx, dy): (f32, f32, f32),
+        active: Option<Id>,
+        width: u32,
+    ) -> Reply {
+        let found = self
+            .pages
+            .get(&page)
+            .and_then(|m| m.objects.get(m.position(id)?))
+            .map(|o| o.bounds);
+        let Some(rect) = found else {
+            return Reply::Unwritable {
+                page,
+                message: "kotak tidak ditemukan".into(),
+            };
+        };
+        self.group += 1;
+        let group = self.group;
+        let steps: [Box<dyn EditCommand>; 2] = [
+            Box::new(Set::rotation(id, deg)),
+            Box::new(Set::bounds(id, rect.moved(dx, dy))),
+        ];
+        let mut done = 0;
+        let mut result = Ok(());
+        for step in steps {
+            result = self
+                .history
+                .apply_grouped(&mut self.pages, page, step, group);
+            if result.is_err() {
+                break;
+            }
+            done += 1;
+        }
+        match result.and_then(|()| self.draw(page, active, width)) {
+            Ok(drawn) => {
+                self.remember();
+                Reply::Drawn(drawn)
+            }
+            Err(e) => {
+                for _ in 0..done {
+                    self.history.revert(&mut self.pages);
+                }
                 Reply::Rejected {
                     page,
                     id,

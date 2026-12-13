@@ -9,6 +9,30 @@ export struct EditBox {
     y: float,
     w: float,
     h: float,
+    r: float,
+    ox: float,
+    oy: float,
+    turn: bool,
+}
+
+global Rot {
+    pure public function px(b: EditBox, w: length, h: length, lx: length, ly: length) -> length {
+        b.x * w + b.ox * w + (lx - b.ox * w) * cos(b.r * 1deg) - (ly - b.oy * h) * sin(b.r * 1deg)
+    }
+    pure public function py(b: EditBox, w: length, h: length, lx: length, ly: length) -> length {
+        b.y * h + b.oy * h + (lx - b.ox * w) * sin(b.r * 1deg) + (ly - b.oy * h) * cos(b.r * 1deg)
+    }
+}
+
+component Quad inherits Path {
+    in property <EditBox> b;
+    in property <length> pw;
+    in property <length> ph;
+    width: pw;
+    height: ph;
+    viewbox-width: pw / 1px;
+    viewbox-height: ph / 1px;
+    commands: "M \{Rot.px(b, pw, ph, 0px, 0px) / 1px} \{Rot.py(b, pw, ph, 0px, 0px) / 1px} L \{Rot.px(b, pw, ph, b.w * pw, 0px) / 1px} \{Rot.py(b, pw, ph, b.w * pw, 0px) / 1px} L \{Rot.px(b, pw, ph, b.w * pw, b.h * ph) / 1px} \{Rot.py(b, pw, ph, b.w * pw, b.h * ph) / 1px} L \{Rot.px(b, pw, ph, 0px, b.h * ph) / 1px} \{Rot.py(b, pw, ph, 0px, b.h * ph) / 1px} Z";
 }
 
 export component EditView inherits Rectangle {
@@ -180,25 +204,23 @@ export component EditView inherits Rectangle {
                             border-color: Theme.edit-edge;
                         }
 
-                        for mark in root.marks: Rectangle {
-                            x: mark.x * paper.width;
-                            y: mark.y * paper.height;
-                            width: mark.w * paper.width;
-                            height: mark.h * paper.height;
-                            background: #1473e640;
+                        for mark in root.marks: Quad {
+                            b: mark;
+                            pw: paper.width;
+                            ph: paper.height;
+                            fill: #1473e640;
+                        }
+
+                        for box[index] in root.boxes: Quad {
+                            b: box;
+                            pw: paper.width;
+                            ph: paper.height;
+                            stroke: index == root.selected ? Theme.accent-primary : #00000040;
+                            stroke-width: 1px;
                         }
 
                         for box[index] in root.boxes: Rectangle {
-                            x: box.x * paper.width;
-                            y: box.y * paper.height;
-                            width: box.w * paper.width;
-                            height: box.h * paper.height;
-                            border-width: 1px;
-                            border-color: index == root.selected ? Theme.accent-primary : #00000040;
-                        }
-
-                        for box[index] in root.boxes: Rectangle {
-                            visible: index == root.selected;
+                            visible: index == root.selected && box.r == 0;
                             x: box.x * paper.width - 4px;
                             y: (box.y + box.h / 2) * paper.height - 4px;
                             width: 8px;
@@ -209,7 +231,7 @@ export component EditView inherits Rectangle {
                         }
 
                         for box[index] in root.boxes: Rectangle {
-                            visible: index == root.selected;
+                            visible: index == root.selected && box.r == 0;
                             x: (box.x + box.w) * paper.width - 4px;
                             y: (box.y + box.h / 2) * paper.height - 4px;
                             width: 8px;
@@ -219,12 +241,35 @@ export component EditView inherits Rectangle {
                             border-color: Theme.accent-primary;
                         }
 
-                        if root.has-caret && root.blink: Rectangle {
-                            x: root.caret.x * paper.width;
-                            y: root.caret.y * paper.height;
-                            width: max(root.caret.w * paper.width, 1.5px);
-                            height: max(root.caret.h * paper.height, 1.5px);
-                            background: #000000;
+                        for box in root.boxes: Path {
+                            visible: box.turn;
+                            width: paper.width;
+                            height: paper.height;
+                            viewbox-width: paper.width / 1px;
+                            viewbox-height: paper.height / 1px;
+                            stroke: Theme.accent-primary;
+                            stroke-width: 1px;
+                            commands: "M \{Rot.px(box, paper.width, paper.height, box.w * paper.width / 2, 0px) / 1px} \{Rot.py(box, paper.width, paper.height, box.w * paper.width / 2, 0px) / 1px} L \{Rot.px(box, paper.width, paper.height, box.w * paper.width / 2, -0.025 * paper.height) / 1px} \{Rot.py(box, paper.width, paper.height, box.w * paper.width / 2, -0.025 * paper.height) / 1px}";
+                        }
+
+                        for box in root.boxes: Rectangle {
+                            visible: box.turn;
+                            x: Rot.px(box, paper.width, paper.height, box.w * paper.width / 2, -0.025 * paper.height) - 4px;
+                            y: Rot.py(box, paper.width, paper.height, box.w * paper.width / 2, -0.025 * paper.height) - 4px;
+                            width: 8px;
+                            height: 8px;
+                            border-radius: 4px;
+                            background: #ffffff;
+                            border-width: 1px;
+                            border-color: Theme.accent-primary;
+                        }
+
+                        if root.has-caret && root.blink: Quad {
+                            b: root.caret;
+                            pw: paper.width;
+                            ph: paper.height;
+                            stroke: #000000;
+                            stroke-width: 1.5px;
                         }
 
                         TouchArea {

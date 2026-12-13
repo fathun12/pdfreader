@@ -131,6 +131,7 @@ pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
         if !inside {
             return Some(Effect::Take(id, None, text.font));
         }
+        let point = boxes::within(model, &s.moved, id, point);
         if let Some(t) = s.typing.as_mut().filter(|t| t.id == id) {
             t.move_to(point, shift);
             return Some(Effect::Paint);
@@ -198,7 +199,11 @@ pub(super) fn drag(window: &MainWindow, x: f32, y: f32) {
             grab.to = [x, y];
             return;
         }
-        let point = s.model.as_ref().map(|m| boxes::point(m, x, y));
+        let point = s
+            .model
+            .as_ref()
+            .zip(s.typing.as_ref())
+            .map(|(m, t)| boxes::within(m, &s.moved, t.id, boxes::point(m, x, y)));
         if let (Some(point), Some(t)) = (point, s.typing.as_mut()) {
             t.move_to(point, true);
         }
@@ -209,6 +214,21 @@ pub(super) fn drag(window: &MainWindow, x: f32, y: f32) {
 fn release(window: &MainWindow, straight: bool) {
     if let Some((from, to)) = with(|s| s.start.take()).flatten() {
         insert(window, from, to);
+        return;
+    }
+    let turned = with(|s| {
+        if s.grab.as_ref().is_none_or(|g| g.edge != Some(Side::Turn)) {
+            return None;
+        }
+        let grab = s.grab.take()?;
+        let model = s.model.as_ref()?;
+        let to = boxes::point(model, grab.to[0], grab.to[1]);
+        let (deg, dx, dy) = boxes::turned(model, &s.moved, grab.id, to, straight)?;
+        Some((grab.id, Change::Turn(deg, dx, dy)))
+    })
+    .flatten();
+    if let Some((id, edit)) = turned {
+        change(window, id, edit);
         return;
     }
     let moved = with(|s| {
@@ -230,6 +250,7 @@ fn release(window: &MainWindow, straight: bool) {
     let edit = match edge {
         Some(Side::Right) => (dx.abs() >= 1.0).then_some(Change::Width(dx)),
         Some(Side::Left) => (dx.abs() >= 1.0).then_some(Change::Left(dx)),
+        Some(Side::Turn) => None,
         None => (dx.abs() >= 1.0 || dy.abs() >= 1.0).then_some(Change::Move(dx, dy)),
     };
     match edit {

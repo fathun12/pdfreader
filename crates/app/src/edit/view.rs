@@ -95,7 +95,7 @@ pub(super) fn paint(window: &MainWindow) {
         };
         for ((object, text), index) in boxes::texts(model).zip(0..) {
             let rect = boxes::rect_of(object, &s.moved);
-            let mut shown = boxes::fraction(model, rect);
+            let mut shown = boxes::fraction_turned(model, rect, object.rotation_deg);
             if let Some(g) = s.grab.as_ref().filter(|g| g.id == object.id) {
                 let (dx, dy) = (g.to[0] - g.from[0], g.to[1] - g.from[1]);
                 match g.edge {
@@ -105,12 +105,22 @@ pub(super) fn paint(window: &MainWindow) {
                         shown.x += d;
                         shown.w -= d;
                     }
+                    Some(Side::Turn) => {
+                        let to = boxes::point(model, g.to[0], g.to[1]);
+                        let live = boxes::turned(model, &s.moved, object.id, to, false);
+                        if let Some((deg, mx, my)) = live {
+                            shown = boxes::fraction_turned(model, rect.moved(mx, my), deg);
+                        }
+                    }
                     None => {
                         shown.x += dx;
                         shown.y += dy;
                     }
                 }
             }
+            shown.turn = s.selected == Some(object.id)
+                && text.font == FontStatus::Installed
+                && model.frame.rotate() == 0;
             screen.boxes.push(shown);
             if s.selected == Some(object.id) {
                 screen.selected = index;
@@ -119,6 +129,10 @@ pub(super) fn paint(window: &MainWindow) {
         }
         screen.info.adding = s.adding;
         if let Some(t) = &s.typing {
+            let (base, deg) = boxes::texts(model)
+                .find(|(o, _)| o.id == t.id)
+                .map(|(o, _)| (boxes::rect_of(o, &s.moved), o.rotation_deg))
+                .unwrap_or_default();
             screen.info.status = format!("Mengetik, pratinjau {} ms", s.ms).into();
             screen.caret = t.carets.get(t.caret).map(|c| {
                 let line = RectPt {
@@ -127,11 +141,11 @@ pub(super) fn paint(window: &MainWindow) {
                     w: 0.0,
                     h: c.h,
                 };
-                boxes::fraction(model, line)
+                boxes::fraction_about(model, line, base, deg)
             });
             screen.marks = marks(t)
                 .into_iter()
-                .map(|r| boxes::fraction(model, r))
+                .map(|r| boxes::fraction_about(model, r, base, deg))
                 .collect();
         }
         Some(screen)
