@@ -7,6 +7,7 @@ export component EditRibbon inherits Rectangle {
     in-out property <bool> rail-open;
     in property <bool> adding;
     callback add();
+    callback picture();
     callback zoom(string);
     callback undo();
     callback redo();
@@ -53,6 +54,14 @@ export component EditRibbon inherits Rectangle {
             active: root.adding;
             clicked => {
                 root.add();
+            }
+        }
+        IconButton {
+            compact: true;
+            icon: @image-url("../../../../assets/icons/image.svg");
+            tip: "Tambah gambar";
+            clicked => {
+                root.picture();
             }
         }
         Rectangle {

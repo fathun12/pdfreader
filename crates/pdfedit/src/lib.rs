@@ -10,6 +10,7 @@ mod error;
 mod font;
 mod fonts;
 mod history;
+mod image;
 mod layout;
 mod mark;
 mod matrix;
@@ -25,6 +26,8 @@ mod spans;
 mod subset;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_image;
 #[cfg(test)]
 mod tests_read;
 #[cfg(test)]
@@ -42,7 +45,8 @@ pub use fonts::{traits, FontFile, InstalledFonts};
 pub use history::{HistoryManager, Pages};
 pub use model::{
     ColorRgba, FontStatus, Id, ImageObject, Link, LinkTarget, ListKind, ObjectKind, PageObject,
-    PdfPageModel, RectPt, Script, SourceOp, Span, TextAlign, TextBlock, TextState, TextStyle,
+    PdfPageModel, RawImage, RectPt, Script, SourceOp, Span, TextAlign, TextBlock, TextState,
+    TextStyle,
 };
 pub use preview::{Caret, Preview, Previewer};
 pub use read::PdfFile;

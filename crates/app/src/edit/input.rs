@@ -4,6 +4,8 @@ use super::boxes::Side;
 use super::draft::{ALIGNS, LISTS, SCRIPTS};
 use super::keys::{Action, Typing};
 use super::reader::{Change, Request};
+use slint::ComponentHandle;
+
 use super::{boxes, pixel_width, send, view, with};
 use crate::app::MainWindow;
 use crate::controllers::dialog::toast::{self, Kind};
@@ -121,11 +123,15 @@ pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
         let point = boxes::point(model, x, y);
         if let Some(id) = s.selected {
             if let Some(side) = boxes::on_handle(model, &s.moved, id, point) {
-                return Some(Effect::Take(id, Some(side), boxes::find(model, id)?.font));
+                let font = boxes::find(model, id).map_or(FontStatus::Installed, |t| t.font);
+                return Some(Effect::Take(id, Some(side), font));
             }
         }
         let Some((id, inside)) = boxes::at(model, &s.moved, point) else {
-            return Some(Effect::Outside);
+            return Some(match boxes::image_at(model, &s.moved, point) {
+                Some(id) => Effect::Take(id, None, FontStatus::Installed),
+                None => Effect::Outside,
+            });
         };
         let text = boxes::find(model, id)?;
         if !inside {
@@ -242,6 +248,14 @@ fn release(window: &MainWindow, straight: bool) {
     let Some((id, edge, mut dx, mut dy)) = moved else {
         return;
     };
+    if let Some(Side::Handle(n)) = edge {
+        if dx.abs() >= 1.0 || dy.abs() >= 1.0 {
+            change(window, id, Change::Resize(n, dx, dy, straight));
+        } else {
+            view::paint(window);
+        }
+        return;
+    }
     if straight && dx.abs() > dy.abs() {
         dy = 0.0;
     } else if straight {
@@ -250,12 +264,75 @@ fn release(window: &MainWindow, straight: bool) {
     let edit = match edge {
         Some(Side::Right) => (dx.abs() >= 1.0).then_some(Change::Width(dx)),
         Some(Side::Left) => (dx.abs() >= 1.0).then_some(Change::Left(dx)),
-        Some(Side::Turn) => None,
+        Some(Side::Turn | Side::Handle(_)) => None,
         None => (dx.abs() >= 1.0 || dy.abs() >= 1.0).then_some(Change::Move(dx, dy)),
     };
     match edit {
         Some(edit) => change(window, id, edit),
         None => view::paint(window),
+    }
+}
+
+fn picture(window: &MainWindow) {
+    let weak = window.as_weak();
+    std::thread::spawn(move || {
+        let found = rfd::FileDialog::new()
+            .add_filter("Gambar", &["png", "jpg", "jpeg", "gif", "bmp"])
+            .pick_file();
+        if let Some(path) = found {
+            let _ = weak.upgrade_in_event_loop(move |window| place(&window, path));
+        }
+    });
+}
+
+fn place(window: &MainWindow, path: std::path::PathBuf) {
+    leave(window);
+    let made = with(|s| {
+        let model = s.model.as_ref()?;
+        let id = Id(model.objects.iter().map(|o| o.id.0).max().unwrap_or(0) + 1);
+        s.adding = false;
+        s.selected = Some(id);
+        Some((s.page, id))
+    })
+    .flatten();
+    if let Some((page, id)) = made {
+        send(Request::Picture {
+            page,
+            id,
+            path,
+            width: pixel_width(window),
+        });
+    }
+    view::paint(window);
+}
+
+fn remove(window: &MainWindow) -> bool {
+    let target = with(|s| {
+        if s.typing.is_none() {
+            s.selected.take()
+        } else {
+            None
+        }
+    })
+    .flatten();
+    match target {
+        Some(id) => {
+            change(window, id, Change::Remove);
+            true
+        }
+        None => false,
+    }
+}
+
+fn quarter(window: &MainWindow, by: f32) {
+    let spun = with(|s| {
+        let id = s.selected?;
+        let model = s.model.as_ref()?;
+        boxes::quarter(model, &s.moved, id, by).map(|t| (id, t))
+    })
+    .flatten();
+    if let Some((id, (deg, dx, dy))) = spun {
+        change(window, id, Change::Turn(deg, dx, dy));
     }
 }
 
@@ -296,6 +373,15 @@ pub(super) fn format(window: &MainWindow, name: &str, value: f32, color: slint::
         suggest(window, value as usize);
         return;
     }
+    match name {
+        "picture" => return picture(window),
+        "delete" => {
+            remove(window);
+            return;
+        }
+        "turn" => return quarter(window, value),
+        _ => {}
+    }
     if name == "add" {
         leave(window);
         with(|s| {
@@ -310,6 +396,13 @@ pub(super) fn format(window: &MainWindow, name: &str, value: f32, color: slint::
         "italic" => Change::Italic,
         "underline" => Change::Underline,
         "strike" => Change::Strike,
+        "flip" => {
+            if value > 0.5 {
+                Change::FlipV
+            } else {
+                Change::FlipH
+            }
+        }
         "font" => match with(|s| s.fonts.get(value as usize).cloned()).flatten() {
             Some(family) => Change::Family(family),
             None => return,
@@ -382,6 +475,9 @@ pub(super) fn key(window: &MainWindow, name: &str, ctrl: bool, shift: bool) -> b
             return false;
         }
         view::paint(window);
+        return true;
+    }
+    if name == "<del>" && remove(window) {
         return true;
     }
     let result = with(|s| {

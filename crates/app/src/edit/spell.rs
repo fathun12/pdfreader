@@ -125,7 +125,7 @@ mod tests {
 
     #[test]
     fn utf16_offsets_become_char_offsets() {
-        assert_eq!(chars("a😀 xb", 4, 2), Some((3, 2)));
+        assert_eq!(chars("a\u{1F600} xb", 4, 2), Some((3, 2)));
         assert_eq!(chars("halo", 0, 4), Some((0, 4)));
     }
 }

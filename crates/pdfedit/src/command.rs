@@ -16,6 +16,7 @@ enum Value {
     /// Teks baru dan potongan gaya yang tertukar bersamanya.
     Text(String, Option<Vec<Span>>),
     Style(Box<TextStyle>, Option<Vec<Span>>),
+    Flip(bool, bool),
 }
 
 /// Ubah satu sifat objek. Nilai lama dan baru bertukar tempat, jadi undo sama dengan execute.
@@ -36,6 +37,11 @@ impl Set {
         Self { id, value }
     }
 
+    pub fn flip(id: Id, horizontal: bool, vertical: bool) -> Self {
+        let value = Value::Flip(horizontal, vertical);
+        Self { id, value }
+    }
+
     pub fn text(id: Id, content: String) -> Self {
         let value = Value::Text(content, None);
         Self { id, value }
@@ -52,6 +58,10 @@ impl Set {
         match (&mut self.value, &mut object.kind) {
             (Value::Bounds(v), _) => swap(v, &mut object.bounds),
             (Value::Rotation(v), _) => swap(v, &mut object.rotation_deg),
+            (Value::Flip(h, v), ObjectKind::Image(i)) => {
+                swap(h, &mut i.flip_h);
+                swap(v, &mut i.flip_v);
+            }
             (Value::Text(v, spans), ObjectKind::Text(t)) => {
                 let next = spans
                     .take()

@@ -12,7 +12,9 @@ use pdfedit::{
     PdfPageModel, Previewer, RectPt, Script, Set, Span, TextAlign, TextBlock, TextStyle,
 };
 
+use super::boxes::resized;
 use super::draft::{self, EditDraft, Entry, Look};
+use super::picture::decode;
 use super::spell::{Checker, Flag};
 use crate::state::Job;
 
@@ -23,6 +25,10 @@ pub(super) enum Change {
     Width(f32),
     Left(f32),
     Turn(f32, f32, f32),
+    Resize(u8, f32, f32, bool),
+    FlipH,
+    FlipV,
+    Remove,
     Size(f32),
     Leading(f32),
     Tracking(f32),
@@ -50,6 +56,12 @@ pub(super) enum Request {
     Discard {
         page: usize,
         id: Id,
+        width: u32,
+    },
+    Picture {
+        page: usize,
+        id: Id,
+        path: PathBuf,
         width: u32,
     },
     Format {
@@ -240,6 +252,12 @@ fn handle(slot: &mut Option<Doc>, request: Request) -> Option<Reply> {
             width,
         } => Some(slot.as_mut()?.insert(page, id, at, span, width)),
         Request::Discard { page, id, width } => Some(slot.as_mut()?.discard(page, id, width)),
+        Request::Picture {
+            page,
+            id,
+            path,
+            width,
+        } => Some(slot.as_mut()?.picture(page, id, &path, width)),
         Request::Save { job, done } => {
             let result = save(slot, &job);
             done(job, result);
@@ -700,7 +718,11 @@ impl Doc {
         let fonts = self.file.fonts();
         let without = |what: &str| Error::Locked(format!("{} tidak punya {what}", old.font_family));
         match change {
-            Change::Turn(..) => return Ok(None),
+            Change::Turn(..)
+            | Change::Resize(..)
+            | Change::FlipH
+            | Change::FlipV
+            | Change::Remove => return Ok(None),
             Change::Move(dx, dy) => return Ok(Some(Set::bounds(id, rect.moved(dx, dy)))),
             Change::Width(dw) => {
                 rect.w = (rect.w + dw).max(8.0);
@@ -764,6 +786,14 @@ impl Doc {
         self.fresh = None;
         if let Change::Turn(deg, dx, dy) = change {
             return self.turn(page, id, (deg, dx, dy), active, width);
+        }
+        let picture = self
+            .pages
+            .get(&page)
+            .and_then(|m| m.objects.get(m.position(id)?))
+            .is_some_and(|o| matches!(o.kind, ObjectKind::Image(_)));
+        if picture || matches!(change, Change::Remove) {
+            return self.object_change(page, id, change, active, width);
         }
         let step = match self.command(page, id, change) {
             Ok(Some(step)) => step,
@@ -849,6 +879,104 @@ impl Doc {
                     page,
                     id,
                     content: self.content(page, id).unwrap_or_default(),
+                    message: e.to_string(),
+                }
+            }
+        }
+    }
+
+    fn object_change(
+        &mut self,
+        page: usize,
+        id: Id,
+        change: Change,
+        active: Option<Id>,
+        width: u32,
+    ) -> Reply {
+        let found = self
+            .pages
+            .get(&page)
+            .and_then(|m| m.objects.get(m.position(id)?))
+            .map(|o| {
+                let flips = match &o.kind {
+                    ObjectKind::Image(i) => (i.flip_h, i.flip_v),
+                    _ => (false, false),
+                };
+                (o.bounds, o.rotation_deg, flips)
+            });
+        let Some((rect, deg, (flip_h, flip_v))) = found else {
+            return Reply::Unwritable {
+                page,
+                message: "objek tidak ditemukan".into(),
+            };
+        };
+        let step: Box<dyn EditCommand> = match change {
+            Change::Move(dx, dy) => Box::new(Set::bounds(id, rect.moved(dx, dy))),
+            Change::Resize(handle, dx, dy, free) => {
+                let next = resized(rect, deg, handle, [dx, dy], !free);
+                Box::new(Set::bounds(id, next))
+            }
+            Change::FlipH => Box::new(Set::flip(id, !flip_h, flip_v)),
+            Change::FlipV => Box::new(Set::flip(id, flip_h, !flip_v)),
+            Change::Remove => Box::new(Delete::new(id)),
+            _ => {
+                let text = "Perubahan ini tidak berlaku untuk gambar";
+                return self.shown(page, active, width, false, Some(text.into()));
+            }
+        };
+        if let Err(e) = self.history.apply(&mut self.pages, page, step) {
+            return Reply::Unwritable {
+                page,
+                message: e.to_string(),
+            };
+        }
+        match self.draw(page, active, width) {
+            Ok(drawn) => {
+                self.remember();
+                Reply::Drawn(drawn)
+            }
+            Err(e) => {
+                self.history.revert(&mut self.pages);
+                Reply::Rejected {
+                    page,
+                    id,
+                    content: String::new(),
+                    message: e.to_string(),
+                }
+            }
+        }
+    }
+
+    fn picture(&mut self, page: usize, id: Id, path: &Path, width: u32) -> Reply {
+        self.typed = None;
+        self.fresh = None;
+        let made = match self.pages.get(&page) {
+            Some(model) => decode(path, model, id),
+            None => Err(Error::NoPage(page)),
+        };
+        let object = match made {
+            Ok(object) => object,
+            Err(e) => {
+                return Reply::Unwritable {
+                    page,
+                    message: e.to_string(),
+                }
+            }
+        };
+        let end = self.pages.get(&page).map_or(0, |m| m.objects.len());
+        let step = Box::new(Insert::new(end, object));
+        if let Err(e) = self.history.apply(&mut self.pages, page, step) {
+            return Reply::Unwritable {
+                page,
+                message: e.to_string(),
+            };
+        }
+        match self.draw(page, None, width) {
+            Ok(drawn) => Reply::Drawn(drawn),
+            Err(e) => {
+                self.history.revert(&mut self.pages);
+                Reply::Unwritable {
+                    page,
                     message: e.to_string(),
                 }
             }

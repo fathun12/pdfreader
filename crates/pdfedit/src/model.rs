@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use crate::coords::Frame;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -123,14 +125,25 @@ pub struct TextBlock {
     pub spans: Vec<Span>,
 }
 
+/// Piksel gambar baru, RGB 8 bit; `alpha` satu byte per piksel bila ada tembus pandang.
+#[derive(Debug, PartialEq)]
+pub struct RawImage {
+    pub width: u32,
+    pub height: u32,
+    pub rgb: Vec<u8>,
+    pub alpha: Option<Vec<u8>>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImageObject {
-    /// Kunci data gambar; piksel disimpan di luar model.
+    /// Nomor objek XObject di file; 0 untuk gambar baru.
     pub key: u32,
     pub flip_h: bool,
     pub flip_v: bool,
     pub crop: Option<RectPt>,
     pub opacity: f32,
+    /// Data gambar yang belum ada di file.
+    pub fresh: Option<Arc<RawImage>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

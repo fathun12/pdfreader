@@ -13,10 +13,29 @@ export struct EditBox {
     ox: float,
     oy: float,
     turn: bool,
+    img: bool,
     k: int,
 }
 
 global Rot {
+    pure public function hx(i: int) -> float {
+        if i == 0 || i == 3 || i == 5 {
+            return 0.0;
+        }
+        if i == 1 || i == 6 {
+            return 0.5;
+        }
+        return 1.0;
+    }
+    pure public function hy(i: int) -> float {
+        if i <= 2 {
+            return 0.0;
+        }
+        if i <= 4 {
+            return 0.5;
+        }
+        return 1.0;
+    }
     pure public function px(b: EditBox, w: length, h: length, lx: length, ly: length) -> length {
         b.x * w + b.ox * w + (lx - b.ox * w) * cos(b.r * 1deg) - (ly - b.oy * h) * sin(b.r * 1deg)
     }
@@ -125,6 +144,10 @@ export component EditView inherits Rectangle {
                 keys.focus();
                 root.restyle("add", 0, #000000);
             }
+            picture => {
+                keys.focus();
+                root.restyle("picture", 0, #000000);
+            }
             zoom(key) => {
                 root.zoom(key);
             }
@@ -221,7 +244,7 @@ export component EditView inherits Rectangle {
                         }
 
                         for box[index] in root.boxes: Rectangle {
-                            visible: index == root.selected && box.r == 0;
+                            visible: index == root.selected && box.r == 0 && !box.img;
                             x: box.x * paper.width - 4px;
                             y: (box.y + box.h / 2) * paper.height - 4px;
                             width: 8px;
@@ -232,7 +255,7 @@ export component EditView inherits Rectangle {
                         }
 
                         for box[index] in root.boxes: Rectangle {
-                            visible: index == root.selected && box.r == 0;
+                            visible: index == root.selected && box.r == 0 && !box.img;
                             x: (box.x + box.w) * paper.width - 4px;
                             y: (box.y + box.h / 2) * paper.height - 4px;
                             width: 8px;
@@ -240,6 +263,24 @@ export component EditView inherits Rectangle {
                             background: #ffffff;
                             border-width: 1px;
                             border-color: Theme.accent-primary;
+                        }
+
+                        for box[index] in root.boxes: Rectangle {
+                            visible: index == root.selected && box.img;
+                            x: 0px;
+                            y: 0px;
+                            width: paper.width;
+                            height: paper.height;
+
+                            for i in 8: Rectangle {
+                                x: Rot.px(box, paper.width, paper.height, Rot.hx(i) * box.w * paper.width, Rot.hy(i) * box.h * paper.height) - 4px;
+                                y: Rot.py(box, paper.width, paper.height, Rot.hx(i) * box.w * paper.width, Rot.hy(i) * box.h * paper.height) - 4px;
+                                width: 8px;
+                                height: 8px;
+                                background: #ffffff;
+                                border-width: 1px;
+                                border-color: Theme.accent-primary;
+                            }
                         }
 
                         for box in root.boxes: Path {

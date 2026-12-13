@@ -11,6 +11,7 @@ export struct EditInfo {
     underline: bool,
     strike: bool,
     adding: bool,
+    picture: bool,
     font: string,
     size: string,
     align: int,
@@ -99,13 +100,58 @@ export component EditInspector inherits Rectangle {
         alignment: start;
 
         Title {
-            text: root.info.selected ? "FORMAT" : "EDIT PDF";
+            text: root.info.selected ? (root.info.picture ? "OBJECTS" : "FORMAT") : "EDIT PDF";
         }
         if !root.info.selected: Line {
             text: root.info.adding ? "Klik atau seret di halaman." : "Klik kotak teks di halaman.";
         }
         if root.info.selected && !root.info.editable: Line {
             text: root.info.font;
+        }
+        if root.info.selected && root.info.picture: HorizontalLayout {
+            alignment: start;
+            spacing: 2px;
+
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/rotate-ccw.svg");
+                tip: "Putar kiri";
+                clicked => {
+                    root.restyle("turn", 90, #000000);
+                }
+            }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/rotate-cw.svg");
+                tip: "Putar kanan";
+                clicked => {
+                    root.restyle("turn", -90, #000000);
+                }
+            }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/arrow-right-left.svg");
+                tip: "Balik horizontal";
+                clicked => {
+                    root.restyle("flip", 0, #000000);
+                }
+            }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/arrow-up-down.svg");
+                tip: "Balik vertikal";
+                clicked => {
+                    root.restyle("flip", 1, #000000);
+                }
+            }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/trash-2.svg");
+                tip: "Hapus";
+                clicked => {
+                    root.restyle("delete", 0, #000000);
+                }
+            }
         }
         if root.info.selected && root.info.editable: Rectangle {
             height: 26px;

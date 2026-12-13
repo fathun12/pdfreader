@@ -107,13 +107,14 @@ pub(crate) struct Edit {
     pub sources: Vec<SourceOp>,
     pub new: Option<Placed>,
     pub tweak: Option<Tweak>,
+    pub image: Option<crate::image::ImageOp>,
 }
 
 fn unsupported(message: &str) -> Error {
     Error::Unsupported(message.into())
 }
 
-fn fresh_state() -> TextState {
+pub(crate) fn fresh_state() -> TextState {
     TextState {
         font: Vec::new(),
         size: 0.0,
@@ -201,8 +202,13 @@ pub(crate) fn page_changes(
         if original.position(new.id).is_some() {
             continue;
         }
-        let ObjectKind::Text(text) = &new.kind else {
-            return Err(unsupported("hanya teks yang bisa ditambahkan"));
+        let text = match &new.kind {
+            ObjectKind::Text(text) => text,
+            ObjectKind::Image(image) => {
+                edits.push(crate::image::added(page, new, image)?);
+                continue;
+            }
+            _ => return Err(unsupported("hanya teks dan gambar yang bisa ditambahkan")),
         };
         if text.content.trim().is_empty() && force != Some(new.id) {
             continue;
@@ -251,12 +257,16 @@ fn added(page: ObjectId, new: &PageObject, text: &TextBlock) -> Result<Edit, Err
             own: false,
         }),
         tweak: None,
+        image: None,
     })
 }
 
 fn edit(page: ObjectId, old: &PageObject, new: Option<&PageObject>) -> Result<Edit, Error> {
+    if let ObjectKind::Image(image) = &old.kind {
+        return crate::image::edit(page, old, image, new);
+    }
     let ObjectKind::Text(before) = &old.kind else {
-        return Err(unsupported("hanya teks yang bisa diubah di bagian ini"));
+        return Err(unsupported("hanya teks dan gambar yang bisa diubah"));
     };
     let form = old
         .source
@@ -276,6 +286,7 @@ fn edit(page: ObjectId, old: &PageObject, new: Option<&PageObject>) -> Result<Ed
         sources: old.source.clone(),
         new: None,
         tweak: None,
+        image: None,
     };
     let Some(new) = new else {
         return Ok(out);

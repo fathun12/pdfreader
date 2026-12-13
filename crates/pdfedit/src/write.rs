@@ -2,17 +2,20 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use lopdf::content::Operation;
-use lopdf::Document;
+use lopdf::{Document, Object, ObjectId};
 
 use crate::bridge::PageSink;
 use crate::diff::Edit;
 use crate::emit::{ops, rules, Place};
 use crate::error::Error;
 use crate::history::Pages;
+use crate::image::{embed, matrix_op, ImageOp};
 use crate::layout::{rise, Line};
 use crate::mark::script_rise;
 use crate::pack::Packs;
-use crate::patch::{add_fonts, operations, references, rewrite, store, Rewrite, Target};
+use crate::patch::{
+    add_fonts, add_xobjects, operations, references, rewrite, store, Rewrite, Target,
+};
 use crate::read::PdfFile;
 
 #[derive(Default)]
@@ -21,10 +24,52 @@ struct Group {
     /// Kotak baru, ditaruh di akhir halaman.
     appended: Vec<Operation>,
     adds_text: bool,
+    xobjects: Vec<(Vec<u8>, ObjectId)>,
 }
 
 fn bare(name: &str) -> Operation {
     Operation::new(name, Vec::new())
+}
+
+fn image_edit(
+    doc: &mut Document,
+    groups: &mut BTreeMap<Target, Group>,
+    edit: &Edit,
+    op: &ImageOp,
+) -> Result<(), Error> {
+    let group = groups.entry(edit.target).or_default();
+    let indexes = edit.sources.iter().map(|s| s.index);
+    match op {
+        ImageOp::Remove => group.rewrites.push(Rewrite {
+            sources: indexes.collect(),
+            insert: Vec::new(),
+            around: Vec::new(),
+            resized: false,
+            strip: Vec::new(),
+        }),
+        ImageOp::Place(matrix) => {
+            let before = vec![bare("q"), matrix_op(*matrix)];
+            let around = indexes
+                .map(|i| (i, before.clone(), vec![bare("Q")]))
+                .collect();
+            group.rewrites.push(Rewrite {
+                sources: Vec::new(),
+                insert: Vec::new(),
+                around,
+                resized: false,
+                strip: Vec::new(),
+            });
+        }
+        ImageOp::Add(matrix, data) => {
+            let id = embed(doc, data)?;
+            let name = format!("PRIm{}", id.0).into_bytes();
+            let draw = Operation::new("Do", vec![Object::Name(name.clone())]);
+            let ops = [bare("q"), matrix_op(*matrix), draw, bare("Q")];
+            group.appended.extend(ops);
+            group.xobjects.push((name, id));
+        }
+    }
+    Ok(())
 }
 
 impl PdfFile {
@@ -46,6 +91,10 @@ impl PdfFile {
         let fonts = packs.embed(doc)?;
         let mut groups: BTreeMap<Target, Group> = BTreeMap::new();
         for (edit, lines) in edits.iter().zip(&laid) {
+            if let Some(op) = &edit.image {
+                image_edit(doc, &mut groups, edit, op)?;
+                continue;
+            }
             let mut insert = Vec::new();
             let mut drawn = Vec::new();
             if let (Some(p), Some(lines)) = (&edit.new, lines) {
@@ -129,6 +178,9 @@ impl PdfFile {
             store(doc, target, new)?;
             if group.adds_text {
                 add_fonts(doc, target, &fonts)?;
+            }
+            if !group.xobjects.is_empty() {
+                add_xobjects(doc, target, &group.xobjects)?;
             }
         }
         Ok(laid)

@@ -76,10 +76,12 @@ impl PageSource for PdfFile {
         };
         let content = doc.get_page_content(id);
         walker.walk(&content, resources, Graphics::new(), None, 0)?;
+        let mut objects = blocks::build(walker.runs);
+        crate::image::append(doc, id, &mut objects)?;
         Ok(PdfPageModel {
             page_index: index,
             frame: Frame::new(crop, rotate),
-            objects: blocks::build(walker.runs),
+            objects,
         })
     }
 }

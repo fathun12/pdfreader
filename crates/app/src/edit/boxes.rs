@@ -2,6 +2,17 @@ use pdfedit::{Id, ObjectKind, PageObject, PdfPageModel, RectPt, TextBlock, PX_PE
 
 use crate::app::EditBox;
 
+const HANDLES: [(f32, f32); 8] = [
+    (0.0, 0.0),
+    (0.5, 0.0),
+    (1.0, 0.0),
+    (0.0, 0.5),
+    (1.0, 0.5),
+    (0.0, 1.0),
+    (0.5, 1.0),
+    (1.0, 1.0),
+];
+
 pub(super) fn texts(model: &PdfPageModel) -> impl Iterator<Item = (&PageObject, &TextBlock)> {
     model.objects.iter().filter_map(|o| match &o.kind {
         ObjectKind::Text(text) => Some((o, text)),
@@ -11,6 +22,10 @@ pub(super) fn texts(model: &PdfPageModel) -> impl Iterator<Item = (&PageObject, 
 
 pub(super) fn find(model: &PdfPageModel, id: Id) -> Option<&TextBlock> {
     texts(model).find(|(o, _)| o.id == id).map(|(_, t)| t)
+}
+
+fn object(model: &PdfPageModel, id: Id) -> Option<&PageObject> {
+    model.objects.iter().find(|o| o.id == id)
 }
 
 /// Kotak hasil tata letak bila teksnya sudah ditulis ulang.
@@ -81,6 +96,7 @@ pub(super) enum Side {
     Left,
     Right,
     Turn,
+    Handle(u8),
 }
 
 fn pivot(r: RectPt) -> [f32; 2] {
@@ -103,14 +119,18 @@ pub(super) fn within(
     id: Id,
     point: [f32; 2],
 ) -> [f32; 2] {
-    texts(model)
-        .find(|(o, _)| o.id == id)
-        .map_or(point, |(o, _)| {
-            local(point, rect_of(o, moved), o.rotation_deg)
-        })
+    object(model, id).map_or(point, |o| local(point, rect_of(o, moved), o.rotation_deg))
 }
 
-/// Sudut baru, lalu geseran yang menjaga titik tengah kotak tetap di tempat.
+/// Sudut baru dan geseran yang menjaga titik tengah kotak tetap di tempat.
+fn spun(o: &PageObject, r: RectPt, deg: f32) -> (f32, f32, f32) {
+    let at = pivot(r);
+    let middle = [r.x + r.w / 2.0, r.y + r.h / 2.0];
+    let center = rotate_about(at, o.rotation_deg, middle);
+    let now = rotate_about(at, deg, middle);
+    (deg, center[0] - now[0], center[1] - now[1])
+}
+
 pub(super) fn turned(
     model: &PdfPageModel,
     moved: &[(Id, RectPt)],
@@ -118,11 +138,10 @@ pub(super) fn turned(
     to: [f32; 2],
     snap: bool,
 ) -> Option<(f32, f32, f32)> {
-    let (o, _) = texts(model).find(|(o, _)| o.id == id)?;
+    let o = object(model, id)?;
     let r = rect_of(o, moved);
-    let at = pivot(r);
     let middle = [r.x + r.w / 2.0, r.y + r.h / 2.0];
-    let center = rotate_about(at, o.rotation_deg, middle);
+    let center = rotate_about(pivot(r), o.rotation_deg, middle);
     let mut deg = (to[1] - center[1]).atan2(to[0] - center[0]).to_degrees() - 90.0;
     if snap {
         deg = (deg / 15.0).round() * 15.0;
@@ -131,8 +150,19 @@ pub(super) fn turned(
     if (deg - o.rotation_deg).abs() < 0.5 {
         return None;
     }
-    let now = rotate_about(at, deg, middle);
-    Some((deg, center[0] - now[0], center[1] - now[1]))
+    Some(spun(o, r, deg))
+}
+
+/// Putar `by` derajat dari sudut sekarang.
+pub(super) fn quarter(
+    model: &PdfPageModel,
+    moved: &[(Id, RectPt)],
+    id: Id,
+    by: f32,
+) -> Option<(f32, f32, f32)> {
+    let o = object(model, id)?;
+    let deg = (o.rotation_deg + by + 180.0).rem_euclid(360.0) - 180.0;
+    Some(spun(o, rect_of(o, moved), deg))
 }
 
 pub(super) fn on_handle(
@@ -141,13 +171,20 @@ pub(super) fn on_handle(
     id: Id,
     point: [f32; 2],
 ) -> Option<Side> {
-    let (o, _) = texts(model).find(|(o, _)| o.id == id)?;
+    let o = object(model, id)?;
     let r = rect_of(o, moved);
     let [x, y] = local(point, r, o.rotation_deg);
     let gap = model.height_pt() * TURN_GAP;
     let on_turn = (x - r.x - r.w / 2.0).abs() <= 5.0 && (y - r.y - r.h - gap).abs() <= 5.0;
     if on_turn && model.frame.rotate() == 0 {
         return Some(Side::Turn);
+    }
+    if matches!(o.kind, ObjectKind::Image(_)) {
+        let near = |(fx, fy): &(f32, f32)| {
+            (x - (r.x + fx * r.w)).abs() <= 5.0 && (y - (r.y + (1.0 - fy) * r.h)).abs() <= 5.0
+        };
+        let at = HANDLES.iter().position(near)?;
+        return u8::try_from(at).ok().map(Side::Handle);
     }
     if o.rotation_deg != 0.0 || (y - r.y - r.h / 2.0).abs() > 4.0 {
         return None;
@@ -161,8 +198,76 @@ pub(super) fn on_handle(
     }
 }
 
+fn stretch(r: RectPt, (fx, fy): (f32, f32), [dx, dy]: [f32; 2], keep: bool) -> RectPt {
+    const MIN: f32 = 4.0;
+    let (mut x, mut y, mut w, mut h) = (r.x, r.y, r.w, r.h);
+    if fx == 0.0 {
+        let d = dx.min(r.w - MIN);
+        x += d;
+        w -= d;
+    } else if fx == 1.0 {
+        w = (r.w + dx).max(MIN);
+    }
+    if fy == 0.0 {
+        h = (r.h + dy).max(MIN);
+    } else if fy == 1.0 {
+        let d = dy.min(r.h - MIN);
+        y += d;
+        h -= d;
+    }
+    if keep {
+        let (sw, sh) = (w / r.w, h / r.h);
+        let s = if (sw - 1.0).abs() > (sh - 1.0).abs() {
+            sw
+        } else {
+            sh
+        };
+        let (nw, nh) = (r.w * s, r.h * s);
+        x = if fx == 0.0 { r.x + r.w - nw } else { r.x };
+        y = if fy == 1.0 { r.y + r.h - nh } else { r.y };
+        (w, h) = (nw, nh);
+    }
+    RectPt { x, y, w, h }
+}
+
+fn spot(r: RectPt, (ax, ay): (f32, f32), deg: f32) -> [f32; 2] {
+    rotate_about(pivot(r), deg, [r.x + ax * r.w, r.y + (1.0 - ay) * r.h])
+}
+
+/// Ubah ukuran lewat pegangan `handle`; sisi seberangnya tetap di tempat walau kotak terputar.
+pub(super) fn resized(r: RectPt, deg: f32, handle: u8, delta: [f32; 2], keep: bool) -> RectPt {
+    let Some(&(fx, fy)) = HANDLES.get(usize::from(handle)) else {
+        return r;
+    };
+    let local_delta = rotate_about([0.0, 0.0], -deg, delta);
+    let corner = fx != 0.5 && fy != 0.5;
+    let next = stretch(r, (fx, fy), local_delta, keep && corner);
+    let anchor = (1.0 - fx, 1.0 - fy);
+    let (before, after) = (spot(r, anchor, deg), spot(next, anchor, deg));
+    next.moved(before[0] - after[0], before[1] - after[1])
+}
+
 fn contains(r: RectPt, [x, y]: [f32; 2], grow: f32) -> bool {
     x >= r.x - grow && x <= r.x + r.w + grow && y >= r.y - grow && y <= r.y + r.h + grow
+}
+
+/// Gambar paling depan di titik itu.
+pub(super) fn image_at(
+    model: &PdfPageModel,
+    moved: &[(Id, RectPt)],
+    point: [f32; 2],
+) -> Option<Id> {
+    let hit = |o: &&PageObject| {
+        let r = rect_of(o, moved);
+        contains(r, local(point, r, o.rotation_deg), 0.0)
+    };
+    model
+        .objects
+        .iter()
+        .rev()
+        .filter(|o| matches!(o.kind, ObjectKind::Image(_)))
+        .find(hit)
+        .map(|o| o.id)
 }
 
 /// Kotak terkecil di titik itu; `true` bila di dalam huruf, `false` bila di garisnya.

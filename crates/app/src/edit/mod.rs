@@ -2,6 +2,7 @@ mod boxes;
 mod draft;
 mod input;
 mod keys;
+mod picture;
 mod reader;
 mod replies;
 mod spell;

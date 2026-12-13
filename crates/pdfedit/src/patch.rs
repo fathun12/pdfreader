@@ -176,6 +176,23 @@ pub(crate) fn add_fonts(
     target: Target,
     fonts: &[(Vec<u8>, ObjectId)],
 ) -> Result<(), Error> {
+    add_resources(doc, target, "Font", fonts)
+}
+
+pub(crate) fn add_xobjects(
+    doc: &mut Document,
+    target: Target,
+    items: &[(Vec<u8>, ObjectId)],
+) -> Result<(), Error> {
+    add_resources(doc, target, "XObject", items)
+}
+
+fn add_resources(
+    doc: &mut Document,
+    target: Target,
+    kind: &str,
+    fonts: &[(Vec<u8>, ObjectId)],
+) -> Result<(), Error> {
     let (Target::Page(owner) | Target::Form(owner)) = target;
     let found = match target {
         Target::Page(id) => Some(
@@ -192,13 +209,13 @@ pub(crate) fn add_fonts(
             .cloned(),
     };
     let mut resources = found.ok_or_else(|| unsupported("form tanpa Resources sendiri"))?;
-    let mut set = dict_at(doc, &resources, b"Font")
+    let mut set = dict_at(doc, &resources, kind.as_bytes())
         .cloned()
         .unwrap_or_default();
     for (name, id) in fonts {
         set.set(name.clone(), *id);
     }
-    resources.set("Font", set);
+    resources.set(kind, set);
     match doc.get_object_mut(owner).map_err(pdf)? {
         Object::Stream(s) => {
             s.dict.set("Resources", resources);
