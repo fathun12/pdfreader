@@ -641,7 +641,6 @@ export component MainWindow inherits Window {
                 visible: !root.covered;
                 width: options.preferred-width;
                 height: 44px;
-                dy: 0px;
                 open: (root.tool == "highlight" || root.tool == "marker" || root.tool == "underline" || root.tool == "draw") && root.has-doc && root.options-open && tools.open;
 
                 Popover {
@@ -698,7 +697,6 @@ export component MainWindow inherits Window {
                 width: root.swatches.length * 24px + (root.swatches.length - 1) * 8px + 20px;
                 visible: !root.covered;
                 height: 44px;
-                dy: 0px;
                 open: (root.tool == "highlight" || root.tool == "marker" || root.tool == "underline" || root.tool == "note") && root.has-doc && root.options-open && tools.open;
 
                 Popover {
@@ -728,7 +726,6 @@ export component MainWindow inherits Window {
                 width: root.ink-swatches.length * 24px + (root.ink-swatches.length - 1) * 8px + 20px;
                 visible: !root.covered;
                 height: 76px;
-                dy: 0px;
                 open: root.tool == "draw" && root.has-doc && root.options-open && tools.open;
 
                 Popover {
@@ -776,7 +773,6 @@ export component MainWindow inherits Window {
                 width: fill-opts.preferred-width;
                 height: fill-opts.preferred-height;
                 visible: !root.covered;
-                dy: 0px;
                 open: root.tool == "fill" && root.has-doc && root.options-open && fillbar.open;
 
                 Popover {
@@ -840,7 +836,6 @@ export component MainWindow inherits Window {
                 width: sign-opts.preferred-width;
                 height: 64px;
                 visible: !root.covered;
-                dy: 0px;
                 open: root.tool == "sign" && root.has-doc && root.options-open && fillbar.open;
 
                 Popover {
