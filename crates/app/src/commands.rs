@@ -1,5 +1,5 @@
 use crate::app::{apply, MainWindow, PaletteRow};
-use crate::controllers::{compress, conversion, searchable, tabs};
+use crate::controllers::{compress, conversion, print, searchable, tabs};
 use crate::state::{self, State};
 use convert::Format;
 
@@ -20,6 +20,7 @@ pub enum Command {
     Compress,
     Searchable,
     Convert(Format),
+    Print,
     Theme,
 }
 
@@ -61,6 +62,7 @@ const ALL: &[Entry] = &[
     entry("outline", "Panel daftar isi", "", Command::Panel("outline")),
     entry("comments", "Panel komentar", "", Command::Panel("comments")),
     entry("settings", "Pengaturan", "", Command::Panel("settings")),
+    entry("print", "Cetak", "Ctrl+P", Command::Print),
     entry("theme", "Ganti tema terang atau gelap", "", Command::Theme),
     entry("tool-select", "Alat: Pilih", "", Command::Tool("select")),
     entry("tool-zoom", "Alat: Zoom", "", Command::Tool("zoom")),
@@ -174,6 +176,7 @@ pub fn run(window: &MainWindow, command: Command) {
         Command::Compress => compress::start(window),
         Command::Searchable => searchable::start(window),
         Command::Convert(format) => conversion::start(window, format),
+        Command::Print => print::start(window),
         Command::Theme => window.invoke_toggle_theme(),
     }
     // Mode layar penuh dan kolom cari mengatur fokusnya sendiri.

@@ -33,6 +33,19 @@ enum Command {
         page: i32,
         reply: Sender<Option<PageText>>,
     },
+    PrintOpen {
+        path: PathBuf,
+        reply: Sender<Option<i32>>,
+    },
+    PrintPage {
+        page: i32,
+        width: u32,
+        height: u32,
+        reply: Sender<Option<PageBitmap>>,
+    },
+    PrintClose {
+        reply: Sender<()>,
+    },
 }
 
 pub enum Event {
@@ -171,6 +184,41 @@ impl Worker {
     }
 }
 
+impl Worker {
+    /// Membuka salinan untuk dicetak dan mengembalikan jumlah halamannya (memblokir).
+    /// None bila salinan gagal dibuka.
+    pub fn print_open(&self, path: &Path) -> Option<i32> {
+        let (reply, answer) = channel();
+        let command = Command::PrintOpen {
+            path: path.to_path_buf(),
+            reply,
+        };
+        self.tx.send(command).ok()?;
+        answer.recv().ok()?
+    }
+
+    /// Satu halaman (dari 0) yang muat di kotak `width` x `height` piksel (memblokir).
+    pub fn print_page(&self, page: i32, width: u32, height: u32) -> Option<PageBitmap> {
+        let (reply, answer) = channel();
+        let command = Command::PrintPage {
+            page,
+            width,
+            height,
+            reply,
+        };
+        self.tx.send(command).ok()?;
+        answer.recv().ok()?
+    }
+
+    /// Menutup salinan cetak dan menunggu sampai filenya terlepas (memblokir).
+    pub fn print_close(&self) {
+        let (reply, answer) = channel();
+        if self.tx.send(Command::PrintClose { reply }).is_ok() {
+            let _ = answer.recv();
+        }
+    }
+}
+
 // Perintah selalu didahulukan. Saat antrean perintah kosong, dikerjakan satu
 // langkah: render, lalu cek halaman scan, lalu cari.
 fn run(rx: &Receiver<Command>, emit: &dyn Fn(Event)) {
@@ -181,6 +229,7 @@ fn run(rx: &Receiver<Command>, emit: &dyn Fn(Event)) {
     let mut scan: Option<TextScan> = None;
     let mut job: Option<Job> = None;
     let mut loaded: Option<PathBuf> = None;
+    let mut printing: Option<Document> = None;
     loop {
         let busy = !queue.is_empty() || (doc.is_some() && (scan.is_some() || job.is_some()));
         let command = match next_command(rx, busy) {
@@ -241,6 +290,25 @@ fn run(rx: &Receiver<Command>, emit: &dyn Fn(Event)) {
                     .filter(|_| loaded.as_ref() == Some(&path))
                     .and_then(|d| d.page_text(page).ok());
                 let _ = reply.send(text);
+            }
+            Command::PrintOpen { path, reply } => {
+                printing = engine.as_ref().ok().and_then(|e| e.open(&path).ok());
+                let _ = reply.send(printing.as_ref().map(Document::page_count));
+            }
+            Command::PrintPage {
+                page,
+                width,
+                height,
+                reply,
+            } => {
+                let shot = printing
+                    .as_ref()
+                    .and_then(|d| d.render_fit(page, width, height).ok());
+                let _ = reply.send(shot);
+            }
+            Command::PrintClose { reply } => {
+                printing = None;
+                let _ = reply.send(());
             }
             Command::Text(page) => {
                 if let Some(text) = doc.as_ref().and_then(|d| d.page_text(page).ok()) {

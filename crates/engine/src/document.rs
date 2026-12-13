@@ -6,7 +6,7 @@ use pdfium_render::prelude::{
 
 use crate::error::Error;
 use crate::outline::{self, OutlineEntry};
-use crate::render::{render_page, render_strip, PageBitmap};
+use crate::render::{render_page, render_print, render_strip, turn_clockwise, PageBitmap};
 use crate::search::{self, Hit};
 use crate::text::{self, PageText};
 
@@ -88,6 +88,25 @@ impl Document {
         let points = page.width().value;
         hide_managed(&mut page);
         Ok((render_page(&page, width)?, points))
+    }
+
+    /// Halaman untuk kertas: muat di kotak `box_w` x `box_h` piksel, diputar 90 derajat bila
+    /// itu membuatnya lebih besar. Tidak menyembunyikan anotasi: dipakai pada salinan cetak.
+    pub fn render_fit(&self, index: i32, box_w: u32, box_h: u32) -> Result<PageBitmap, Error> {
+        let page = self.inner.pages().get(index)?;
+        let (w, h) = (page.width().value.max(1.0), page.height().value.max(1.0));
+        let (bw, bh) = (box_w as f32, box_h as f32);
+        let straight = (bw / w).min(bh / h);
+        let turned = (bw / h).min(bh / w);
+        let turn = turned > straight * 1.01;
+        let scale = if turn { turned } else { straight };
+        let width = (w * scale).round().max(1.0) as u32;
+        let bitmap = render_print(&page, width)?;
+        Ok(if turn {
+            turn_clockwise(&bitmap)
+        } else {
+            bitmap
+        })
     }
 
     /// Halaman tanpa lapisan teks, yaitu hasil scan.

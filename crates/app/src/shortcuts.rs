@@ -1,7 +1,7 @@
 use slint::ComponentHandle;
 
 use crate::app::{apply, MainWindow};
-use crate::controllers::tabs;
+use crate::controllers::{print, tabs};
 use crate::state::{self, State};
 
 /// Pintasan Ctrl yang berlaku di seluruh jendela.
@@ -17,6 +17,7 @@ pub fn wire(window: &MainWindow) {
             ("s", false) => window.invoke_save(),
             ("s", true) => window.invoke_save_as(),
             ("o", false) => window.invoke_open_file(),
+            ("p", false) => print::start(&window),
             ("f", false) => window.set_panel("search".into()),
             ("k", false) => window.set_palette_open(true),
             ("w", false) => tabs::close(&window, state::with(|s| s.active_tab())),

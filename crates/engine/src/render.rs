@@ -78,3 +78,34 @@ pub(crate) fn render_strip(
     page.render_into_bitmap_with_config(&mut bitmap, &config)?;
     Ok(finish(&bitmap))
 }
+
+/// Untuk kertas: tanpa teks LCD (tepi berwarna di cetakan). Anotasi tergambar dari
+/// appearance stream di salinan cetak.
+pub(crate) fn render_print(page: &PdfPage, width: u32) -> Result<PageBitmap, Error> {
+    let config = PdfRenderConfig::new()
+        .render_annotations(true)
+        .set_text_smoothing(true)
+        .set_image_smoothing(true)
+        .set_path_smoothing(true)
+        .set_target_width(width as i32);
+    let bitmap = page.render_with_config(&config)?;
+    Ok(finish(&bitmap))
+}
+
+/// Putar 90 derajat searah jarum jam.
+pub(crate) fn turn_clockwise(src: &PageBitmap) -> PageBitmap {
+    let (w, h) = (src.width as usize, src.height as usize);
+    let mut rgba = vec![0u8; src.rgba.len()];
+    for y in 0..h {
+        for x in 0..w {
+            let from = (y * w + x) * 4;
+            let to = (x * h + (h - 1 - y)) * 4;
+            rgba[to..to + 4].copy_from_slice(&src.rgba[from..from + 4]);
+        }
+    }
+    PageBitmap {
+        width: src.height,
+        height: src.width,
+        rgba,
+    }
+}

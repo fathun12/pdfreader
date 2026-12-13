@@ -43,6 +43,7 @@ export component MainWindow inherits Window {
     callback open-file();
     callback save();
     callback save-as();
+    callback print();
     in property <bool> doc-dirty;
     callback shortcut(string, bool) -> bool;
     in-out property <string> tool: "select";
@@ -409,6 +410,9 @@ export component MainWindow inherits Window {
             }
             save-as => {
                 root.save-as();
+            }
+            print => {
+                root.print();
             }
             search => {
                 root.panel = "search";

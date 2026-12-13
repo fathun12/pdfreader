@@ -7,6 +7,7 @@ export component TopBar inherits Rectangle {
     callback open-file();
     callback save();
     callback save-as();
+    callback print();
     callback search();
     callback organize();
     callback merge();
@@ -131,7 +132,14 @@ export component TopBar inherits Rectangle {
             }
         }
         IconButton { compact: true; icon: Icons.share; tip: "Bagikan"; }
-        IconButton { compact: true; icon: Icons.print; tip: "Cetak"; }
+        IconButton {
+            compact: true;
+            icon: Icons.print;
+            tip: "Cetak";
+            clicked => {
+                root.print();
+            }
+        }
         IconButton {
             compact: true;
             icon: Icons.sliders;

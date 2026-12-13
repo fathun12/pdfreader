@@ -29,6 +29,21 @@ impl State {
         self.path.clone()
     }
 
+    /// Bahan cetak: file, anotasi yang belum tersimpan, dan worker pdfium. None bila tidak
+    /// ada dokumen atau simpan sedang berjalan.
+    pub fn print_job(&mut self) -> (Update, Option<(PathBuf, annot::Plan, engine::Worker)>) {
+        self.close_editor(true);
+        let job = if self.saving {
+            None
+        } else {
+            self.path
+                .clone()
+                .zip(self.worker.clone())
+                .map(|(path, worker)| (path, self.store.plan(), worker))
+        };
+        (self.steady(), job)
+    }
+
     pub fn suggested_name(&self) -> String {
         self.path
             .as_ref()
