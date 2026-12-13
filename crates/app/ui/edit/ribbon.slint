@@ -110,6 +110,32 @@ export component EditRibbon inherits Rectangle {
                 DecorState.open(3);
             }
         }
+        IconButton {
+            compact: true;
+            icon: @image-url("../../../../assets/icons/obj-crop.svg");
+            tip: "Crop halaman";
+            active: DecorState.kind == 4;
+            clicked => {
+                DecorState.open(4);
+            }
+        }
+        IconButton {
+            compact: true;
+            icon: Icons.search;
+            tip: "Cari dan ganti";
+            active: DecorState.kind == 5;
+            clicked => {
+                DecorState.open(5);
+            }
+        }
+        IconButton {
+            compact: true;
+            icon: Icons.organize;
+            tip: "Atur halaman";
+            clicked => {
+                DecorState.organize();
+            }
+        }
         Rectangle {
             horizontal-stretch: 1;
         }

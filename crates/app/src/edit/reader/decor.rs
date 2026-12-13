@@ -35,12 +35,21 @@ impl Doc {
         self.history.decor() != self.file.decor()
     }
 
-    pub(super) fn form(&self, kind: u8) -> Form {
-        let (layer, pages) = current(self.history.decor(), kind);
-        Form {
-            layer,
-            range: range_text(&pages, self.file.page_count()),
+    pub(super) fn form(&self, kind: u8, page: usize) -> Form {
+        let (mut layer, pages) = current(self.history.decor(), kind);
+        let mut range = range_text(&pages, self.file.page_count());
+        if kind == 4 {
+            let pending = self.history.decor().get(&page).and_then(|d| d.crop);
+            let saved = || {
+                let original = self.originals.get(&page)?;
+                self.file.margins(page, original.frame).ok()
+            };
+            layer = Layer::Crop(pending.or_else(saved));
+            if pages.is_empty() {
+                range = (page + 1).to_string();
+            }
         }
+        Form { layer, range }
     }
 
     pub(super) fn decorate(
@@ -67,6 +76,14 @@ impl Doc {
         };
         if !layer.is_none() {
             if let Err(e) = self.file.check_layer(&layer) {
+                return self.shown(page, active, width, false, Some(e.to_string()));
+            }
+        }
+        if let Layer::Crop(Some(margins)) = &layer {
+            let failed = pages
+                .iter()
+                .find_map(|&i| self.file.crop_frame(i, *margins).err());
+            if let Some(e) = failed {
                 return self.shown(page, active, width, false, Some(e.to_string()));
             }
         }

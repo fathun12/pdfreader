@@ -61,22 +61,29 @@ fn load(path: &Path) -> Result<Document, Error> {
     Ok(doc)
 }
 
-pub(crate) fn frame_of(doc: &Document, id: ObjectId) -> Frame {
-    let rect = |name: &[u8]| -> Option<[f32; 4]> {
-        let array = inherited(doc, id, name)?.as_array().ok()?;
-        let values: Vec<f32> = array
-            .iter()
-            .filter_map(|o| resolve(doc, o).and_then(number))
-            .collect();
-        values.try_into().ok()
-    };
-    let crop = rect(b"CropBox")
-        .or_else(|| rect(b"MediaBox"))
-        .unwrap_or([0.0, 0.0, 612.0, 792.0]);
+fn box_of(doc: &Document, id: ObjectId, name: &[u8]) -> Option<[f32; 4]> {
+    let array = inherited(doc, id, name)?.as_array().ok()?;
+    let values: Vec<f32> = array
+        .iter()
+        .filter_map(|o| resolve(doc, o).and_then(number))
+        .collect();
+    values.try_into().ok()
+}
+
+fn framed(doc: &Document, id: ObjectId, area: Option<[f32; 4]>) -> Frame {
     let rotate = inherited(doc, id, b"Rotate")
         .and_then(|o| o.as_i64().ok())
         .unwrap_or(0);
-    Frame::new(crop, rotate)
+    Frame::new(area.unwrap_or([0.0, 0.0, 612.0, 792.0]), rotate)
+}
+
+pub(crate) fn frame_of(doc: &Document, id: ObjectId) -> Frame {
+    let area = box_of(doc, id, b"CropBox").or_else(|| box_of(doc, id, b"MediaBox"));
+    framed(doc, id, area)
+}
+
+pub(crate) fn full_frame(doc: &Document, id: ObjectId) -> Frame {
+    framed(doc, id, box_of(doc, id, b"MediaBox"))
 }
 
 impl PageSource for PdfFile {

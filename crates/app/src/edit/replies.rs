@@ -3,7 +3,7 @@ use pdfedit::Id;
 use slint::{Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
 
 use super::reader::{Drawn, Reply, Request};
-use super::{boxes, close, panel, pixel_width, poll, send, show, track, view, with};
+use super::{boxes, close, panel, pixel_width, poll, search, send, show, track, view, with};
 use crate::app::MainWindow;
 use crate::controllers::dialog::toast::{self, Kind};
 
@@ -57,9 +57,10 @@ pub(super) fn received(window: &MainWindow, reply: Reply) {
                 active: None,
                 width: pixel_width(window),
             });
-            view::paint(window);
+            search::select(window);
         }
         Reply::Drawn(drawn) => drawn_page(window, drawn),
+        Reply::Found(hit) => search::found(window, hit),
         Reply::Decor(form) => panel::fill(window, *form),
         Reply::Elsewhere(page) => show(window, page, false),
         Reply::Rejected {
@@ -121,6 +122,8 @@ fn drawn_page(window: &MainWindow, drawn: Drawn) {
         s.shot = drawn.shot.as_ref().map(image);
         s.moved = drawn.boxes;
         s.spelling = drawn.spelling;
+        s.grow = drawn.grow;
+        s.base = drawn.margins;
         let page = s.page;
         s.typed.retain(|(p, _), _| *p != page);
         for (id, content) in &drawn.texts {

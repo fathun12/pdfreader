@@ -112,7 +112,14 @@ pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
     if state::with(|s| s.locked()) {
         return;
     }
-    window.global::<crate::app::DecorState>().set_kind(0);
+    let panel = window.global::<crate::app::DecorState>();
+    if panel.get_kind() == 4 {
+        if x >= 0.0 {
+            with(|s| s.start = Some(([x, y], [x, y])));
+        }
+        return;
+    }
+    panel.set_kind(0);
     if with(|s| s.linking) == Some(true) {
         link_press(window, x, y);
         return;
@@ -349,7 +356,9 @@ pub(super) fn drag(window: &MainWindow, x: f32, y: f32) {
 
 fn release(window: &MainWindow, straight: bool) {
     if let Some((from, to)) = with(|s| s.start.take()).flatten() {
-        if with(|s| s.linking) == Some(true) {
+        if window.global::<crate::app::DecorState>().get_kind() == 4 {
+            super::panel::dragged(window, from, to);
+        } else if with(|s| s.linking) == Some(true) {
             add_link(window, from, to);
         } else {
             insert(window, from, to);

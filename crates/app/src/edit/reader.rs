@@ -15,6 +15,8 @@ use pdfedit::{
 
 mod decor;
 pub(super) use decor::Form;
+mod find;
+pub(super) use find::{Hit, Query};
 
 use super::decor_draft::{self, PageLook};
 
@@ -134,6 +136,18 @@ pub(super) enum Request {
     },
     DecorRead {
         kind: u8,
+        page: usize,
+    },
+    Find {
+        page: usize,
+        after: Option<Hit>,
+        query: Query,
+    },
+    Substitute {
+        page: usize,
+        only: Option<Hit>,
+        query: Query,
+        width: u32,
     },
     Decorate {
         page: usize,
@@ -174,6 +188,8 @@ pub(super) struct Drawn {
     pub texts: Vec<(Id, String)>,
     pub spelling: Vec<Flag>,
     pub model: PdfPageModel,
+    pub grow: [f32; 2],
+    pub margins: [f32; 4],
     pub changed: bool,
     pub stepped: bool,
     pub notice: Option<String>,
@@ -199,6 +215,7 @@ pub(super) enum Reply {
         message: String,
     },
     Decor(Box<Form>),
+    Found(Option<Hit>),
     Broken(String),
 }
 
@@ -286,7 +303,16 @@ fn handle(slot: &mut Option<Doc>, request: Request) -> Option<Reply> {
             decor,
             width,
         } => Some(slot.as_mut()?.restore(page, texts, decor, width)),
-        Request::DecorRead { kind } => Some(Reply::Decor(Box::new(slot.as_ref()?.form(kind)))),
+        Request::DecorRead { kind, page } => {
+            Some(Reply::Decor(Box::new(slot.as_ref()?.form(kind, page))))
+        }
+        Request::Find { page, after, query } => Some(slot.as_ref()?.find(page, after, &query)),
+        Request::Substitute {
+            page,
+            only,
+            query,
+            width,
+        } => Some(slot.as_mut()?.substitute(page, only, &query, width)),
         Request::Decorate {
             page,
             layer,
@@ -570,6 +596,15 @@ impl Doc {
                 .iter()
                 .any(|(i, model)| self.originals.get(i).is_none_or(|o| differs(o, model)));
         let layered = self.history.decor().get(&page) != self.file.decor().get(&page);
+        let mut model = edited.clone();
+        let margins = match self.history.decor().get(&page).and_then(|d| d.crop) {
+            Some(margins) => {
+                model.frame = self.file.crop_frame(page, margins)?;
+                margins
+            }
+            None => self.file.margins(page, original.frame)?,
+        };
+        let (old, new) = (original.frame.view_size(), model.frame.view_size());
         let mut drawn = Drawn {
             page,
             active,
@@ -578,7 +613,9 @@ impl Doc {
             carets: Vec::new(),
             texts: contents(edited),
             spelling: Vec::new(),
-            model: edited.clone(),
+            model,
+            grow: [new.0 / old.0, new.1 / old.1],
+            margins,
             changed,
             stepped: false,
             notice: None,

@@ -4,6 +4,7 @@ use lopdf::content::{Content, Operation};
 use lopdf::{dictionary, Dictionary, Document, Object, ObjectId, Stream, StringFormat};
 
 use crate::coords::{Frame, PX_PER_PT};
+use crate::crop::set_crop;
 use crate::emit::rgb;
 use crate::error::{pdf, Error};
 use crate::fonts::InstalledFonts;
@@ -44,6 +45,16 @@ pub struct PageDecor {
     pub footer: Option<Band>,
     pub watermark: Option<Watermark>,
     pub background: Option<ColorRgba>,
+    pub crop: Option<[f32; 4]>,
+}
+
+impl PageDecor {
+    fn dressed(&self) -> bool {
+        self.header.is_some()
+            || self.footer.is_some()
+            || self.watermark.is_some()
+            || self.background.is_some()
+    }
 }
 
 pub type DecorMap = BTreeMap<usize, PageDecor>;
@@ -53,13 +64,17 @@ pub enum Layer {
     Bands(Option<Band>, Option<Band>),
     Watermark(Option<Watermark>),
     Background(Option<ColorRgba>),
+    Crop(Option<[f32; 4]>),
 }
 
 impl Layer {
     pub fn is_none(&self) -> bool {
         matches!(
             self,
-            Self::Bands(None, None) | Self::Watermark(None) | Self::Background(None)
+            Self::Bands(None, None)
+                | Self::Watermark(None)
+                | Self::Background(None)
+                | Self::Crop(None)
         )
     }
 
@@ -67,6 +82,7 @@ impl Layer {
         match kind {
             1 => Self::Bands(page.header.clone(), page.footer.clone()),
             2 => Self::Watermark(page.watermark.clone()),
+            4 => Self::Crop(page.crop),
             _ => Self::Background(page.background),
         }
     }
@@ -76,6 +92,7 @@ impl Layer {
             Self::Bands(..) => Self::Bands(None, None),
             Self::Watermark(_) => Self::Watermark(None),
             Self::Background(_) => Self::Background(None),
+            Self::Crop(_) => Self::Crop(None),
         }
     }
 
@@ -87,6 +104,7 @@ impl Layer {
             }
             Self::Watermark(mark) => page.watermark = mark.clone(),
             Self::Background(color) => page.background = *color,
+            Self::Crop(margins) => page.crop = *margins,
         }
     }
 }
@@ -310,7 +328,10 @@ pub(crate) fn apply(
     }
     let fonts = packs.embed(doc)?;
     for (&(page, _, decor), texts) in targets.iter().zip(laid) {
-        if *decor == PageDecor::default() {
+        if let Some(margins) = decor.crop {
+            set_crop(doc, page, margins)?;
+        }
+        if !decor.dressed() {
             continue;
         }
         let frame = frame_of(doc, page);
@@ -488,6 +509,7 @@ fn read(d: &Dictionary) -> PageDecor {
         footer: inner(b"Ft").and_then(read_band),
         watermark: inner(b"W").and_then(read_mark),
         background: d.get(b"B").ok().and_then(color_of),
+        crop: None,
     }
 }
 

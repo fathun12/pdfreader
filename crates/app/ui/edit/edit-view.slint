@@ -3,6 +3,7 @@ import { ThumbItem } from "../views/thumbs-panel.slint";
 import { EditRibbon } from "ribbon.slint";
 import { EditRail } from "rail.slint";
 import { EditInspector, EditInfo } from "inspector.slint";
+import { DecorState } from "decor-panel.slint";
 
 export struct EditBox {
     x: float,
@@ -323,7 +324,7 @@ export component EditView inherits Rectangle {
                         TouchArea {
                             width: parent.width;
                             height: parent.height;
-                            mouse-cursor: (root.info.adding || root.info.linking) ? MouseCursor.crosshair : MouseCursor.text;
+                            mouse-cursor: (root.info.adding || root.info.linking || DecorState.kind == 4) ? MouseCursor.crosshair : MouseCursor.text;
                             pointer-event(event) => {
                                 if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
                                     keys.focus();

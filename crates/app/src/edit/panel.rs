@@ -1,38 +1,57 @@
 use pdfedit::{Band, ColorRgba, Layer, Watermark};
-use slint::{Color, ComponentHandle};
+use slint::{Color, ComponentHandle, Weak};
 
 use super::reader::{Form, Request};
-use super::{input, pixel_width, send, view, with};
+use super::{input, pixel_width, search, send, view, with};
 use crate::app::{DecorState, MainWindow};
 use crate::controllers::dialog::toast::{self, Kind};
 use crate::state;
 
+fn run(weak: &Weak<MainWindow>, action: impl FnOnce(&MainWindow)) {
+    if let Some(window) = weak.upgrade() {
+        action(&window);
+    }
+}
+
 pub(super) fn wire(window: &MainWindow) {
     let panel = window.global::<DecorState>();
     let weak = window.as_weak();
-    panel.on_open(move |kind| {
-        if let Some(window) = weak.upgrade() {
-            open(&window, kind);
-        }
-    });
+    panel.on_open(move |kind| run(&weak, |w| open(w, kind)));
     let weak = window.as_weak();
-    panel.on_apply(move || {
-        if let Some(window) = weak.upgrade() {
-            commit(&window, false);
-        }
-    });
+    panel.on_apply(move || run(&weak, |w| commit(w, false)));
     let weak = window.as_weak();
-    panel.on_remove(move || {
-        if let Some(window) = weak.upgrade() {
-            commit(&window, true);
-        }
-    });
+    panel.on_remove(move || run(&weak, |w| commit(w, true)));
+    let weak = window.as_weak();
+    panel.on_moved(move || run(&weak, view::paint));
+    let weak = window.as_weak();
+    panel.on_find_next(move || run(&weak, search::next));
+    let weak = window.as_weak();
+    panel.on_replace_one(move || run(&weak, |w| search::replace(w, false)));
+    let weak = window.as_weak();
+    panel.on_replace_all(move || run(&weak, |w| search::replace(w, true)));
+    let weak = window.as_weak();
+    panel.on_organize(move || run(&weak, organize));
+}
+
+fn organize(window: &MainWindow) {
+    let Some(path) = with(|s| s.path.clone()) else {
+        return;
+    };
+    input::leave(window);
+    if super::pending(&path) {
+        let text = "Simpan dulu perubahan (Ctrl+S), lalu buka Atur halaman";
+        toast::show(window, Kind::Info, text);
+        return;
+    }
+    super::close(window);
+    window.invoke_organize();
 }
 
 fn open(window: &MainWindow, kind: i32) {
     let panel = window.global::<DecorState>();
     if panel.get_kind() == kind || with(|_| ()).is_none() {
         panel.set_kind(0);
+        view::paint(window);
         return;
     }
     input::leave(window);
@@ -42,11 +61,13 @@ fn open(window: &MainWindow, kind: i32) {
         s.cropping = false;
         s.selected = None;
         s.picks.clear();
+        s.found = None;
+        s.start = None;
     });
-    view::paint(window);
     panel.set_kind(kind);
-    if let Ok(kind) = u8::try_from(kind) {
-        send(Request::DecorRead { kind });
+    view::paint(window);
+    if let (Ok(kind @ 1..=4), Some(page)) = (u8::try_from(kind), with(|s| s.page)) {
+        send(Request::DecorRead { kind, page });
     }
 }
 
@@ -61,6 +82,45 @@ fn gray(v: u8) -> ColorRgba {
         b: v,
         a: 255,
     }
+}
+
+fn set_cut(panel: &DecorState, margins: [f32; 4]) {
+    let [top, right, bottom, left] = margins.map(|v| v.round() as i32);
+    panel.set_cut_top(top);
+    panel.set_cut_right(right);
+    panel.set_cut_bottom(bottom);
+    panel.set_cut_left(left);
+}
+
+pub(super) fn cut(panel: &DecorState) -> [f32; 4] {
+    [
+        panel.get_cut_top(),
+        panel.get_cut_right(),
+        panel.get_cut_bottom(),
+        panel.get_cut_left(),
+    ]
+    .map(|v| v as f32)
+}
+
+pub(super) fn dragged(window: &MainWindow, from: [f32; 2], to: [f32; 2]) {
+    let made = with(|s| {
+        let (w, h) = s.model.as_ref()?.frame.view_size();
+        let clamp = |v: f32| v.clamp(0.0, 1.0);
+        let left = clamp(from[0].min(to[0])) * w;
+        let right = (1.0 - clamp(from[0].max(to[0]))) * w;
+        let top = clamp(from[1].min(to[1])) * h;
+        let bottom = (1.0 - clamp(from[1].max(to[1]))) * h;
+        if w - left - right < 36.0 || h - top - bottom < 36.0 {
+            return None;
+        }
+        let [t, r, b, l] = s.base;
+        Some([t + top, r + right, b + bottom, l + left])
+    })
+    .flatten();
+    if let Some(margins) = made {
+        set_cut(&window.global::<DecorState>(), margins);
+    }
+    view::paint(window);
 }
 
 pub(super) fn fill(window: &MainWindow, form: Form) {
@@ -105,7 +165,9 @@ pub(super) fn fill(window: &MainWindow, form: Form) {
             };
             panel.set_tint(tint(color.unwrap_or(cream)));
         }
+        Layer::Crop(margins) => set_cut(&panel, margins.unwrap_or_default()),
     }
+    view::paint(window);
 }
 
 fn read(panel: &DecorState) -> Layer {
@@ -159,6 +221,7 @@ fn read(panel: &DecorState) -> Layer {
                 angle: panel.get_angle() as f32,
             }))
         }
+        4 => Layer::Crop(Some(cut(panel))),
         _ => Layer::Background(Some(color)),
     }
 }
@@ -173,6 +236,7 @@ fn commit(window: &MainWindow, remove: bool) {
         match panel.get_kind() {
             1 => Layer::Bands(None, None),
             2 => Layer::Watermark(None),
+            4 => Layer::Crop(Some([0.0; 4])),
             _ => Layer::Background(None),
         }
     } else {
@@ -181,6 +245,9 @@ fn commit(window: &MainWindow, remove: bool) {
     if !remove && layer.is_none() {
         toast::show(window, Kind::Info, "Isi teksnya dulu");
         return;
+    }
+    if remove && panel.get_kind() == 4 {
+        set_cut(&panel, [0.0; 4]);
     }
     let Some(page) = with(|s| s.page) else {
         return;

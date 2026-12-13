@@ -2,15 +2,15 @@ use std::collections::BTreeMap;
 
 use pdfedit::{
     cropped, Caret, FontStatus, Id, Link, LinkTarget, ObjectKind, PageObject, PdfPageModel, RectPt,
-    TextBlock,
+    TextBlock, PX_PER_PT,
 };
-use slint::{Color, ModelRc, SharedString, VecModel};
+use slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::boxes::Side;
 use super::draft::{ALIGNS, LISTS, SCRIPTS};
 use super::input::Grab;
 use super::{boxes, with};
-use crate::app::{EditBox, EditInfo, MainWindow};
+use crate::app::{DecorState, EditBox, EditInfo, MainWindow};
 
 struct Screen {
     boxes: Vec<EditBox>,
@@ -214,6 +214,8 @@ fn shape(
 }
 
 pub(super) fn paint(window: &MainWindow) {
+    let panel = window.global::<DecorState>();
+    let cut = (panel.get_kind() == 4).then(|| super::panel::cut(&panel));
     let screen = with(|s| {
         let model = s.model.as_ref()?;
         let mut screen = Screen {
@@ -246,6 +248,13 @@ pub(super) fn paint(window: &MainWindow) {
             }
             let mode = (s.cropping, s.picks.as_slice());
             let mut shown = shape(model, &s.moved, object, s.grab.as_ref(), mode);
+            let outside = shown.x > 1.0
+                || shown.y > 1.0
+                || shown.x + shown.w < 0.0
+                || shown.y + shown.h < 0.0;
+            if outside && s.grab.is_none() {
+                continue;
+            }
             shown.img = picture;
             shown.on = grouped;
             shown.k = if link.is_some() { 2 } else { 0 };
@@ -268,7 +277,16 @@ pub(super) fn paint(window: &MainWindow) {
                 };
             }
         }
-        if let Some((from, to)) = s.start.filter(|_| s.linking) {
+        if let Some(cut) = cut.filter(|_| s.start.is_none()) {
+            let (w, h) = model.frame.view_size();
+            let [t, r, b, l] = [0, 1, 2, 3].map(|i| (cut[i] - s.base[i]).max(0.0));
+            let area = [l, t, (w - l - r).max(0.0), (h - t - b).max(0.0)].map(|v| v * PX_PER_PT);
+            let mut shown = boxes::fraction(model, model.frame.rect_from_px(area, 1.0));
+            shown.k = 2;
+            shown.on = true;
+            screen.boxes.push(shown);
+        }
+        if let Some((from, to)) = s.start.filter(|_| s.linking || cut.is_some()) {
             let a = boxes::point(model, from[0], from[1]);
             let b = boxes::point(model, to[0], to[1]);
             let rect = RectPt {

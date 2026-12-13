@@ -20,9 +20,21 @@ export global DecorState {
     in-out property <int> opacity-percent: 30;
     in-out property <int> angle: 45;
     in-out property <color> tint: #000000;
+    in-out property <int> cut-top;
+    in-out property <int> cut-right;
+    in-out property <int> cut-bottom;
+    in-out property <int> cut-left;
+    in-out property <string> query;
+    in-out property <string> substitute;
+    in-out property <bool> match-case;
     callback open(int);
     callback apply();
     callback remove();
+    callback moved();
+    callback find-next();
+    callback replace-one();
+    callback replace-all();
+    callback organize();
 }
 
 component Label inherits Text {
@@ -37,7 +49,12 @@ component Num inherits HorizontalLayout {
     in property <int> high: 999;
     in property <int> by: 1;
     in-out property <int> value;
+    callback edited();
     spacing: 4px;
+
+    changed value => {
+        root.edited();
+    }
 
     Label {
         text: root.label;
@@ -149,7 +166,7 @@ export component DecorPanel inherits Rectangle {
 
             HorizontalLayout {
                 Text {
-                    text: DecorState.kind == 1 ? "HEADER DAN FOOTER" : DecorState.kind == 2 ? "WATERMARK" : "BACKGROUND";
+                    text: DecorState.kind == 1 ? "HEADER DAN FOOTER" : DecorState.kind == 2 ? "WATERMARK" : DecorState.kind == 3 ? "BACKGROUND" : DecorState.kind == 4 ? "CROP HALAMAN" : "CARI DAN GANTI";
                     font-size: Theme.size-small;
                     font-weight: 600;
                     color: Theme.text-secondary;
@@ -238,7 +255,7 @@ export component DecorPanel inherits Rectangle {
                     value <=> DecorState.angle;
                 }
             }
-            if DecorState.kind != 3: VerticalLayout {
+            if DecorState.kind < 3: VerticalLayout {
                 spacing: 6px;
 
                 ActionPill {
@@ -306,24 +323,113 @@ export component DecorPanel inherits Rectangle {
                 colors: [#fff3c4, #e3f1e6, #dceaff, #ffe3ec, #eeeeee, #ffffff];
                 value <=> DecorState.tint;
             }
-            Label {
-                text: "Halaman (kosong = semua)";
-            }
-            CompactInput {
-                text <=> DecorState.range;
-                placeholder: "1-3, 5, 8-";
-            }
-            ActionPill {
-                label: "Terapkan";
-                primary: true;
-                clicked => {
-                    DecorState.apply();
+            if DecorState.kind == 4: VerticalLayout {
+                spacing: 6px;
+
+                Label {
+                    text: "Seret di halaman atau atur margin (pt).";
+                    color: Theme.text-secondary;
+                }
+                Num {
+                    label: "Atas";
+                    high: 2000;
+                    by: 6;
+                    value <=> DecorState.cut-top;
+                    edited => {
+                        DecorState.moved();
+                    }
+                }
+                Num {
+                    label: "Bawah";
+                    high: 2000;
+                    by: 6;
+                    value <=> DecorState.cut-bottom;
+                    edited => {
+                        DecorState.moved();
+                    }
+                }
+                Num {
+                    label: "Kiri";
+                    high: 2000;
+                    by: 6;
+                    value <=> DecorState.cut-left;
+                    edited => {
+                        DecorState.moved();
+                    }
+                }
+                Num {
+                    label: "Kanan";
+                    high: 2000;
+                    by: 6;
+                    value <=> DecorState.cut-right;
+                    edited => {
+                        DecorState.moved();
+                    }
                 }
             }
-            ActionPill {
-                label: "Hapus";
-                clicked => {
-                    DecorState.remove();
+            if DecorState.kind < 5: VerticalLayout {
+                spacing: 8px;
+
+                Label {
+                    text: "Halaman (kosong = semua)";
+                }
+                CompactInput {
+                    text <=> DecorState.range;
+                    placeholder: "1-3, 5, 8-";
+                }
+                ActionPill {
+                    label: "Terapkan";
+                    primary: true;
+                    clicked => {
+                        DecorState.apply();
+                    }
+                }
+                ActionPill {
+                    label: DecorState.kind == 4 ? "Halaman penuh" : "Hapus";
+                    clicked => {
+                        DecorState.remove();
+                    }
+                }
+            }
+            if DecorState.kind == 5: VerticalLayout {
+                spacing: 8px;
+
+                CompactInput {
+                    text <=> DecorState.query;
+                    placeholder: "Cari";
+                    accepted => {
+                        DecorState.find-next();
+                    }
+                }
+                CompactInput {
+                    text <=> DecorState.substitute;
+                    placeholder: "Ganti dengan";
+                }
+                ActionPill {
+                    label: "Huruf besar/kecil harus sama";
+                    primary: DecorState.match-case;
+                    clicked => {
+                        DecorState.match-case = !DecorState.match-case;
+                    }
+                }
+                ActionPill {
+                    label: "Cari berikutnya";
+                    clicked => {
+                        DecorState.find-next();
+                    }
+                }
+                ActionPill {
+                    label: "Ganti";
+                    clicked => {
+                        DecorState.replace-one();
+                    }
+                }
+                ActionPill {
+                    label: "Ganti semua";
+                    primary: true;
+                    clicked => {
+                        DecorState.replace-all();
+                    }
                 }
             }
         }

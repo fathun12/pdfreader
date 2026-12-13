@@ -28,6 +28,8 @@ pub(super) struct PageLook {
     footer: Option<BandLook>,
     watermark: Option<MarkLook>,
     background: Option<[u8; 3]>,
+    #[serde(default)]
+    crop: Option<[f32; 4]>,
 }
 
 fn parts(c: ColorRgba) -> [u8; 3] {
@@ -78,6 +80,7 @@ pub(super) fn pack(map: &DecorMap) -> Vec<PageLook> {
                 angle: m.angle,
             }),
             background: d.background.map(parts),
+            crop: d.crop,
         })
         .collect()
 }
@@ -97,6 +100,7 @@ pub(super) fn unpack(list: Vec<PageLook>) -> DecorMap {
                     angle: m.angle,
                 }),
                 background: look.background.map(color),
+                crop: look.crop,
             };
             (look.page, decor)
         })

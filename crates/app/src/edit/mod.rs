@@ -7,6 +7,7 @@ mod panel;
 mod picture;
 mod reader;
 mod replies;
+mod search;
 mod spell;
 mod view;
 
@@ -50,6 +51,9 @@ struct Session {
     ms: u128,
     typed: HashMap<(usize, u32), String>,
     spelling: Vec<spell::Flag>,
+    grow: [f32; 2],
+    base: [f32; 4],
+    found: Option<reader::Hit>,
 }
 
 impl Session {
@@ -75,6 +79,9 @@ impl Session {
             ms: 0,
             typed: HashMap::new(),
             spelling: Vec::new(),
+            grow: [1.0; 2],
+            base: [0.0; 4],
+            found: None,
         }
     }
 }
@@ -305,6 +312,10 @@ fn close(window: &MainWindow) {
 }
 
 fn show(window: &MainWindow, page: usize, reload: bool) {
+    let panel = window.global::<DecorState>();
+    if panel.get_kind() == 4 {
+        panel.set_kind(0);
+    }
     input::leave(window);
     let path = with(|s| {
         s.page = page;
@@ -318,6 +329,8 @@ fn show(window: &MainWindow, page: usize, reload: bool) {
         s.shot = None;
         s.picks.clear();
         s.cropping = false;
+        s.grow = [1.0; 2];
+        s.base = [0.0; 4];
         s.path.clone()
     });
     let Some(path) = path else { return };
@@ -353,8 +366,8 @@ fn zoom(window: &MainWindow, out: bool) {
 
 /// Memasang gambar halaman; mode ditutup bila dokumennya berganti.
 fn poll(window: &MainWindow) {
-    let Some((path, page, shot, waiting)) =
-        with(|s| (s.path.clone(), s.page, s.shot.clone(), s.waiting))
+    let Some((path, page, shot, waiting, grow)) =
+        with(|s| (s.path.clone(), s.page, s.shot.clone(), s.waiting, s.grow))
     else {
         return;
     };
@@ -374,8 +387,8 @@ fn poll(window: &MainWindow) {
     let Some(sheet) = state::with(|s| s.edit_sheet(page)) else {
         return;
     };
-    window.set_edit_page_w(sheet.width);
-    window.set_edit_page_h(sheet.height);
+    window.set_edit_page_w(sheet.width * grow[0]);
+    window.set_edit_page_h(sheet.height * grow[1]);
     window.set_edit_percent(sheet.percent);
     let showing = shot.is_some();
     window.set_edit_image(shot.unwrap_or(sheet.image));
