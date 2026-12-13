@@ -1,0 +1,68 @@
+use std::path::Path;
+
+use lopdf::Document;
+
+use crate::blocks;
+use crate::bridge::PageSource;
+use crate::coords::Frame;
+use crate::error::{pdf, Error};
+use crate::fonts::InstalledFonts;
+use crate::model::PdfPageModel;
+use crate::obj::{inherited, number, resolve};
+use crate::show::Graphics;
+use crate::walk::Walker;
+
+pub struct PdfFile {
+    doc: Document,
+    fonts: InstalledFonts,
+}
+
+impl PdfFile {
+    pub fn open(path: &Path, fonts: InstalledFonts) -> Result<Self, Error> {
+        let doc = Document::load(path).map_err(pdf)?;
+        if doc.trailer.get(b"Encrypt").is_ok() {
+            return Err(Error::Encrypted);
+        }
+        Ok(Self::new(doc, fonts))
+    }
+
+    pub fn new(doc: Document, fonts: InstalledFonts) -> Self {
+        Self { doc, fonts }
+    }
+}
+
+impl PageSource for PdfFile {
+    fn page(&self, index: usize) -> Result<PdfPageModel, Error> {
+        let doc = &self.doc;
+        let missing = Error::NoPage(index);
+        let page_no = u32::try_from(index + 1).map_err(|_| Error::NoPage(index))?;
+        let id = *doc.get_pages().get(&page_no).ok_or(missing)?;
+        let rect = |name: &[u8]| -> Option<[f32; 4]> {
+            let array = inherited(doc, id, name)?.as_array().ok()?;
+            let values: Vec<f32> = array
+                .iter()
+                .filter_map(|o| resolve(doc, o).and_then(number))
+                .collect();
+            values.try_into().ok()
+        };
+        let crop = rect(b"CropBox")
+            .or_else(|| rect(b"MediaBox"))
+            .unwrap_or([0.0, 0.0, 612.0, 792.0]);
+        let rotate = inherited(doc, id, b"Rotate")
+            .and_then(|o| o.as_i64().ok())
+            .unwrap_or(0);
+        let resources = inherited(doc, id, b"Resources").and_then(|o| o.as_dict().ok());
+        let mut walker = Walker {
+            doc,
+            installed: &self.fonts,
+            runs: Vec::new(),
+        };
+        let content = doc.get_page_content(id);
+        walker.walk(&content, resources, Graphics::new(), None, 0)?;
+        Ok(PdfPageModel {
+            page_index: index,
+            frame: Frame::new(crop, rotate),
+            objects: blocks::build(walker.runs),
+        })
+    }
+}

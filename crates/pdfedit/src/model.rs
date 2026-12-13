@@ -106,11 +106,21 @@ impl TextStyle {
     }
 }
 
+/// Potongan `content` berurutan yang gayanya sama; `len` dalam karakter.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Span {
+    pub len: usize,
+    pub style: TextStyle,
+    pub font: FontStatus,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextBlock {
     pub content: String,
+    /// Gaya terbanyak di kotak ini.
     pub style: TextStyle,
     pub font: FontStatus,
+    pub spans: Vec<Span>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

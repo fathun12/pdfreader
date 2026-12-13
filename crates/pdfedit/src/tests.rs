@@ -54,6 +54,7 @@ fn text(id: u32) -> PageObject {
             content: "lama".into(),
             style: TextStyle::new("Arial", 12.0),
             font: FontStatus::Installed,
+            spans: Vec::new(),
         }),
     )
 }
