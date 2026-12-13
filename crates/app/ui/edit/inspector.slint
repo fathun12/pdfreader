@@ -14,6 +14,10 @@ export struct EditInfo {
     align: int,
     leading: string,
     tracking: string,
+    scale: string,
+    paragraph: string,
+    script: int,
+    list: int,
     status: string,
     color: color,
 }
@@ -74,7 +78,18 @@ export component EditInspector inherits Rectangle {
 
     background: Theme.bg-sidebar;
 
-    VerticalLayout {
+    flick := Flickable {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        content-width: self.width;
+        content-height: column.preferred-height;
+
+    column := VerticalLayout {
+        x: 0px;
+        y: 0px;
+        width: flick.width;
         padding: 12px;
         spacing: 8px;
         alignment: start;
@@ -180,6 +195,24 @@ export component EditInspector inherits Rectangle {
                     root.restyle("italic", 0, #000000);
                 }
             }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/superscript.svg");
+                tip: "Superskrip";
+                active: root.info.script == 1;
+                clicked => {
+                    root.restyle("script", 1, #000000);
+                }
+            }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/subscript.svg");
+                tip: "Subskrip";
+                active: root.info.script == 2;
+                clicked => {
+                    root.restyle("script", 2, #000000);
+                }
+            }
         }
         if root.info.selected && root.info.tweakable: VerticalLayout {
             spacing: 8px;
@@ -272,10 +305,48 @@ export component EditInspector inherits Rectangle {
                     root.restyle("tracking", d * 0.25, #000000);
                 }
             }
+            Stepper {
+                label: "Paragraf";
+                value: root.info.paragraph;
+                step(d) => {
+                    root.restyle("paragraph", d, #000000);
+                }
+            }
+            Stepper {
+                label: "Skala";
+                value: root.info.scale;
+                step(d) => {
+                    root.restyle("scale", d * 5, #000000);
+                }
+            }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 2px;
+
+                IconButton {
+                    compact: true;
+                    icon: @image-url("../../../../assets/icons/list-bullet.svg");
+                    tip: "Butir";
+                    active: root.info.list == 1;
+                    clicked => {
+                        root.restyle("list", 1, #000000);
+                    }
+                }
+                IconButton {
+                    compact: true;
+                    icon: @image-url("../../../../assets/icons/list-number.svg");
+                    tip: "Nomor";
+                    active: root.info.list == 2;
+                    clicked => {
+                        root.restyle("list", 2, #000000);
+                    }
+                }
+            }
         }
         if root.info.selected: Line {
             text: root.info.status;
             color: Theme.text-secondary;
         }
+    }
     }
 }

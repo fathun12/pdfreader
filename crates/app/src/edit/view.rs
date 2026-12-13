@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use pdfedit::{FontStatus, RectPt, TextBlock};
 use slint::{Color, ModelRc, VecModel};
 
-use super::draft::ALIGNS;
+use super::draft::{ALIGNS, LISTS, SCRIPTS};
 use super::keys::Typing;
 use super::{boxes, with};
 use crate::app::{EditBox, EditInfo, MainWindow};
@@ -39,6 +39,18 @@ fn info(text: &TextBlock) -> EditInfo {
         align: align.and_then(|a| i32::try_from(a).ok()).unwrap_or(0),
         leading: format!("{:.1}", text.style.line_spacing).into(),
         tracking: format!("{:.2}", text.style.char_spacing).into(),
+        scale: format!("{:.0}%", text.style.horizontal_scale).into(),
+        paragraph: format!("{:.0}", text.style.paragraph_spacing).into(),
+        script: SCRIPTS
+            .iter()
+            .position(|v| *v == text.style.script)
+            .and_then(|i| i32::try_from(i).ok())
+            .unwrap_or(0),
+        list: LISTS
+            .iter()
+            .position(|v| *v == text.style.list)
+            .and_then(|i| i32::try_from(i).ok())
+            .unwrap_or(0),
         status: status(text.font).into(),
         color: Color::from_rgb_u8(color.r, color.g, color.b),
     }

@@ -1,6 +1,6 @@
 use pdfedit::{ColorRgba, FontStatus, Id};
 
-use super::draft::ALIGNS;
+use super::draft::{ALIGNS, LISTS, SCRIPTS};
 use super::keys::{Action, Typing};
 use super::reader::{Change, Request};
 use super::{boxes, pixel_width, send, view, with};
@@ -263,6 +263,16 @@ pub(super) fn format(window: &MainWindow, name: &str, value: f32, color: slint::
         "size" => Change::Size(value),
         "leading" => Change::Leading(value),
         "tracking" => Change::Tracking(value),
+        "scale" => Change::Scale(value),
+        "paragraph" => Change::Spacing(value),
+        "script" => match SCRIPTS.get(value as usize) {
+            Some(script) => Change::Script(*script),
+            None => return,
+        },
+        "list" => match LISTS.get(value as usize) {
+            Some(list) => Change::List(*list),
+            None => return,
+        },
         "align" => match ALIGNS.get(value as usize) {
             Some(align) => Change::Align(*align),
             None => return,

@@ -15,6 +15,18 @@ pub(crate) fn restyle(spans: &[Span], old: &TextStyle, new: &TextStyle) -> Vec<S
             if old.char_spacing != new.char_spacing {
                 span.style.char_spacing = new.char_spacing;
             }
+            if old.horizontal_scale != new.horizontal_scale {
+                span.style.horizontal_scale = new.horizontal_scale;
+            }
+            if old.paragraph_spacing != new.paragraph_spacing {
+                span.style.paragraph_spacing = new.paragraph_spacing;
+            }
+            if old.script != new.script {
+                span.style.script = new.script;
+            }
+            if old.list != new.list {
+                span.style.list = new.list;
+            }
             if old.font_family != new.font_family {
                 span.style.font_family = new.font_family.clone();
                 (span.style.bold, span.style.italic) = (new.bold, new.italic);

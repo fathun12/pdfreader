@@ -18,18 +18,63 @@ fn arial() -> InstalledFonts {
     fonts
 }
 
+fn reopened(
+    source: &mut PdfFile,
+    pages: &Pages,
+    name: &str,
+    known: InstalledFonts,
+) -> Result<PdfFile, Error> {
+    let target = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target");
+    let path = target.join(format!("pdfedit-{}-{name}.pdf", std::process::id()));
+    source.write(pages, &path)?;
+    let back = PdfFile::open(&path, known);
+    let _ = std::fs::remove_file(&path);
+    back
+}
+
 fn saved(
     source: &mut PdfFile,
     pages: &Pages,
     name: &str,
     known: InstalledFonts,
 ) -> Result<PdfPageModel, Error> {
-    let target = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target");
-    let path = target.join(format!("pdfedit-{}-{name}.pdf", std::process::id()));
-    source.write(pages, &path)?;
-    let back = PdfFile::open(&path, known);
-    let _ = std::fs::remove_file(&path);
-    back?.page(0)
+    reopened(source, pages, name, known)?.page(0)
+}
+
+#[test]
+fn list_scale_and_script_survive_two_saves() -> Result<(), Error> {
+    let fonts = arial();
+    let mut source = build(SIMPLE.into(), false, "Arial", fonts.clone());
+    let page = source.page(0)?;
+    let mut wide = page.objects[0].bounds;
+    wide.w = 200.0;
+    let (id, text) = first_text(&page)?;
+    let mut style = text.style.clone();
+    style.list = ListKind::Number;
+    style.paragraph_spacing = 6.0;
+    style.horizontal_scale = 80.0;
+    style.script = Script::Super;
+    let mut pages = Pages::from([(0, page)]);
+    let mut history = HistoryManager::default();
+    history.apply(&mut pages, 0, Box::new(Set::bounds(id, wide)))?;
+    history.apply(&mut pages, 0, Box::new(Set::style(id, style)))?;
+    let typed = "satu\ndua\n\ntiga";
+    history.apply(&mut pages, 0, Box::new(Set::text(id, typed.into())))?;
+    let mut back = reopened(&mut source, &pages, "list", fonts.clone())?;
+    let page = back.page(0)?;
+    assert_eq!(contents(&page), [typed]);
+    let (id, text) = first_text(&page)?;
+    assert_eq!(text.style.list, ListKind::Number);
+    assert_eq!(text.style.script, Script::Super);
+    assert_eq!(text.style.horizontal_scale, 80.0);
+    assert_eq!(text.style.paragraph_spacing, 6.0);
+    assert_eq!(text.style.font_size, 12.0);
+    let mut pages = Pages::from([(0, page)]);
+    let step = Box::new(Set::text(id, "lima\nenam".into()));
+    HistoryManager::default().apply(&mut pages, 0, step)?;
+    let page = saved(&mut back, &pages, "list-again", fonts)?;
+    assert_eq!(contents(&page), ["lima\nenam"]);
+    Ok(())
 }
 
 fn first_text(page: &PdfPageModel) -> Result<(Id, &TextBlock), Error> {

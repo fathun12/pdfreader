@@ -3,7 +3,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use annot::Stamp;
-use pdfedit::{ColorRgba, RectPt, TextAlign, TextStyle};
+use pdfedit::{ColorRgba, ListKind, RectPt, Script, TextAlign, TextStyle};
 use serde::{Deserialize, Serialize};
 
 pub(super) const ALIGNS: [TextAlign; 4] = [
@@ -12,6 +12,9 @@ pub(super) const ALIGNS: [TextAlign; 4] = [
     TextAlign::Right,
     TextAlign::Justify,
 ];
+
+pub(super) const SCRIPTS: [Script; 3] = [Script::Normal, Script::Super, Script::Sub];
+pub(super) const LISTS: [ListKind; 3] = [ListKind::None, ListKind::Bullet, ListKind::Number];
 
 /// Posisi dan gaya kotak.
 #[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -22,6 +25,14 @@ pub(super) struct Look {
     line: f32,
     track: f32,
     align: u8,
+    #[serde(default)]
+    scale: f32,
+    #[serde(default)]
+    paragraph: f32,
+    #[serde(default)]
+    script: u8,
+    #[serde(default)]
+    list: u8,
 }
 
 impl Look {
@@ -34,6 +45,10 @@ impl Look {
             line: s.line_spacing,
             track: s.char_spacing,
             align: align as u8,
+            scale: s.horizontal_scale,
+            paragraph: s.paragraph_spacing,
+            script: SCRIPTS.iter().position(|v| *v == s.script).unwrap_or(0) as u8,
+            list: LISTS.iter().position(|v| *v == s.list).unwrap_or(0) as u8,
         }
     }
 
@@ -49,6 +64,18 @@ impl Look {
         style.color = ColorRgba { r, g, b, a: 255 };
         style.line_spacing = self.line;
         style.char_spacing = self.track;
+        if self.scale > 0.0 {
+            style.horizontal_scale = self.scale;
+        }
+        style.paragraph_spacing = self.paragraph;
+        style.script = SCRIPTS
+            .get(usize::from(self.script))
+            .copied()
+            .unwrap_or(Script::Normal);
+        style.list = LISTS
+            .get(usize::from(self.list))
+            .copied()
+            .unwrap_or(ListKind::None);
         style.align = ALIGNS
             .get(usize::from(self.align))
             .copied()

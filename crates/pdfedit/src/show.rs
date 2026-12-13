@@ -3,6 +3,7 @@ use std::rc::Rc;
 use lopdf::Object;
 
 use crate::font::Font;
+use crate::mark::Mark;
 use crate::matrix::{apply, mul, shift, Matrix, IDENTITY};
 use crate::model::{ColorRgba, FontStatus, SourceOp, TextState};
 
@@ -61,6 +62,9 @@ pub(crate) struct Run {
     pub italic: bool,
     pub status: FontStatus,
     pub source: SourceOp,
+    /// Tz: 1 = 100%.
+    pub scale: f32,
+    pub mark: Option<Mark>,
 }
 
 /// Menghitung posisi satu operator tampil dan memajukan matriks teks.
@@ -116,6 +120,8 @@ pub(crate) fn show(
         italic: font.italic,
         status: font.status,
         source,
+        scale: g.scale,
+        mark: None,
     })
 }
 

@@ -7,6 +7,7 @@ use lopdf::{Dictionary, Document, Object, ObjectId};
 use crate::error::{pdf, Error};
 use crate::font::Font;
 use crate::fonts::InstalledFonts;
+use crate::mark::{Mark, TAG};
 use crate::matrix::{mul, shift, Matrix, IDENTITY};
 use crate::model::{ColorRgba, SourceOp};
 use crate::obj::{dict_at, key, number};
@@ -34,6 +35,7 @@ impl<'a> Walker<'a, '_> {
         let doc = self.doc;
         let mut fonts: HashMap<Vec<u8>, Rc<Font<'a>>> = HashMap::new();
         let mut saved = Vec::new();
+        let mut marks: Vec<Option<Mark>> = Vec::new();
         let (mut tm, mut line) = (IDENTITY, IDENTITY);
         for (index, op) in content.operations.iter().enumerate() {
             let n: Vec<f32> = op.operands.iter().filter_map(number).collect();
@@ -49,6 +51,14 @@ impl<'a> Walker<'a, '_> {
                     }
                 }
                 "BT" => (tm, line) = (IDENTITY, IDENTITY),
+                "BMC" => marks.push(None),
+                "BDC" => marks.push(match (name, op.operands.get(1)) {
+                    (Some(TAG), Some(Object::Dictionary(d))) => Mark::read(d),
+                    _ => None,
+                }),
+                "EMC" => {
+                    marks.pop();
+                }
                 "Tf" => {
                     g.size = n.last().copied().unwrap_or(0.0);
                     g.font_name = name.map(<[u8]>::to_vec).unwrap_or_default();
@@ -93,11 +103,15 @@ impl<'a> Walker<'a, '_> {
                     if operator != "T*" {
                         let state = text_state(&g, &tm, tm == line);
                         let source = SourceOp { form, index, state };
+                        let mark = marks.iter().rev().find_map(|m| *m);
                         let run = op
                             .operands
                             .last()
                             .and_then(|o| show(&g, &mut tm, o, source));
-                        self.runs.extend(run);
+                        self.runs.extend(run.map(|mut run| {
+                            run.mark = mark;
+                            run
+                        }));
                     }
                 }
                 "g" | "rg" | "k" | "sc" | "scn" => g.color = color(&n).unwrap_or(g.color),

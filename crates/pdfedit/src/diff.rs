@@ -7,9 +7,10 @@ use crate::error::Error;
 use crate::fonts::traits;
 use crate::history::Pages;
 use crate::layout::Flow;
+use crate::mark::Mark;
 use crate::model::{
-    ColorRgba, FontStatus, Id, ListKind, ObjectKind, PageObject, PdfPageModel, Script, SourceOp,
-    TextBlock, TextState, TextStyle,
+    ColorRgba, FontStatus, Id, ObjectKind, PageObject, PdfPageModel, SourceOp, TextBlock,
+    TextState, TextStyle,
 };
 use crate::patch::Target;
 use crate::read::PdfFile;
@@ -30,6 +31,36 @@ impl Placed {
             line_spacing: self.text.style.line_spacing,
             width: self.width,
             indent: self.indent,
+            paragraph_spacing: self.text.style.paragraph_spacing,
+            list: self.text.style.list,
+        }
+    }
+
+    pub fn mark(&self) -> Mark {
+        let style = &self.text.style;
+        let mut key: u64 = 0xcbf2_9ce4_8422_2325;
+        let bytes = self.text.content.bytes();
+        for b in bytes
+            .chain(self.left.to_bits().to_le_bytes())
+            .chain(self.baseline.to_bits().to_le_bytes())
+        {
+            key = (key ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+        }
+        Mark {
+            key: (key >> 1) as i64,
+            para: 0,
+            marker: false,
+            x: self.left,
+            y: self.baseline,
+            width: self.width - 0.5,
+            indent: self.indent,
+            align: style.align,
+            line_spacing: style.line_spacing,
+            paragraph_spacing: style.paragraph_spacing,
+            char_spacing: style.char_spacing,
+            scale: style.horizontal_scale,
+            script: style.script,
+            list: style.list,
         }
     }
 }
@@ -288,6 +319,10 @@ fn check(before: &TextBlock, after: &TextBlock) -> Result<(), Error> {
     same.font_family = after.style.font_family.clone();
     same.bold = after.style.bold;
     same.italic = after.style.italic;
+    same.horizontal_scale = after.style.horizontal_scale;
+    same.paragraph_spacing = after.style.paragraph_spacing;
+    same.script = after.style.script;
+    same.list = after.style.list;
     if same != after.style {
         return Err(unsupported("gaya kotak ini belum bisa ditulis"));
     }
@@ -318,14 +353,8 @@ fn style_ok(s: &TextStyle) -> Result<(), Error> {
     if s.underline || s.strikethrough {
         return Err(unsupported("garis bawah atau coret: bagian 47i"));
     }
-    let plain = s.horizontal_scale == 100.0
-        && s.paragraph_spacing == 0.0
-        && s.script == Script::Normal
-        && s.list == ListKind::None;
-    if !plain {
-        return Err(unsupported(
-            "skala, jarak paragraf, super/subskrip, daftar: bagian 47j",
-        ));
+    if s.horizontal_scale <= 0.0 || s.paragraph_spacing < 0.0 {
+        return Err(unsupported("skala atau jarak paragraf tidak sah"));
     }
     if s.font_size <= 0.0 {
         return Err(unsupported("ukuran huruf nol"));

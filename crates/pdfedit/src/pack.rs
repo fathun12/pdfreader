@@ -106,7 +106,7 @@ impl Packs {
             })
             .map_err(Error::NoGlyph)?
         };
-        for glyph in lines.iter().flat_map(|l| &l.glyphs) {
+        for glyph in lines.iter().flat_map(|l| l.glyphs.iter().chain(&l.marker)) {
             let family = text.spans.get(glyph.span).map(|s| &s.style.font_family);
             if let Some(pack) = family.and_then(|f| self.map.get_mut(f)) {
                 pack.used.insert(glyph.gid, glyph.ch);

@@ -11,6 +11,7 @@ mod font;
 mod fonts;
 mod history;
 mod layout;
+mod mark;
 mod matrix;
 mod model;
 mod obj;

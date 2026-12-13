@@ -1,3 +1,4 @@
+use crate::mark::script_scale;
 use crate::model::{
     FontStatus, Id, ObjectKind, PageObject, RectPt, Span, TextAlign, TextBlock, TextStyle,
 };
@@ -13,18 +14,31 @@ struct Line {
     size: f32,
 }
 
-/// Potongan teks menjadi baris, baris menjadi kotak paragraf.
+/// Potongan teks menjadi baris, baris menjadi kotak paragraf. Kotak yang pernah ditulis
+/// aplikasi dikenali dari penandanya.
 pub(crate) fn build(runs: Vec<Run>) -> Vec<PageObject> {
+    let (marked, plain): (Vec<Run>, Vec<Run>) = runs.into_iter().partition(|r| r.mark.is_some());
     let mut blocks: Vec<Vec<Line>> = Vec::new();
-    for line in lines(runs) {
+    for line in lines(plain) {
         match blocks.iter().rposition(|b| fits(b, &line)) {
             Some(at) => blocks[at].push(line),
             None => blocks.push(vec![line]),
         }
     }
+    let mut boxes: Vec<(i64, Vec<Run>)> = Vec::new();
+    for run in marked {
+        let Some(key) = run.mark.map(|m| m.key) else {
+            continue;
+        };
+        match boxes.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, list)) => list.push(run),
+            None => boxes.push((key, vec![run])),
+        }
+    }
     blocks
         .into_iter()
         .filter_map(object)
+        .chain(boxes.into_iter().filter_map(|(_, runs)| rebuilt(&runs)))
         .zip(1..)
         .map(|(mut o, id)| {
             o.id = Id(id);
@@ -125,6 +139,16 @@ fn space(content: &mut String, spans: &mut [Span]) {
     }
 }
 
+fn rounded(v: f32) -> f32 {
+    (v * 100.0).round() / 100.0
+}
+
+fn style_of(run: &Run, size: f32) -> TextStyle {
+    let mut style = TextStyle::new(&run.family, rounded(size));
+    (style.color, style.bold, style.italic) = (run.color, run.bold, run.italic);
+    style
+}
+
 fn object(block: Vec<Line>) -> Option<PageObject> {
     let mut content = String::new();
     let mut spans = Vec::new();
@@ -138,18 +162,77 @@ fn object(block: Vec<Line>) -> Option<PageObject> {
                 space(&mut content, &mut spans);
             }
             end = u + run.width;
-            let mut style = TextStyle::new(&run.family, (run.size * 100.0).round() / 100.0);
-            (style.color, style.bold, style.italic) = (run.color, run.bold, run.italic);
+            let mut style = style_of(run, run.size);
+            if run.scale > 0.0 {
+                style.horizontal_scale = rounded(run.scale * 100.0);
+            }
             add(&mut content, &mut spans, &run.text, style, run.status);
         }
-    }
-    if content.trim().is_empty() {
-        return None;
     }
     let mut style = spans.iter().max_by_key(|s| s.len)?.style.clone();
     style.align = align(&block);
     if let [first, second, ..] = &block[..] {
         style.line_spacing = (first.v - second.v) / first.size;
+    }
+    let runs: Vec<&Run> = block
+        .iter()
+        .flat_map(|l| l.runs.iter().map(|(_, r)| r))
+        .collect();
+    let first = runs.first()?;
+    let placed = (block.first()?.angle, bounds(&runs), first.matrix);
+    finish(content, spans, style, placed, &runs)
+}
+
+fn rebuilt(runs: &[Run]) -> Option<PageObject> {
+    let first = runs.first()?;
+    let mark = first.mark?;
+    let mut content = String::new();
+    let mut spans = Vec::new();
+    let mut para = 0;
+    let mut baseline: Option<f32> = None;
+    for run in runs {
+        let Some(m) = run.mark.filter(|m| !m.marker) else {
+            continue;
+        };
+        let breaks = usize::try_from(m.para - para).unwrap_or(0);
+        if breaks > 0 {
+            (para, baseline) = (m.para, None);
+        }
+        let y = run.origin[1];
+        if baseline.is_some_and(|old| (old - y).abs() > 0.5) && !content.ends_with('-') {
+            space(&mut content, &mut spans);
+        }
+        baseline = Some(y);
+        let mut style = style_of(run, run.size / script_scale(m.script));
+        style.align = m.align;
+        style.line_spacing = m.line_spacing;
+        style.paragraph_spacing = m.paragraph_spacing;
+        style.char_spacing = m.char_spacing;
+        style.horizontal_scale = m.scale;
+        style.script = m.script;
+        style.list = m.list;
+        let text = "\n".repeat(breaks) + &run.text;
+        add(&mut content, &mut spans, &text, style, run.status);
+    }
+    let style = spans.iter().max_by_key(|s| s.len)?.style.clone();
+    let all: Vec<&Run> = runs.iter().collect();
+    let mut rect = bounds(&all);
+    (rect.x, rect.w) = (mark.x, mark.width);
+    let mut matrix = first.matrix;
+    (matrix[4], matrix[5]) = (mark.x + mark.indent, mark.y);
+    finish(content, spans, style, (0.0, rect, matrix), &all)
+}
+
+/// `placed` = sudut, kotak, matriks.
+fn finish(
+    content: String,
+    spans: Vec<Span>,
+    style: TextStyle,
+    placed: (f32, RectPt, [f32; 6]),
+    runs: &[&Run],
+) -> Option<PageObject> {
+    if content.trim().is_empty() {
+        return None;
     }
     let any = |status| spans.iter().any(|s| s.font == status);
     let font = if any(FontStatus::Missing) {
@@ -159,14 +242,13 @@ fn object(block: Vec<Line>) -> Option<PageObject> {
     } else {
         FontStatus::Installed
     };
-    let runs = || block.iter().flat_map(|l| l.runs.iter().map(|(_, r)| r));
-    let first = runs().next()?;
+    let (rotation_deg, bounds, matrix) = placed;
     Some(PageObject {
         id: Id(0),
-        bounds: bounds(runs()),
-        rotation_deg: block.first()?.angle,
-        matrix: first.matrix,
-        source: runs().map(|r| r.source.clone()).collect(),
+        bounds,
+        rotation_deg,
+        matrix,
+        source: runs.iter().map(|r| r.source.clone()).collect(),
         kind: ObjectKind::Text(TextBlock {
             content,
             style,
@@ -176,7 +258,7 @@ fn object(block: Vec<Line>) -> Option<PageObject> {
     })
 }
 
-fn bounds<'a>(runs: impl Iterator<Item = &'a Run>) -> RectPt {
+fn bounds(runs: &[&Run]) -> RectPt {
     let (mut low, mut high) = ([f32::MAX; 2], [f32::MIN; 2]);
     for r in runs {
         let ([x, y], [dx, dy]) = (r.origin, r.dir);

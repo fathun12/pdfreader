@@ -10,6 +10,7 @@ use crate::emit::{ops, Place};
 use crate::error::Error;
 use crate::history::Pages;
 use crate::layout::Line;
+use crate::mark::script_rise;
 use crate::pack::Packs;
 use crate::patch::{add_fonts, operations, references, rewrite, store, Rewrite, Target};
 use crate::read::PdfFile;
@@ -52,7 +53,9 @@ impl PdfFile {
                     state: &p.state,
                     left: p.left,
                     baseline: p.baseline,
+                    dy: script_rise(p.text.style.script) * p.text.style.font_size,
                     names: &names,
+                    mark: p.mark(),
                 };
                 insert = ops(&place, lines, &p.text.spans);
             }

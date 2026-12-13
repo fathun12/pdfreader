@@ -7,8 +7,8 @@ use std::time::Instant;
 use engine::{PageBitmap, Worker};
 use pdfedit::{
     traits, Caret, ColorRgba, Error, FontStatus, HistoryManager, Id, Insert, InstalledFonts,
-    ObjectKind, PageObject, PageSink, PageSource, Pages, PdfFile, PdfPageModel, Previewer, RectPt,
-    Set, Span, TextAlign, TextBlock, TextStyle,
+    ListKind, ObjectKind, PageObject, PageSink, PageSource, Pages, PdfFile, PdfPageModel,
+    Previewer, RectPt, Script, Set, Span, TextAlign, TextBlock, TextStyle,
 };
 
 use super::draft::{self, EditDraft, Entry, Look};
@@ -27,6 +27,10 @@ pub(super) enum Change {
     Family(String),
     Bold,
     Italic,
+    Scale(f32),
+    Spacing(f32),
+    Script(Script),
+    List(ListKind),
 }
 
 pub(super) enum Request {
@@ -679,6 +683,14 @@ impl Doc {
                 style.char_spacing = (style.char_spacing + d).clamp(0.0, style.font_size * 0.15)
             }
             Change::Align(align) => style.align = align,
+            Change::Scale(d) => {
+                style.horizontal_scale = (style.horizontal_scale + d).clamp(50.0, 200.0)
+            }
+            Change::Spacing(d) => {
+                style.paragraph_spacing = (style.paragraph_spacing + d).clamp(0.0, 72.0)
+            }
+            Change::Script(to) => style.script = if old.script == to { Script::Normal } else { to },
+            Change::List(to) => style.list = if old.list == to { ListKind::None } else { to },
             Change::Color(color) => style.color = color,
         }
         Ok((style != old).then(|| Set::style(id, style)))
