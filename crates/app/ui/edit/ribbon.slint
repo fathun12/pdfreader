@@ -1,6 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { IconButton } from "../components/icon-button.slint";
+import { DecorState } from "decor-panel.slint";
 
 export component EditRibbon inherits Rectangle {
     in property <int> percent;
@@ -76,6 +77,37 @@ export component EditRibbon inherits Rectangle {
             active: root.linking;
             clicked => {
                 root.link();
+            }
+        }
+        Rectangle {
+            width: 1px;
+            background: Theme.border-hairline;
+        }
+        IconButton {
+            compact: true;
+            icon: @image-url("../../../../assets/icons/header-footer.svg");
+            tip: "Header, footer, nomor halaman";
+            active: DecorState.kind == 1;
+            clicked => {
+                DecorState.open(1);
+            }
+        }
+        IconButton {
+            compact: true;
+            icon: @image-url("../../../../assets/icons/watermark.svg");
+            tip: "Watermark";
+            active: DecorState.kind == 2;
+            clicked => {
+                DecorState.open(2);
+            }
+        }
+        IconButton {
+            compact: true;
+            icon: @image-url("../../../../assets/icons/background.svg");
+            tip: "Background";
+            active: DecorState.kind == 3;
+            clicked => {
+                DecorState.open(3);
             }
         }
         Rectangle {

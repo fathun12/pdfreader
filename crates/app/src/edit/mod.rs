@@ -1,7 +1,9 @@
 mod boxes;
+mod decor_draft;
 mod draft;
 mod input;
 mod keys;
+mod panel;
 mod picture;
 mod reader;
 mod replies;
@@ -16,7 +18,7 @@ use std::sync::mpsc::Sender;
 use pdfedit::{Id, PdfPageModel, RectPt};
 use slint::{ComponentHandle, Image, ModelRc, VecModel};
 
-use crate::app::{apply, EditBox, EditInfo, MainWindow};
+use crate::app::{apply, DecorState, EditBox, EditInfo, MainWindow};
 use crate::controllers::dialog;
 use crate::controllers::dialog::toast::{self, Kind};
 use crate::state::{self, Job};
@@ -163,6 +165,7 @@ pub fn wire(window: &MainWindow) {
         let _ = weak.upgrade_in_event_loop(move |window| replies::received(&window, reply));
     });
     SENDER.with(|s| *s.borrow_mut() = Some(sender));
+    panel::wire(window);
 
     let weak = window.as_weak();
     window.on_edit(move || {
@@ -278,6 +281,7 @@ fn offer(window: &MainWindow, path: &Path) {
                 send(Request::Restore {
                     page,
                     texts: found.texts,
+                    decor: found.decor,
                     width: pixel_width(&window),
                 });
             }
@@ -288,6 +292,7 @@ fn offer(window: &MainWindow, path: &Path) {
 fn close(window: &MainWindow) {
     let changed = with(|s| s.changed).unwrap_or(false);
     SESSION.with(|s| *s.borrow_mut() = None);
+    window.global::<DecorState>().set_kind(0);
     window.set_editing(false);
     window.set_edit_boxes(ModelRc::new(VecModel::<EditBox>::default()));
     window.set_edit_marks(ModelRc::new(VecModel::<EditBox>::default()));

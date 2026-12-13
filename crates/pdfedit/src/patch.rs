@@ -190,6 +190,14 @@ pub(crate) fn add_xobjects(
     add_resources(doc, target, "XObject", items)
 }
 
+pub(crate) fn add_states(
+    doc: &mut Document,
+    target: Target,
+    items: &[(Vec<u8>, ObjectId)],
+) -> Result<(), Error> {
+    add_resources(doc, target, "ExtGState", items)
+}
+
 fn add_resources(
     doc: &mut Document,
     target: Target,

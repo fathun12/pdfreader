@@ -8,10 +8,15 @@ use std::time::Instant;
 use engine::{PageBitmap, Worker};
 use pdfedit::{
     cropped, shifts, traits, Caret, ColorRgba, Delete, EditCommand, Error, FontStatus,
-    HistoryManager, Id, Insert, InstalledFonts, Link, LinkTarget, ListKind, ObjectKind, PageObject,
-    PageSink, PageSource, Pages, PdfFile, PdfPageModel, Previewer, RectPt, Reorder, Script, Set,
+    HistoryManager, Id, Insert, InstalledFonts, Layer, Link, LinkTarget, ListKind, ObjectKind,
+    PageObject, PageSource, Pages, PdfFile, PdfPageModel, Previewer, RectPt, Reorder, Script, Set,
     Span, TextAlign, TextBlock, TextStyle, EDGES,
 };
+
+mod decor;
+pub(super) use decor::Form;
+
+use super::decor_draft::{self, PageLook};
 
 use super::boxes::{grip, resized};
 use super::draft::{self, EditDraft, Entry, Look};
@@ -124,6 +129,17 @@ pub(super) enum Request {
     Restore {
         page: usize,
         texts: Vec<Entry>,
+        decor: Option<Vec<PageLook>>,
+        width: u32,
+    },
+    DecorRead {
+        kind: u8,
+    },
+    Decorate {
+        page: usize,
+        layer: Box<Layer>,
+        range: String,
+        active: Option<Id>,
         width: u32,
     },
     Save {
@@ -182,6 +198,7 @@ pub(super) enum Reply {
         page: usize,
         message: String,
     },
+    Decor(Box<Form>),
     Broken(String),
 }
 
@@ -263,7 +280,20 @@ fn handle(slot: &mut Option<Doc>, request: Request) -> Option<Reply> {
             active,
             width,
         } => Some(slot.as_mut()?.step(page, redo, active, width)),
-        Request::Restore { page, texts, width } => Some(slot.as_mut()?.restore(page, texts, width)),
+        Request::Restore {
+            page,
+            texts,
+            decor,
+            width,
+        } => Some(slot.as_mut()?.restore(page, texts, decor, width)),
+        Request::DecorRead { kind } => Some(Reply::Decor(Box::new(slot.as_ref()?.form(kind)))),
+        Request::Decorate {
+            page,
+            layer,
+            range,
+            active,
+            width,
+        } => Some(slot.as_mut()?.decorate(page, *layer, &range, active, width)),
         Request::Format {
             page,
             id,
@@ -323,33 +353,36 @@ fn open(
     let doc = match slot.take() {
         Some(mut doc) => {
             if reload || doc.path != path {
-                if doc.path != path && !doc.edits().is_empty() {
+                if doc.path != path && (!doc.edits().is_empty() || doc.decorated()) {
                     dropped = Some(doc.path.clone());
                 }
                 doc.file.reload(&path)?;
                 doc.path = path;
                 doc.originals.clear();
                 doc.pages.clear();
-                doc.history = HistoryManager::default();
+                doc.history = HistoryManager::new(doc.file.decor().clone());
                 doc.previewer = Previewer::default();
                 doc.typed = None;
             }
             doc.renderer = renderer;
             doc
         }
-        None => Doc {
-            file: PdfFile::open(&path, InstalledFonts::system())?,
-            path,
-            renderer,
-            originals: Pages::new(),
-            pages: Pages::new(),
-            history: HistoryManager::default(),
-            previewer: Previewer::default(),
-            group: 0,
-            typed: None,
-            fresh: None,
-            spell: OnceCell::new(),
-        },
+        None => {
+            let file = PdfFile::open(&path, InstalledFonts::system())?;
+            Doc {
+                history: HistoryManager::new(file.decor().clone()),
+                file,
+                path,
+                renderer,
+                originals: Pages::new(),
+                pages: Pages::new(),
+                previewer: Previewer::default(),
+                group: 0,
+                typed: None,
+                fresh: None,
+                spell: OnceCell::new(),
+            }
+        }
     };
     let doc = slot.insert(doc);
     if let Some(model) = doc.pages.get(&page) {
@@ -484,13 +517,17 @@ impl Doc {
 
     fn remember(&self) {
         let texts = self.edits();
-        if texts.is_empty() {
+        let decor = self
+            .decorated()
+            .then(|| decor_draft::pack(self.history.decor()));
+        if texts.is_empty() && decor.is_none() {
             draft::remove(&self.path);
             return;
         }
         let snapshot = EditDraft {
             stamp: annot::Stamp::of(&self.path),
             texts,
+            decor,
         };
         if let Err(e) = draft::write(&self.path, &snapshot) {
             eprintln!("draft edit: {e}");
@@ -527,10 +564,12 @@ impl Doc {
         else {
             return Err(Error::NoPage(page));
         };
-        let changed = self
-            .pages
-            .iter()
-            .any(|(i, model)| self.originals.get(i).is_none_or(|o| differs(o, model)));
+        let changed = self.decorated()
+            || self
+                .pages
+                .iter()
+                .any(|(i, model)| self.originals.get(i).is_none_or(|o| differs(o, model)));
+        let layered = self.history.decor().get(&page) != self.file.decor().get(&page);
         let mut drawn = Drawn {
             page,
             active,
@@ -545,10 +584,11 @@ impl Doc {
             notice: None,
             ms: 0,
         };
-        if active.is_some() || original != edited {
+        if active.is_some() || original != edited || layered {
+            let decor = self.history.decor().get(&page);
             let preview = self
                 .previewer
-                .render(&self.file, original, edited, active)?;
+                .render_decorated(&self.file, original, edited, active, decor)?;
             drawn.shot = self.renderer.preview(preview.pdf, width);
             if drawn.shot.is_none() {
                 return Err(Error::Pdf("pratinjau gagal dirender".into()));
@@ -1351,7 +1391,16 @@ impl Doc {
             .apply_grouped(&mut self.pages, page, step, group)
     }
 
-    fn restore(&mut self, page: usize, texts: Vec<Entry>, width: u32) -> Reply {
+    fn restore(
+        &mut self,
+        page: usize,
+        texts: Vec<Entry>,
+        decor: Option<Vec<PageLook>>,
+        width: u32,
+    ) -> Reply {
+        if let Some(looks) = decor {
+            self.history.set_decor(page, decor_draft::unpack(looks));
+        }
         let total = texts.len();
         let mut failed = 0;
         for entry in texts {
@@ -1361,7 +1410,9 @@ impl Doc {
             }
         }
         self.remember();
-        let notice = if failed == 0 {
+        let notice = if total == 0 {
+            "Perubahan halaman dipulihkan".to_string()
+        } else if failed == 0 {
             format!("{total} perubahan teks dipulihkan")
         } else {
             format!(
@@ -1381,14 +1432,14 @@ impl Doc {
         let saved = annot::save(&job.src, ann, &job.plan).map_err(|e| e.to_string())?;
         self.file.reload(ann).map_err(|e| e.to_string())?;
         self.file
-            .write(&self.pages, tmp)
+            .write_decorated(&self.pages, self.history.decor(), tmp)
             .map_err(|e| e.to_string())?;
         fs::rename(tmp, &job.dest).map_err(|e| e.to_string())?;
         self.file.reload(&job.dest).map_err(|e| e.to_string())?;
         self.path = job.dest.clone();
         self.originals.clear();
         self.pages.clear();
-        self.history = HistoryManager::default();
+        self.history = HistoryManager::new(self.file.decor().clone());
         self.previewer = Previewer::default();
         self.typed = None;
         Ok(saved)

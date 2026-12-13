@@ -5,6 +5,7 @@ use lopdf::content::Operation;
 use lopdf::{Document, Object, ObjectId};
 
 use crate::bridge::{PageSink, PageSource};
+use crate::decor::DecorMap;
 use crate::diff::Edit;
 use crate::emit::{ops, rules, Place};
 use crate::error::Error;
@@ -281,6 +282,18 @@ impl PdfFile {
 /// Simpan penuh ke file baru: operator lama dibuang, objek yatim dipangkas, bukan incremental.
 impl PageSink for PdfFile {
     fn write(&mut self, pages: &Pages, dest: &Path) -> Result<(), Error> {
+        let decor = self.decor.clone();
+        self.write_decorated(pages, &decor, dest)
+    }
+}
+
+impl PdfFile {
+    pub fn write_decorated(
+        &mut self,
+        pages: &Pages,
+        decor: &DecorMap,
+        dest: &Path,
+    ) -> Result<(), Error> {
         let edits = self.changes(pages)?;
         let mut doc = self.doc.clone();
         self.apply_edits(&mut doc, &mut Packs::default(), &edits)?;
@@ -289,6 +302,16 @@ impl PageSink for PdfFile {
             let page = self.page_id(index)?;
             crate::link::write(&mut doc, page, &original, edited)?;
         }
+        let ids = self.doc.get_pages();
+        let targets: Vec<_> = decor
+            .iter()
+            .filter_map(|(&index, page)| {
+                let number = u32::try_from(index + 1).ok()?;
+                Some((*ids.get(&number)?, index, page))
+            })
+            .collect();
+        let mut packs = Packs::default();
+        crate::decor::apply(&mut doc, &targets, ids.len(), &self.fonts, &mut packs)?;
         let _ = doc.prune_objects();
         doc.save(dest).map_err(|e| Error::Io(e.to_string()))?;
         Ok(())

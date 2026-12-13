@@ -1,10 +1,11 @@
 use std::path::Path;
 
-use lopdf::Document;
+use lopdf::{Document, ObjectId};
 
 use crate::blocks;
 use crate::bridge::PageSource;
 use crate::coords::Frame;
+use crate::decor::{take, DecorMap};
 use crate::error::{pdf, Error};
 use crate::fonts::InstalledFonts;
 use crate::model::PdfPageModel;
@@ -15,6 +16,7 @@ use crate::walk::Walker;
 pub struct PdfFile {
     pub(crate) doc: Document,
     pub(crate) fonts: InstalledFonts,
+    pub(crate) decor: DecorMap,
 }
 
 impl PdfFile {
@@ -24,16 +26,23 @@ impl PdfFile {
 
     /// Memuat ulang dokumen tanpa memindai font lagi.
     pub fn reload(&mut self, path: &Path) -> Result<(), Error> {
-        self.doc = load(path)?;
+        let mut doc = load(path)?;
+        self.decor = take(&mut doc);
+        self.doc = doc;
         Ok(())
     }
 
-    pub fn new(doc: Document, fonts: InstalledFonts) -> Self {
-        Self { doc, fonts }
+    pub fn new(mut doc: Document, fonts: InstalledFonts) -> Self {
+        let decor = take(&mut doc);
+        Self { doc, fonts, decor }
     }
 
     pub fn fonts(&self) -> &InstalledFonts {
         &self.fonts
+    }
+
+    pub fn decor(&self) -> &DecorMap {
+        &self.decor
     }
 
     pub fn page_count(&self) -> usize {
@@ -52,26 +61,30 @@ fn load(path: &Path) -> Result<Document, Error> {
     Ok(doc)
 }
 
+pub(crate) fn frame_of(doc: &Document, id: ObjectId) -> Frame {
+    let rect = |name: &[u8]| -> Option<[f32; 4]> {
+        let array = inherited(doc, id, name)?.as_array().ok()?;
+        let values: Vec<f32> = array
+            .iter()
+            .filter_map(|o| resolve(doc, o).and_then(number))
+            .collect();
+        values.try_into().ok()
+    };
+    let crop = rect(b"CropBox")
+        .or_else(|| rect(b"MediaBox"))
+        .unwrap_or([0.0, 0.0, 612.0, 792.0]);
+    let rotate = inherited(doc, id, b"Rotate")
+        .and_then(|o| o.as_i64().ok())
+        .unwrap_or(0);
+    Frame::new(crop, rotate)
+}
+
 impl PageSource for PdfFile {
     fn page(&self, index: usize) -> Result<PdfPageModel, Error> {
         let doc = &self.doc;
         let missing = Error::NoPage(index);
         let page_no = u32::try_from(index + 1).map_err(|_| Error::NoPage(index))?;
         let id = *doc.get_pages().get(&page_no).ok_or(missing)?;
-        let rect = |name: &[u8]| -> Option<[f32; 4]> {
-            let array = inherited(doc, id, name)?.as_array().ok()?;
-            let values: Vec<f32> = array
-                .iter()
-                .filter_map(|o| resolve(doc, o).and_then(number))
-                .collect();
-            values.try_into().ok()
-        };
-        let crop = rect(b"CropBox")
-            .or_else(|| rect(b"MediaBox"))
-            .unwrap_or([0.0, 0.0, 612.0, 792.0]);
-        let rotate = inherited(doc, id, b"Rotate")
-            .and_then(|o| o.as_i64().ok())
-            .unwrap_or(0);
         let resources = inherited(doc, id, b"Resources").and_then(|o| o.as_dict().ok());
         let mut walker = Walker {
             doc,
@@ -86,7 +99,7 @@ impl PageSource for PdfFile {
         crate::link::append(doc, id, &mut objects);
         Ok(PdfPageModel {
             page_index: index,
-            frame: Frame::new(crop, rotate),
+            frame: frame_of(doc, id),
             objects,
         })
     }

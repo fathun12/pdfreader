@@ -1,0 +1,331 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { IconButton } from "../components/icon-button.slint";
+import { CompactInput } from "../components/compact-input.slint";
+
+export global DecorState {
+    in-out property <int> kind;
+    in-out property <string> range;
+    in-out property <string> head-left;
+    in-out property <string> head-center;
+    in-out property <string> head-right;
+    in-out property <string> foot-left;
+    in-out property <string> foot-center;
+    in-out property <string> foot-right;
+    in-out property <string> text;
+    in-out property <string> font: "Arial";
+    in-out property <int> size: 10;
+    in-out property <int> margin: 36;
+    in-out property <int> start: 1;
+    in-out property <int> opacity-percent: 30;
+    in-out property <int> angle: 45;
+    in-out property <color> tint: #000000;
+    callback open(int);
+    callback apply();
+    callback remove();
+}
+
+component Label inherits Text {
+    font-size: Theme.size-body;
+    color: Theme.text-primary;
+    wrap: word-wrap;
+}
+
+component Num inherits HorizontalLayout {
+    in property <string> label;
+    in property <int> low;
+    in property <int> high: 999;
+    in property <int> by: 1;
+    in-out property <int> value;
+    spacing: 4px;
+
+    Label {
+        text: root.label;
+        horizontal-stretch: 1;
+        vertical-alignment: center;
+    }
+    IconButton {
+        compact: true;
+        icon: Icons.minus;
+        tip: "Kurangi";
+        clicked => {
+            root.value = max(root.low, root.value - root.by);
+        }
+    }
+    Label {
+        width: 36px;
+        text: root.value;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    IconButton {
+        compact: true;
+        icon: Icons.plus;
+        tip: "Tambah";
+        clicked => {
+            root.value = min(root.high, root.value + root.by);
+        }
+    }
+}
+
+component Swatches inherits HorizontalLayout {
+    in property <[color]> colors;
+    in-out property <color> value;
+    alignment: start;
+    spacing: 6px;
+
+    for swatch in root.colors: Rectangle {
+        width: 18px;
+        height: 18px;
+        background: swatch;
+        border-width: swatch == root.value ? 2px : 1px;
+        border-color: swatch == root.value ? Theme.accent-primary : Theme.border-hairline;
+
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.value = swatch;
+            }
+        }
+    }
+}
+
+component ActionPill inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary;
+    callback clicked();
+
+    height: 28px;
+    border-radius: 14px;
+    border-width: root.primary ? 0px : 1px;
+    border-color: Theme.border-hairline;
+    background: root.primary ? Theme.accent-primary : area.has-hover ? Theme.bg-hover : transparent;
+
+    Text {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        text: root.label;
+        font-size: Theme.size-body;
+        color: root.primary ? #ffffff : Theme.text-primary;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    area := TouchArea {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component DecorPanel inherits Rectangle {
+    in property <[string]> fonts;
+
+    property <bool> picking;
+
+    background: Theme.bg-sidebar;
+
+    flick := Flickable {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        content-width: self.width;
+        content-height: column.preferred-height;
+
+        column := VerticalLayout {
+            x: 0px;
+            y: 0px;
+            width: flick.width;
+            padding: 12px;
+            spacing: 8px;
+            alignment: start;
+
+            HorizontalLayout {
+                Text {
+                    text: DecorState.kind == 1 ? "HEADER DAN FOOTER" : DecorState.kind == 2 ? "WATERMARK" : "BACKGROUND";
+                    font-size: Theme.size-small;
+                    font-weight: 600;
+                    color: Theme.text-secondary;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                }
+                IconButton {
+                    compact: true;
+                    icon: Icons.close;
+                    tip: "Tutup";
+                    clicked => {
+                        DecorState.open(DecorState.kind);
+                    }
+                }
+            }
+            if DecorState.kind == 1: VerticalLayout {
+                spacing: 6px;
+
+                Label {
+                    text: "Header: kiri, tengah, kanan";
+                }
+                CompactInput {
+                    text <=> DecorState.head-left;
+                    placeholder: "Kiri";
+                }
+                CompactInput {
+                    text <=> DecorState.head-center;
+                    placeholder: "Tengah";
+                }
+                CompactInput {
+                    text <=> DecorState.head-right;
+                    placeholder: "Kanan";
+                }
+                Label {
+                    text: "Footer: kiri, tengah, kanan";
+                }
+                CompactInput {
+                    text <=> DecorState.foot-left;
+                    placeholder: "Kiri";
+                }
+                CompactInput {
+                    text <=> DecorState.foot-center;
+                    placeholder: "Contoh: {n} dari {N}";
+                }
+                CompactInput {
+                    text <=> DecorState.foot-right;
+                    placeholder: "Kanan";
+                }
+                Label {
+                    text: "{n} = nomor halaman, {N} = jumlah halaman";
+                    color: Theme.text-secondary;
+                }
+                Num {
+                    label: "Nomor awal";
+                    low: 1;
+                    high: 9999;
+                    value <=> DecorState.start;
+                }
+                Num {
+                    label: "Margin";
+                    low: 8;
+                    high: 144;
+                    by: 4;
+                    value <=> DecorState.margin;
+                }
+            }
+            if DecorState.kind == 2: VerticalLayout {
+                spacing: 6px;
+
+                CompactInput {
+                    text <=> DecorState.text;
+                    placeholder: "Teks watermark";
+                }
+                Num {
+                    label: "Opasitas %";
+                    low: 5;
+                    high: 100;
+                    by: 5;
+                    value <=> DecorState.opacity-percent;
+                }
+                Num {
+                    label: "Sudut";
+                    low: -180;
+                    high: 180;
+                    by: 15;
+                    value <=> DecorState.angle;
+                }
+            }
+            if DecorState.kind != 3: VerticalLayout {
+                spacing: 6px;
+
+                ActionPill {
+                    label: DecorState.font;
+                    clicked => {
+                        root.picking = !root.picking;
+                    }
+                }
+                if root.picking: Rectangle {
+                    height: 168px;
+                    border-width: 1px;
+                    border-color: Theme.border-hairline;
+
+                    list := Flickable {
+                        x: 1px;
+                        y: 1px;
+                        width: parent.width - 2px;
+                        height: parent.height - 2px;
+                        content-width: self.width;
+                        content-height: root.fonts.length * 24px;
+
+                        for name[index] in root.fonts: Rectangle {
+                            x: 0px;
+                            y: index * 24px;
+                            width: list.width;
+                            height: 24px;
+                            background: row.has-hover ? Theme.bg-hover : transparent;
+
+                            Label {
+                                x: 6px;
+                                y: 0px;
+                                width: parent.width - 12px;
+                                height: parent.height;
+                                text: name;
+                                wrap: no-wrap;
+                                overflow: elide;
+                                vertical-alignment: center;
+                            }
+                            row := TouchArea {
+                                x: 0px;
+                                y: 0px;
+                                width: parent.width;
+                                height: parent.height;
+                                clicked => {
+                                    DecorState.font = name;
+                                    root.picking = false;
+                                }
+                            }
+                        }
+                    }
+                }
+                Num {
+                    label: "Ukuran";
+                    low: 4;
+                    high: 200;
+                    by: DecorState.kind == 2 ? 4 : 1;
+                    value <=> DecorState.size;
+                }
+                Swatches {
+                    colors: [#000000, #808080, #d93025, #1473e6, #1e9e5a];
+                    value <=> DecorState.tint;
+                }
+            }
+            if DecorState.kind == 3: Swatches {
+                colors: [#fff3c4, #e3f1e6, #dceaff, #ffe3ec, #eeeeee, #ffffff];
+                value <=> DecorState.tint;
+            }
+            Label {
+                text: "Halaman (kosong = semua)";
+            }
+            CompactInput {
+                text <=> DecorState.range;
+                placeholder: "1-3, 5, 8-";
+            }
+            ActionPill {
+                label: "Terapkan";
+                primary: true;
+                clicked => {
+                    DecorState.apply();
+                }
+            }
+            ActionPill {
+                label: "Hapus";
+                clicked => {
+                    DecorState.remove();
+                }
+            }
+        }
+    }
+}

@@ -112,6 +112,7 @@ pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
     if state::with(|s| s.locked()) {
         return;
     }
+    window.global::<crate::app::DecorState>().set_kind(0);
     if with(|s| s.linking) == Some(true) {
         link_press(window, x, y);
         return;

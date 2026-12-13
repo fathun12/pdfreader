@@ -3,7 +3,7 @@ use pdfedit::Id;
 use slint::{Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
 
 use super::reader::{Drawn, Reply, Request};
-use super::{boxes, close, pixel_width, poll, send, show, track, view, with};
+use super::{boxes, close, panel, pixel_width, poll, send, show, track, view, with};
 use crate::app::MainWindow;
 use crate::controllers::dialog::toast::{self, Kind};
 
@@ -60,6 +60,7 @@ pub(super) fn received(window: &MainWindow, reply: Reply) {
             view::paint(window);
         }
         Reply::Drawn(drawn) => drawn_page(window, drawn),
+        Reply::Decor(form) => panel::fill(window, *form),
         Reply::Elsewhere(page) => show(window, page, false),
         Reply::Rejected {
             page,

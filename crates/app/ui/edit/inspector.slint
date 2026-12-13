@@ -1,6 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { IconButton } from "../components/icon-button.slint";
+import { DecorState, DecorPanel } from "decor-panel.slint";
 
 export struct EditInfo {
     selected: bool,
@@ -124,7 +125,16 @@ export component EditInspector inherits Rectangle {
 
     background: Theme.bg-sidebar;
 
+    if DecorState.kind > 0: DecorPanel {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        fonts: root.fonts;
+    }
+
     flick := Flickable {
+        visible: DecorState.kind == 0;
         x: 0px;
         y: 0px;
         width: parent.width;

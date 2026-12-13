@@ -1,5 +1,6 @@
 use lopdf::{dictionary, Document, Object, ObjectId};
 
+use crate::decor::PageDecor;
 use crate::diff::{page_changes, Placed};
 use crate::error::{pdf, Error};
 use crate::layout::Line;
@@ -31,6 +32,7 @@ pub struct Preview {
 pub struct Previewer {
     base: Option<(ObjectId, Document)>,
     packs: Packs,
+    dressing: Packs,
 }
 
 impl Previewer {
@@ -41,6 +43,18 @@ impl Previewer {
         original: &PdfPageModel,
         edited: &PdfPageModel,
         active: Option<Id>,
+    ) -> Result<Preview, Error> {
+        let decor = file.decor.get(&original.page_index);
+        self.render_decorated(file, original, edited, active, decor)
+    }
+
+    pub fn render_decorated(
+        &mut self,
+        file: &PdfFile,
+        original: &PdfPageModel,
+        edited: &PdfPageModel,
+        active: Option<Id>,
+        decor: Option<&PageDecor>,
     ) -> Result<Preview, Error> {
         let page = file.page_id(original.page_index)?;
         let edits = page_changes(page, original, edited, active)?;
@@ -71,6 +85,11 @@ impl Previewer {
             if active == Some(edit.id) {
                 carets = stops;
             }
+        }
+        if let Some(decor) = decor {
+            let target = [(page, original.page_index, decor)];
+            let total = file.page_count();
+            crate::decor::apply(&mut doc, &target, total, &file.fonts, &mut self.dressing)?;
         }
         let mut bytes = Vec::new();
         doc.save_to(&mut bytes)

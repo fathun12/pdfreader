@@ -6,6 +6,8 @@ use annot::Stamp;
 use pdfedit::{ColorRgba, ListKind, RectPt, Script, TextAlign, TextStyle};
 use serde::{Deserialize, Serialize};
 
+use super::decor_draft::PageLook;
+
 pub(super) const ALIGNS: [TextAlign; 4] = [
     TextAlign::Left,
     TextAlign::Center,
@@ -116,6 +118,8 @@ pub(super) struct Entry {
 pub(super) struct EditDraft {
     pub stamp: Stamp,
     pub texts: Vec<Entry>,
+    #[serde(default)]
+    pub decor: Option<Vec<PageLook>>,
 }
 
 fn file(pdf: &Path) -> PathBuf {

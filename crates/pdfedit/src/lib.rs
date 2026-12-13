@@ -4,6 +4,7 @@ mod bridge;
 mod cmap;
 mod command;
 mod coords;
+mod decor;
 mod diff;
 mod embed;
 mod emit;
@@ -29,6 +30,8 @@ mod subset;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_decor;
+#[cfg(test)]
 mod tests_image;
 #[cfg(test)]
 mod tests_link;
@@ -48,6 +51,7 @@ pub use align::{shifts, Edge, EDGES};
 pub use bridge::{PageSink, PageSource};
 pub use command::{CropPage, Delete, EditCommand, Insert, Reorder, Set};
 pub use coords::{Frame, MAX_ZOOM, MIN_ZOOM, PX_PER_PT};
+pub use decor::{assign, current, Band, DecorMap, Layer, PageDecor, Watermark};
 pub use error::Error;
 pub use fonts::{traits, FontFile, InstalledFonts};
 pub use history::{HistoryManager, Pages};
