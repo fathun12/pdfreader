@@ -17,7 +17,9 @@ export component IconStrip inherits Pill {
     in-out property <bool> open;
     callback picked(string);
 
-    property <length> step: Theme.control + 2px;
+    out property <length> step: Theme.control + 2px;
+    // Tengah tombol pertama dari atas kapsul. Harus sama dengan y item di bawah (control + 8px).
+    out property <length> first-center: Theme.control + 8px + Theme.control / 2;
     property <length> reveal: 0px;
 
     states [

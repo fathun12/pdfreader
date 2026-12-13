@@ -141,6 +141,10 @@ export component MainWindow inherits Window {
         duration: Theme.dur;
         easing: ease-out;
     }
+    // Flyout alat sejajar tombol aktif: pusat flyout pertama = pusat tombol. Opasitas
+    // menumpuk di bawahnya. Tumpukan digeser naik bila hampir keluar dari area kerja.
+    property <length> flyout-h: root.tool == "draw" ? 76px : 44px;
+    property <length> flyout-y: max(8px, min(tools.y + tools.active-center - root.flyout-h / 2, stage.height - root.flyout-h - 52px - 16px));
     property <string> last-tool: "select";
     // Panel kanan tetap digambar sebentar setelah ditutup supaya animasi tutupnya terlihat.
     property <string> live-panel;
@@ -408,7 +412,7 @@ export component MainWindow inherits Window {
                 root.panel = "search";
             }
         }
-        Rectangle {
+        stage := Rectangle {
             pages-view := PageList {
                 visible: root.has-doc && !root.covered;
                 items: root.pages;
@@ -598,7 +602,7 @@ export component MainWindow inherits Window {
             }
             Springy {
                 x: parent.width - self.width - 72px - root.dock-gap;
-                y: tools.y + (root.tool == "draw" ? 200px : 168px);
+                y: root.flyout-y + root.flyout-h + 8px;
                 visible: !root.covered;
                 width: options.preferred-width;
                 height: 44px;
@@ -645,7 +649,7 @@ export component MainWindow inherits Window {
             }
             Springy {
                 x: parent.width - self.width - 72px - root.dock-gap;
-                y: tools.y + 116px;
+                y: root.flyout-y;
                 width: root.swatches.length * 24px + (root.swatches.length - 1) * 8px + 20px;
                 visible: !root.covered;
                 height: 44px;
@@ -675,7 +679,7 @@ export component MainWindow inherits Window {
             }
             Springy {
                 x: parent.width - self.width - 72px - root.dock-gap;
-                y: tools.y + 116px;
+                y: root.flyout-y;
                 width: root.ink-swatches.length * 24px + (root.ink-swatches.length - 1) * 8px + 20px;
                 visible: !root.covered;
                 height: 76px;
