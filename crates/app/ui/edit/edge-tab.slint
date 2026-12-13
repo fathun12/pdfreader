@@ -1,0 +1,52 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { TipState } from "../components/tooltip.slint";
+
+export component EdgeTab inherits Rectangle {
+    in property <bool> left;
+    in property <bool> open;
+    in property <string> tip;
+    callback clicked();
+
+    width: 14px;
+    height: 44px;
+    clip: true;
+
+    Rectangle {
+        x: root.left ? -8px : 0px;
+        y: 0px;
+        width: parent.width + 8px;
+        height: parent.height;
+        border-radius: Theme.radius-lg;
+        background: area.has-hover ? Theme.bg-hover : Theme.bg-sidebar;
+        border-width: 1px;
+        border-color: Theme.border-hairline;
+
+        Image {
+            x: root.left ? 8px : 0px;
+            y: (parent.height - self.height) / 2;
+            width: 14px;
+            height: 14px;
+            source: (root.left == root.open) ? Icons.chevron-left : Icons.chevron-right;
+            colorize: Theme.text-secondary;
+        }
+    }
+
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+        changed has-hover => {
+            if (self.has-hover) {
+                TipState.text = root.tip;
+                TipState.side = "top";
+                TipState.ax = root.absolute-position.x;
+                TipState.ay = root.absolute-position.y;
+                TipState.aw = root.width;
+                TipState.ah = root.height;
+            }
+            TipState.shown = self.has-hover && root.tip != "";
+        }
+    }
+}

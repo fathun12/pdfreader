@@ -4,6 +4,7 @@ import { EditRibbon } from "ribbon.slint";
 import { EditRail } from "rail.slint";
 import { EditInspector, EditInfo } from "inspector.slint";
 import { DecorState } from "decor-panel.slint";
+import { EdgeTab } from "edge-tab.slint";
 
 export struct EditBox {
     x: float,
@@ -142,6 +143,16 @@ export component EditView inherits Rectangle {
 
     property <bool> rail-open: true;
     property <bool> inspector-open: true;
+    property <length> rail-w: root.rail-open ? 161px : 0px;
+    property <length> inspector-w: root.inspector-open ? 241px : 0px;
+    animate rail-w {
+        duration: 320ms;
+        easing: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    animate inspector-w {
+        duration: 320ms;
+        easing: cubic-bezier(0.22, 1, 0.36, 1);
+    }
     property <bool> blink: true;
     property <length> wheel;
 
@@ -220,6 +231,30 @@ export component EditView inherits Rectangle {
         }
     }
 
+    EdgeTab {
+        z: 20;
+        x: root.rail-w;
+        y: 36px + (root.height - 36px - self.height) / 2;
+        left: true;
+        open: root.rail-open;
+        tip: root.rail-open ? "Tutup thumbnail" : "Buka thumbnail";
+        clicked => {
+            root.rail-open = !root.rail-open;
+        }
+    }
+
+    EdgeTab {
+        z: 20;
+        x: root.width - root.inspector-w - self.width;
+        y: 36px + (root.height - 36px - self.height) / 2;
+        left: false;
+        open: root.inspector-open;
+        tip: root.inspector-open ? "Tutup properti" : "Buka properti";
+        clicked => {
+            root.inspector-open = !root.inspector-open;
+        }
+    }
+
     VerticalLayout {
         EditRibbon {
             percent: root.percent;
@@ -261,12 +296,8 @@ export component EditView inherits Rectangle {
 
         HorizontalLayout {
             Rectangle {
-                width: root.rail-open ? 161px : 0px;
+                width: root.rail-w;
                 clip: true;
-                animate width {
-                    duration: 320ms;
-                    easing: cubic-bezier(0.22, 1, 0.36, 1);
-                }
 
                 EditRail {
                     x: 0px;
@@ -502,12 +533,8 @@ export component EditView inherits Rectangle {
             }
 
             Rectangle {
-                width: root.inspector-open ? 241px : 0px;
+                width: root.inspector-w;
                 clip: true;
-                animate width {
-                    duration: 320ms;
-                    easing: cubic-bezier(0.22, 1, 0.36, 1);
-                }
 
                 Rectangle {
                     x: 0px;
