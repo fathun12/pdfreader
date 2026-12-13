@@ -3,7 +3,7 @@ use lopdf::{dictionary, Object, StringFormat};
 
 use crate::layout::{Glyph, Line};
 use crate::mark::{script_scale, Mark, RULES, TAG};
-use crate::model::{ColorRgba, Span, TextState};
+use crate::model::{ColorOp, ColorRgba, Span, TextState};
 
 pub(crate) struct Place<'a> {
     /// Keadaan di operator sumber pertama; teks baru mulai dari titik awalnya.
@@ -33,6 +33,15 @@ fn op(name: &str, args: Vec<Object>) -> Operation {
 pub(crate) fn rgb(c: ColorRgba) -> Operation {
     let part = |v: u8| num(f32::from(v) / 255.0);
     op("rg", vec![part(c.r), part(c.g), part(c.b)])
+}
+
+pub(crate) fn restore(state: &TextState) -> Vec<Operation> {
+    if state.color_ops.is_empty() {
+        vec![rgb(state.color)]
+    } else {
+        let rebuilt = |c: &ColorOp| op(&c.operator, c.operands.clone());
+        state.color_ops.iter().map(rebuilt).collect()
+    }
 }
 
 fn shift(out: &mut Vec<Operation>, at: &mut [f32; 2], to: [f32; 2], unit: [f32; 2]) {
@@ -184,7 +193,7 @@ pub(crate) fn ops(place: &Place, lines: &[Line], spans: &[Span]) -> Vec<Operatio
     }
     shift(&mut out, &mut at, state.origin, state.unit);
     if pen.color != state.color {
-        out.push(rgb(state.color));
+        out.extend(restore(state));
     }
     stretch(&mut out, &mut pen, original);
     if !state.font.is_empty() {

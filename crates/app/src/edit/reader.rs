@@ -19,6 +19,7 @@ pub(super) type Done = Box<dyn FnOnce(Job, Result<Vec<annot::Saved>, String>) + 
 pub(super) enum Change {
     Move(f32, f32),
     Width(f32),
+    Left(f32),
     Size(f32),
     Leading(f32),
     Tracking(f32),
@@ -681,6 +682,12 @@ impl Doc {
             Change::Move(dx, dy) => return Ok(Some(Set::bounds(id, rect.moved(dx, dy)))),
             Change::Width(dw) => {
                 rect.w = (rect.w + dw).max(8.0);
+                return Ok(Some(Set::bounds(id, rect)));
+            }
+            Change::Left(dx) => {
+                let dx = dx.min(rect.w - 8.0);
+                rect.x += dx;
+                rect.w -= dx;
                 return Ok(Some(Set::bounds(id, rect)));
             }
             Change::Family(family) => {

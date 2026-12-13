@@ -154,6 +154,21 @@ pub enum ObjectKind {
     Link(Link),
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct ColorOp {
+    pub operator: String,
+    pub operands: Vec<lopdf::Object>,
+}
+
+impl From<&lopdf::content::Operation> for ColorOp {
+    fn from(op: &lopdf::content::Operation) -> Self {
+        Self {
+            operator: op.operator.clone(),
+            operands: op.operands.clone(),
+        }
+    }
+}
+
 /// Keadaan teks saat operator tampil berjalan; penulis memakainya untuk meneruskan
 /// posisi dan gaya.
 #[derive(Clone, Debug, PartialEq)]
@@ -165,6 +180,7 @@ pub struct TextState {
     /// Tz: 1 = 100%.
     pub scale: f32,
     pub color: ColorRgba,
+    pub color_ops: Vec<ColorOp>,
     /// Skala ruang teks ke halaman (x, y).
     pub unit: [f32; 2],
     /// Titik awal teks di halaman.

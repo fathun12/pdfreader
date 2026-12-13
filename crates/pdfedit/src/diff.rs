@@ -2,7 +2,7 @@ use lopdf::content::Operation;
 use lopdf::{Object, ObjectId};
 
 use crate::bridge::PageSource;
-use crate::emit::rgb;
+use crate::emit::{restore, rgb};
 use crate::error::Error;
 use crate::fonts::traits;
 use crate::history::Pages;
@@ -79,7 +79,7 @@ impl Tweak {
         let (mut before, mut after) = (Vec::new(), Vec::new());
         if let Some(color) = self.color {
             before.push(rgb(color));
-            after.push(rgb(state.color));
+            after.extend(restore(state));
         }
         if self.ratio != 1.0 && !state.font.is_empty() {
             let font = |size: f32| {
@@ -206,6 +206,7 @@ fn added(page: ObjectId, new: &PageObject, text: &TextBlock) -> Result<Edit, Err
             b: 0,
             a: 255,
         },
+        color_ops: Vec::new(),
         unit: [1.0, 1.0],
         origin: [0.0, 0.0],
         upright: true,

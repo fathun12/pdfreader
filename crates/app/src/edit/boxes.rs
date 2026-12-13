@@ -41,17 +41,31 @@ pub(super) fn point(model: &PdfPageModel, x: f32, y: f32) -> [f32; 2] {
     model.frame.px_to_pt([x * width, y * height], 1.0)
 }
 
-/// Pegangan lebar di tengah sisi kanan.
+#[derive(Clone, Copy)]
+pub(super) enum Side {
+    Left,
+    Right,
+}
+
 pub(super) fn on_handle(
     model: &PdfPageModel,
     moved: &[(Id, RectPt)],
     id: Id,
     [x, y]: [f32; 2],
-) -> bool {
-    texts(model)
+) -> Option<Side> {
+    let r = texts(model)
         .find(|(o, _)| o.id == id)
-        .map(|(o, _)| rect_of(o, moved))
-        .is_some_and(|r| (x - r.x - r.w).abs() <= 4.0 && (y - r.y - r.h / 2.0).abs() <= 4.0)
+        .map(|(o, _)| rect_of(o, moved))?;
+    if (y - r.y - r.h / 2.0).abs() > 4.0 {
+        return None;
+    }
+    if (x - r.x - r.w).abs() <= 4.0 {
+        Some(Side::Right)
+    } else if (x - r.x).abs() <= 4.0 {
+        Some(Side::Left)
+    } else {
+        None
+    }
 }
 
 fn contains(r: RectPt, [x, y]: [f32; 2], grow: f32) -> bool {

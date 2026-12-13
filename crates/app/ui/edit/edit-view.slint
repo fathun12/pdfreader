@@ -199,6 +199,17 @@ export component EditView inherits Rectangle {
 
                         for box[index] in root.boxes: Rectangle {
                             visible: index == root.selected;
+                            x: box.x * paper.width - 4px;
+                            y: (box.y + box.h / 2) * paper.height - 4px;
+                            width: 8px;
+                            height: 8px;
+                            background: #ffffff;
+                            border-width: 1px;
+                            border-color: Theme.accent-primary;
+                        }
+
+                        for box[index] in root.boxes: Rectangle {
+                            visible: index == root.selected;
                             x: (box.x + box.w) * paper.width - 4px;
                             y: (box.y + box.h / 2) * paper.height - 4px;
                             width: 8px;

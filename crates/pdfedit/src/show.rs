@@ -5,12 +5,13 @@ use lopdf::Object;
 use crate::font::Font;
 use crate::mark::Mark;
 use crate::matrix::{apply, mul, shift, Matrix, IDENTITY};
-use crate::model::{ColorRgba, FontStatus, SourceOp, TextState};
+use crate::model::{ColorOp, ColorRgba, FontStatus, SourceOp, TextState};
 
 #[derive(Clone)]
 pub(crate) struct Graphics<'a> {
     pub ctm: Matrix,
     pub color: ColorRgba,
+    pub color_ops: Vec<ColorOp>,
     pub font: Option<Rc<Font<'a>>>,
     pub font_name: Vec<u8>,
     pub size: f32,
@@ -32,6 +33,7 @@ impl Graphics<'_> {
                 b: 0,
                 a: 255,
             },
+            color_ops: Vec::new(),
             font: None,
             font_name: Vec::new(),
             size: 0.0,
@@ -134,6 +136,7 @@ pub(crate) fn text_state(g: &Graphics, tm: &Matrix, line_start: bool) -> TextSta
         char_space: g.char_space,
         scale: g.scale,
         color: g.color,
+        color_ops: g.color_ops.clone(),
         unit: [m[0].hypot(m[1]), m[2].hypot(m[3])],
         origin: apply(m, 0.0, g.rise),
         upright: m[0] > 0.0 && m[3] > 0.0 && m[1].abs() < 1e-4 && m[2].abs() < 1e-4,

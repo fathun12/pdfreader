@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use lopdf::content::Content;
 use lopdf::{dictionary, Object};
 
 use crate::tests_read::{build, contents};
@@ -104,6 +105,49 @@ fn embedded_size_change_scales_the_box() -> Result<(), Error> {
     let before = original.objects.first().ok_or(Error::Missing)?.bounds;
     assert_eq!(rect.h, before.h * 2.0);
     assert_eq!(rect.w, before.w * 2.0);
+    Ok(())
+}
+
+#[test]
+fn gray_color_is_restored_as_gray() -> Result<(), Error> {
+    let fonts = arial();
+    let body = "BT /F1 12 Tf 0.5 g 50 700 Td (Halo) Tj ET";
+    let mut source = build(body.into(), false, "Arial", fonts.clone());
+    let page = source.page(0)?;
+    let (id, text) = first_text(&page)?;
+    let mut style = text.style.clone();
+    style.color.r = 255;
+    let mut pages = Pages::from([(0, page)]);
+    HistoryManager::default().apply(&mut pages, 0, Box::new(Set::style(id, style)))?;
+    let back = reopened(&mut source, &pages, "gray", fonts)?;
+    let bytes = back.doc.get_page_content(back.page_id(0)?);
+    let content = Content::decode(&bytes).map_err(|e| Error::Pdf(e.to_string()))?;
+    let gray = content
+        .operations
+        .iter()
+        .filter(|o| o.operator == "g")
+        .count();
+    assert_eq!(gray, 2);
+    Ok(())
+}
+
+#[test]
+fn left_edge_drag_is_saved() -> Result<(), Error> {
+    let fonts = arial();
+    let body = "BT /F1 12 Tf 50 700 Td (Halo dunia) Tj ET";
+    let mut source = build(body.into(), false, "Arial", fonts.clone());
+    let page = source.page(0)?;
+    let (id, old) = (page.objects[0].id, page.objects[0].bounds);
+    let cut = RectPt {
+        x: old.x + 20.0,
+        w: old.w - 20.0,
+        ..old
+    };
+    let mut pages = Pages::from([(0, page)]);
+    HistoryManager::default().apply(&mut pages, 0, Box::new(Set::bounds(id, cut)))?;
+    let back = saved(&mut source, &pages, "left", fonts)?;
+    assert_eq!(contents(&back), ["Halo dunia"]);
+    assert!((back.objects[0].bounds.x - old.x - 20.0).abs() < 0.5);
     Ok(())
 }
 

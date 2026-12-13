@@ -1,5 +1,6 @@
 use pdfedit::{ColorRgba, FontStatus, Id};
 
+use super::boxes::Side;
 use super::draft::{ALIGNS, LISTS, SCRIPTS};
 use super::keys::{Action, Typing};
 use super::reader::{Change, Request};
@@ -13,14 +14,14 @@ pub(super) struct Grab {
     pub id: Id,
     pub from: [f32; 2],
     pub to: [f32; 2],
-    pub resize: bool,
+    pub edge: Option<Side>,
 }
 
 enum Effect {
     Paint,
     Enter(Id, String, [f32; 2]),
     Outside,
-    Take(Id, bool, FontStatus),
+    Take(Id, Option<Side>, FontStatus),
     Locked(Id, FontStatus),
 }
 
@@ -119,8 +120,8 @@ pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
         let model = s.model.as_ref()?;
         let point = boxes::point(model, x, y);
         if let Some(id) = s.selected {
-            if boxes::on_handle(model, &s.moved, id, point) {
-                return Some(Effect::Take(id, true, boxes::find(model, id)?.font));
+            if let Some(side) = boxes::on_handle(model, &s.moved, id, point) {
+                return Some(Effect::Take(id, Some(side), boxes::find(model, id)?.font));
             }
         }
         let Some((id, inside)) = boxes::at(model, &s.moved, point) else {
@@ -128,7 +129,7 @@ pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
         };
         let text = boxes::find(model, id)?;
         if !inside {
-            return Some(Effect::Take(id, false, text.font));
+            return Some(Effect::Take(id, None, text.font));
         }
         if let Some(t) = s.typing.as_mut().filter(|t| t.id == id) {
             t.move_to(point, shift);
@@ -154,7 +155,7 @@ pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
             leave(window);
             with(|s| s.selected = None);
         }
-        Some(Effect::Take(id, resize, font)) => {
+        Some(Effect::Take(id, edge, font)) => {
             leave(window);
             with(|s| {
                 s.selected = Some(id);
@@ -162,7 +163,7 @@ pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
                     id,
                     from: [x, y],
                     to: [x, y],
-                    resize,
+                    edge,
                 });
             });
             if font != FontStatus::Installed {
@@ -215,10 +216,10 @@ fn release(window: &MainWindow, straight: bool) {
         let model = s.model.as_ref()?;
         let a = boxes::point(model, grab.from[0], grab.from[1]);
         let b = boxes::point(model, grab.to[0], grab.to[1]);
-        Some((grab.id, grab.resize, b[0] - a[0], b[1] - a[1]))
+        Some((grab.id, grab.edge, b[0] - a[0], b[1] - a[1]))
     })
     .flatten();
-    let Some((id, resize, mut dx, mut dy)) = moved else {
+    let Some((id, edge, mut dx, mut dy)) = moved else {
         return;
     };
     if straight && dx.abs() > dy.abs() {
@@ -226,10 +227,10 @@ fn release(window: &MainWindow, straight: bool) {
     } else if straight {
         dx = 0.0;
     }
-    let edit = if resize {
-        (dx.abs() >= 1.0).then_some(Change::Width(dx))
-    } else {
-        (dx.abs() >= 1.0 || dy.abs() >= 1.0).then_some(Change::Move(dx, dy))
+    let edit = match edge {
+        Some(Side::Right) => (dx.abs() >= 1.0).then_some(Change::Width(dx)),
+        Some(Side::Left) => (dx.abs() >= 1.0).then_some(Change::Left(dx)),
+        None => (dx.abs() >= 1.0 || dy.abs() >= 1.0).then_some(Change::Move(dx, dy)),
     };
     match edit {
         Some(edit) => change(window, id, edit),

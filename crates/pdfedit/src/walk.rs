@@ -9,7 +9,7 @@ use crate::font::Font;
 use crate::fonts::InstalledFonts;
 use crate::mark::{Mark, TAG};
 use crate::matrix::{mul, shift, Matrix, IDENTITY};
-use crate::model::{ColorRgba, SourceOp};
+use crate::model::{ColorOp, ColorRgba, SourceOp};
 use crate::obj::{dict_at, key, number};
 use crate::show::{show, text_state, Graphics, Run};
 
@@ -120,7 +120,15 @@ impl<'a> Walker<'a, '_> {
                         }));
                     }
                 }
-                "g" | "rg" | "k" | "sc" | "scn" => g.color = color(&n).unwrap_or(g.color),
+                "g" | "rg" | "k" | "cs" => {
+                    g.color = color(&n).unwrap_or(g.color);
+                    g.color_ops = vec![ColorOp::from(op)];
+                }
+                "sc" | "scn" => {
+                    g.color = color(&n).unwrap_or(g.color);
+                    g.color_ops.retain(|o| o.operator == "cs");
+                    g.color_ops.push(ColorOp::from(op));
+                }
                 "Do" => {
                     if let Some(name) = name {
                         self.form(name, resources, &g, depth)?;

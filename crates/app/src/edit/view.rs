@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use pdfedit::{FontStatus, RectPt, TextBlock};
 use slint::{Color, ModelRc, VecModel};
 
+use super::boxes::Side;
 use super::draft::{ALIGNS, LISTS, SCRIPTS};
 use super::keys::Typing;
 use super::{boxes, with};
@@ -97,11 +98,17 @@ pub(super) fn paint(window: &MainWindow) {
             let mut shown = boxes::fraction(model, rect);
             if let Some(g) = s.grab.as_ref().filter(|g| g.id == object.id) {
                 let (dx, dy) = (g.to[0] - g.from[0], g.to[1] - g.from[1]);
-                if g.resize {
-                    shown.w = (shown.w + dx).max(0.01);
-                } else {
-                    shown.x += dx;
-                    shown.y += dy;
+                match g.edge {
+                    Some(Side::Right) => shown.w = (shown.w + dx).max(0.01),
+                    Some(Side::Left) => {
+                        let d = dx.min(shown.w - 0.01);
+                        shown.x += d;
+                        shown.w -= d;
+                    }
+                    None => {
+                        shown.x += dx;
+                        shown.y += dy;
+                    }
                 }
             }
             screen.boxes.push(shown);
