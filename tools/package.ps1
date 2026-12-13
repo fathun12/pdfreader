@@ -54,5 +54,10 @@ if ($iscc) {
 }
 
 Get-ChildItem $dist -File |
+    Where-Object { $_.Name -match '^pdfreader-(setup-)?\d+\.\d+\.\d+(-win64)?\.(zip|exe)$' -and $_.Name -notmatch [regex]::Escape($Version) } |
+    Remove-Item -Force
+Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+
+Get-ChildItem $dist -File |
     Select-Object Name, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } } |
     Format-Table -AutoSize | Out-Host
