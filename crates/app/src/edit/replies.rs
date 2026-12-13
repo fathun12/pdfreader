@@ -101,6 +101,11 @@ fn drawn_page(window: &MainWindow, drawn: Drawn) {
             return false;
         }
         s.ms = drawn.ms;
+        if let Some(model) = s.model.as_mut() {
+            for (id, style) in &drawn.styles {
+                boxes::restyle(model, *id, style);
+            }
+        }
         s.shot = drawn.shot.as_ref().map(image);
         s.moved = drawn.boxes;
         let page = s.page;

@@ -177,6 +177,7 @@ export component MainWindow inherits Window {
     in property <[EditBox]> edit-marks;
     callback edit-press(float, float, bool);
     callback edit-drag(float, float);
+    callback edit-format(string, float, color);
     callback edit-key(string, bool, bool) -> bool;
     callback edit-go(int);
     callback edit-zoom(string);
@@ -1089,6 +1090,9 @@ export component MainWindow inherits Window {
                 }
                 drag(x, y) => {
                     root.edit-drag(x, y);
+                }
+                restyle(name, value, tint) => {
+                    root.edit-format(name, value, tint);
                 }
                 typed(name, ctrl, shift) => {
                     return root.edit-key(name, ctrl, shift);

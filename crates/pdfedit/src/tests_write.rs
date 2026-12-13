@@ -118,16 +118,62 @@ fn font_that_is_not_installed_cannot_be_edited() -> Result<(), Error> {
 }
 
 #[test]
-fn moving_a_block_is_refused_not_ignored() -> Result<(), Error> {
-    let mut source = build(SIMPLE.into(), false, "Arial", arial());
+fn moved_and_restyled_block_is_saved() -> Result<(), Error> {
+    let fonts = arial();
+    let mut source = build(SIMPLE.into(), false, "Arial", fonts.clone());
     let page = source.page(0)?;
     let object = &page.objects[0];
     let (id, bounds) = (object.id, object.bounds);
+    let ObjectKind::Text(text) = &object.kind else {
+        return Err(Error::NotText);
+    };
+    let mut style = text.style.clone();
+    style.font_size = 18.0;
+    style.color = ColorRgba {
+        r: 255,
+        g: 0,
+        b: 0,
+        a: 255,
+    };
     let mut pages = Pages::from([(0, page)]);
-    let step = Box::new(Set::bounds(id, bounds.moved(5.0, 0.0)));
-    HistoryManager::default().apply(&mut pages, 0, step)?;
-    let result = source.write(&pages, &out_path("moved"));
-    assert!(matches!(result, Err(Error::Unsupported(_))));
+    let mut history = HistoryManager::default();
+    history.apply(&mut pages, 0, Box::new(Set::style(id, style.clone())))?;
+    let moved = Box::new(Set::bounds(id, bounds.moved(20.0, -30.0)));
+    history.apply(&mut pages, 0, moved)?;
+    let path = out_path("moved");
+    source.write(&pages, &path)?;
+    let back = PdfFile::open(&path, fonts);
+    let _ = std::fs::remove_file(&path);
+    let page = back?.page(0)?;
+    let object = &page.objects[0];
+    let ObjectKind::Text(text) = &object.kind else {
+        return Err(Error::NotText);
+    };
+    assert!((object.bounds.x - bounds.x - 20.0).abs() < 0.1);
+    assert!((object.matrix[5] - 670.0).abs() < 0.1);
+    assert_eq!(text.style.font_size, 18.0);
+    assert_eq!(text.style.color, style.color);
+    Ok(())
+}
+
+#[test]
+fn narrower_block_reflows() -> Result<(), Error> {
+    let fonts = arial();
+    let mut source = build(SIMPLE.into(), false, "Arial", fonts.clone());
+    let page = source.page(0)?;
+    let id = page.objects[0].id;
+    let old = page.objects[0].bounds;
+    let mut narrow = old;
+    narrow.w = 40.0;
+    let mut pages = Pages::from([(0, page)]);
+    HistoryManager::default().apply(&mut pages, 0, Box::new(Set::bounds(id, narrow)))?;
+    let path = out_path("narrow");
+    source.write(&pages, &path)?;
+    let back = PdfFile::open(&path, fonts);
+    let _ = std::fs::remove_file(&path);
+    let page = back?.page(0)?;
+    assert_eq!(contents(&page), ["Halo dunia"]);
+    assert!(page.objects[0].bounds.h > old.h + 10.0);
     Ok(())
 }
 

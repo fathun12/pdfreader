@@ -28,6 +28,7 @@ struct Session {
     moved: Vec<(Id, RectPt)>,
     selected: Option<Id>,
     typing: Option<Typing>,
+    grab: Option<input::Grab>,
     /// Pratinjau hasil edit; None berarti gambar asli.
     shot: Option<Image>,
     width: u32,
@@ -47,6 +48,7 @@ impl Session {
             moved: Vec::new(),
             selected: None,
             typing: None,
+            grab: None,
             shot: None,
             width: 0,
             changed: false,
@@ -188,6 +190,12 @@ pub fn wire(window: &MainWindow) {
         }
     });
     let weak = window.as_weak();
+    window.on_edit_format(move |name, value, color| {
+        if let Some(window) = weak.upgrade() {
+            input::format(&window, name.as_str(), value, color);
+        }
+    });
+    let weak = window.as_weak();
     window.on_edit_key(move |name, ctrl, shift| {
         weak.upgrade()
             .is_some_and(|window| input::key(&window, name.as_str(), ctrl, shift))
@@ -280,6 +288,7 @@ fn show(window: &MainWindow, page: usize, reload: bool) {
         s.moved.clear();
         s.selected = None;
         s.typing = None;
+        s.grab = None;
         s.shot = None;
         s.path.clone()
     });

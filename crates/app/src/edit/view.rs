@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 
-use pdfedit::{FontStatus, RectPt, TextAlign, TextBlock};
+use pdfedit::{FontStatus, RectPt, TextBlock};
 use slint::{Color, ModelRc, VecModel};
 
+use super::draft::ALIGNS;
 use super::keys::Typing;
 use super::{boxes, with};
 use crate::app::{EditBox, EditInfo, MainWindow};
@@ -25,17 +26,15 @@ pub(super) fn status(font: FontStatus) -> &'static str {
 
 fn info(text: &TextBlock) -> EditInfo {
     let color = text.style.color;
-    let align = match text.style.align {
-        TextAlign::Left => "Rata kiri",
-        TextAlign::Center => "Rata tengah",
-        TextAlign::Right => "Rata kanan",
-        TextAlign::Justify => "Rata kiri-kanan",
-    };
+    let align = ALIGNS.iter().position(|a| *a == text.style.align);
     EditInfo {
         selected: true,
+        editable: text.font == FontStatus::Installed,
         font: text.style.font_family.as_str().into(),
-        size: format!("{:.1} pt", text.style.font_size).into(),
-        align: align.into(),
+        size: format!("{:.1}", text.style.font_size).into(),
+        align: align.and_then(|a| i32::try_from(a).ok()).unwrap_or(0),
+        leading: format!("{:.1}", text.style.line_spacing).into(),
+        tracking: format!("{:.2}", text.style.char_spacing).into(),
         status: status(text.font).into(),
         color: Color::from_rgb_u8(color.r, color.g, color.b),
     }
@@ -77,7 +76,17 @@ pub(super) fn paint(window: &MainWindow) {
         };
         for ((object, text), index) in boxes::texts(model).zip(0..) {
             let rect = boxes::rect_of(object, &s.moved);
-            screen.boxes.push(boxes::fraction(model, rect));
+            let mut shown = boxes::fraction(model, rect);
+            if let Some(g) = s.grab.as_ref().filter(|g| g.id == object.id) {
+                let (dx, dy) = (g.to[0] - g.from[0], g.to[1] - g.from[1]);
+                if g.resize {
+                    shown.w = (shown.w + dx).max(0.01);
+                } else {
+                    shown.x += dx;
+                    shown.y += dy;
+                }
+            }
+            screen.boxes.push(shown);
             if s.selected == Some(object.id) {
                 screen.selected = index;
                 screen.info = info(text);

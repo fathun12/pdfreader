@@ -3,7 +3,7 @@ use std::mem::swap;
 use crate::coords::normalize;
 use crate::error::Error;
 use crate::model::{Id, ObjectKind, PageObject, PdfPageModel, RectPt, Span, TextStyle};
-use crate::spans::reconcile;
+use crate::spans::{reconcile, restyle};
 
 pub trait EditCommand {
     fn execute(&mut self, page: &mut PdfPageModel) -> Result<(), Error>;
@@ -15,7 +15,7 @@ enum Value {
     Rotation(f32),
     /// Teks baru dan potongan gaya yang tertukar bersamanya.
     Text(String, Option<Vec<Span>>),
-    Style(Box<TextStyle>),
+    Style(Box<TextStyle>, Option<Vec<Span>>),
 }
 
 /// Ubah satu sifat objek. Nilai lama dan baru bertukar tempat, jadi undo sama dengan execute.
@@ -42,7 +42,7 @@ impl Set {
     }
 
     pub fn style(id: Id, style: TextStyle) -> Self {
-        let value = Value::Style(Box::new(style));
+        let value = Value::Style(Box::new(style), None);
         Self { id, value }
     }
 
@@ -59,7 +59,13 @@ impl Set {
                 *spans = Some(std::mem::replace(&mut t.spans, next));
                 swap(v, &mut t.content);
             }
-            (Value::Style(v), ObjectKind::Text(t)) => swap(v.as_mut(), &mut t.style),
+            (Value::Style(v, spans), ObjectKind::Text(t)) => {
+                let next = spans
+                    .take()
+                    .unwrap_or_else(|| restyle(&t.spans, &t.style, v));
+                *spans = Some(std::mem::replace(&mut t.spans, next));
+                swap(v.as_mut(), &mut t.style);
+            }
             _ => return Err(Error::NotText),
         }
         Ok(())

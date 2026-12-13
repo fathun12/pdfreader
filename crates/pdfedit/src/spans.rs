@@ -1,4 +1,24 @@
-use crate::model::Span;
+use crate::model::{Span, TextStyle};
+
+/// Sifat kotak yang berubah diteruskan ke semua potongan.
+pub(crate) fn restyle(spans: &[Span], old: &TextStyle, new: &TextStyle) -> Vec<Span> {
+    spans
+        .iter()
+        .map(|span| {
+            let mut span = span.clone();
+            if old.font_size != new.font_size {
+                span.style.font_size = new.font_size;
+            }
+            if old.color != new.color {
+                span.style.color = new.color;
+            }
+            if old.char_spacing != new.char_spacing {
+                span.style.char_spacing = new.char_spacing;
+            }
+            span
+        })
+        .collect()
+}
 
 /// Gaya mengikuti suntingan: awalan dan akhiran yang sama tetap bergaya lama,
 /// bagian yang berubah memakai gaya huruf sebelum titik suntingan.

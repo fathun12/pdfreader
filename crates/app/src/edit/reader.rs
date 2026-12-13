@@ -6,16 +6,33 @@ use std::time::Instant;
 
 use engine::{PageBitmap, Worker};
 use pdfedit::{
-    Caret, Error, HistoryManager, Id, InstalledFonts, ObjectKind, PageSink, PageSource, Pages,
-    PdfFile, PdfPageModel, Previewer, RectPt, Set,
+    Caret, ColorRgba, Error, HistoryManager, Id, InstalledFonts, ObjectKind, PageSink, PageSource,
+    Pages, PdfFile, PdfPageModel, Previewer, RectPt, Set, TextAlign, TextStyle,
 };
 
-use super::draft::{self, EditDraft, Entry};
+use super::draft::{self, EditDraft, Entry, Look};
 use crate::state::Job;
 
 pub(super) type Done = Box<dyn FnOnce(Job, Result<Vec<annot::Saved>, String>) + Send>;
 
+pub(super) enum Change {
+    Move(f32, f32),
+    Width(f32),
+    Size(f32),
+    Leading(f32),
+    Tracking(f32),
+    Align(TextAlign),
+    Color(ColorRgba),
+}
+
 pub(super) enum Request {
+    Format {
+        page: usize,
+        id: Id,
+        change: Change,
+        active: Option<Id>,
+        width: u32,
+    },
     Open {
         path: PathBuf,
         page: usize,
@@ -74,6 +91,7 @@ pub(super) struct Drawn {
     pub boxes: Vec<(Id, RectPt)>,
     pub carets: Vec<Caret>,
     pub texts: Vec<(Id, String)>,
+    pub styles: Vec<(Id, TextStyle)>,
     pub changed: bool,
     pub stepped: bool,
     pub notice: Option<String>,
@@ -169,6 +187,13 @@ fn handle(slot: &mut Option<Doc>, request: Request) -> Option<Reply> {
             width,
         } => Some(slot.as_mut()?.step(page, redo, active, width)),
         Request::Restore { page, texts, width } => Some(slot.as_mut()?.restore(page, texts, width)),
+        Request::Format {
+            page,
+            id,
+            change,
+            active,
+            width,
+        } => Some(slot.as_mut()?.format(page, id, change, active, width)),
         Request::Save { job, done } => {
             let result = save(slot, &job);
             done(job, result);
@@ -241,6 +266,17 @@ fn contents(model: &PdfPageModel) -> Vec<(Id, String)> {
         .collect()
 }
 
+fn styles(model: &PdfPageModel) -> Vec<(Id, TextStyle)> {
+    model
+        .objects
+        .iter()
+        .filter_map(|o| match &o.kind {
+            ObjectKind::Text(t) => Some((o.id, t.style.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
 /// Menulis seluruh perubahan (anotasi dulu, lalu teks) ke file tujuan.
 fn save(slot: &mut Option<Doc>, job: &Job) -> Result<Vec<annot::Saved>, String> {
     let Some(doc) = slot.as_mut().filter(|d| d.path == job.src) else {
@@ -285,17 +321,17 @@ impl Doc {
                 else {
                     continue;
                 };
-                match (&before.kind, &object.kind) {
-                    (ObjectKind::Text(was), ObjectKind::Text(now))
-                        if was.content != now.content =>
-                    {
+                if let (ObjectKind::Text(was), ObjectKind::Text(now)) = (&before.kind, &object.kind)
+                {
+                    let look = Look::of(object.bounds, &now.style);
+                    if was.content != now.content || look != Look::of(before.bounds, &was.style) {
                         out.push(Entry {
                             page,
                             id: object.id.0,
                             content: now.content.clone(),
+                            look: Some(look),
                         });
                     }
-                    _ => {}
                 }
             }
         }
@@ -358,6 +394,7 @@ impl Doc {
             boxes: Vec::new(),
             carets: Vec::new(),
             texts: contents(edited),
+            styles: styles(edited),
             changed,
             stepped: false,
             notice: None,
@@ -459,14 +496,96 @@ impl Doc {
         }
     }
 
+    fn style_of(&self, page: usize, id: Id) -> Option<TextStyle> {
+        let model = self.pages.get(&page)?;
+        match &model.objects.get(model.position(id)?)?.kind {
+            ObjectKind::Text(text) => Some(text.style.clone()),
+            _ => None,
+        }
+    }
+
+    fn command(&self, page: usize, id: Id, change: Change) -> Option<Set> {
+        let model = self.pages.get(&page)?;
+        let mut rect = model.objects.get(model.position(id)?)?.bounds;
+        let old = self.style_of(page, id)?;
+        let mut style = old.clone();
+        match change {
+            Change::Move(dx, dy) => return Some(Set::bounds(id, rect.moved(dx, dy))),
+            Change::Width(dw) => {
+                rect.w = (rect.w + dw).max(8.0);
+                return Some(Set::bounds(id, rect));
+            }
+            Change::Size(d) => style.font_size = (style.font_size + d).clamp(4.0, 144.0),
+            Change::Leading(d) => style.line_spacing = (style.line_spacing + d).clamp(0.8, 3.0),
+            // Lebih dari 0,15 em terbaca sebagai spasi antarhuruf.
+            Change::Tracking(d) => {
+                style.char_spacing = (style.char_spacing + d).clamp(0.0, style.font_size * 0.15)
+            }
+            Change::Align(align) => style.align = align,
+            Change::Color(color) => style.color = color,
+        }
+        (style != old).then(|| Set::style(id, style))
+    }
+
+    fn format(
+        &mut self,
+        page: usize,
+        id: Id,
+        change: Change,
+        active: Option<Id>,
+        width: u32,
+    ) -> Reply {
+        self.typed = None;
+        let Some(step) = self.command(page, id, change) else {
+            return self.shown(page, active, width, false, None);
+        };
+        if let Err(e) = self.history.apply(&mut self.pages, page, Box::new(step)) {
+            return Reply::Unwritable {
+                page,
+                message: e.to_string(),
+            };
+        }
+        match self.draw(page, active, width) {
+            Ok(drawn) => {
+                self.remember();
+                Reply::Drawn(drawn)
+            }
+            Err(e) => {
+                self.history.revert(&mut self.pages);
+                Reply::Rejected {
+                    page,
+                    id,
+                    content: self.content(page, id).unwrap_or_default(),
+                    message: e.to_string(),
+                }
+            }
+        }
+    }
+
+    fn replay(&mut self, entry: Entry) -> Result<(), Error> {
+        self.group += 1;
+        self.typed = None;
+        let (group, page, id) = (self.group, entry.page, Id(entry.id));
+        let step = Box::new(Set::text(id, entry.content));
+        self.history
+            .apply_grouped(&mut self.pages, page, step, group)?;
+        let Some(look) = entry.look else {
+            return Ok(());
+        };
+        let base = self.style_of(page, id).ok_or(Error::Missing)?;
+        let step = Box::new(Set::style(id, look.style(&base)));
+        self.history
+            .apply_grouped(&mut self.pages, page, step, group)?;
+        let step = Box::new(Set::bounds(id, look.rect()));
+        self.history
+            .apply_grouped(&mut self.pages, page, step, group)
+    }
+
     fn restore(&mut self, page: usize, texts: Vec<Entry>, width: u32) -> Reply {
         let total = texts.len();
         let mut failed = 0;
         for entry in texts {
-            let done = self.load(entry.page).and_then(|()| {
-                let step = Box::new(Set::text(Id(entry.id), entry.content));
-                self.history.apply(&mut self.pages, entry.page, step)
-            });
+            let done = self.load(entry.page).and_then(|()| self.replay(entry));
             if done.is_err() {
                 failed += 1;
             }

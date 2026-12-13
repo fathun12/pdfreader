@@ -134,10 +134,10 @@ fn edit(page: ObjectId, old: &PageObject, new: Option<&PageObject>) -> Result<Ed
             new: None,
         });
     };
-    let same =
-        (new.bounds, new.rotation_deg, new.matrix) == (old.bounds, old.rotation_deg, old.matrix);
+    let same = (new.bounds.h, new.rotation_deg, new.matrix)
+        == (old.bounds.h, old.rotation_deg, old.matrix);
     if !same || new.source != old.source {
-        return Err(unsupported("pindah, ubah ukuran, atau putar: bagian 47i"));
+        return Err(unsupported("ubah tinggi atau putar: bagian 47i"));
     }
     let ObjectKind::Text(after) = &new.kind else {
         return Err(Error::NotText);
@@ -173,10 +173,10 @@ fn edit(page: ObjectId, old: &PageObject, new: Option<&PageObject>) -> Result<Ed
         new: Some(Placed {
             text: after.clone(),
             state,
-            left: old.bounds.x,
-            baseline: old.matrix[5],
+            left: new.bounds.x,
+            baseline: old.matrix[5] + (new.bounds.y - old.bounds.y),
             indent: (old.matrix[4] - old.bounds.x).max(0.0),
-            width: old.bounds.w + 0.5,
+            width: new.bounds.w + 0.5,
         }),
     })
 }
@@ -185,6 +185,9 @@ fn check(before: &TextBlock, after: &TextBlock) -> Result<(), Error> {
     let mut same = before.style.clone();
     same.align = after.style.align;
     same.line_spacing = after.style.line_spacing;
+    same.font_size = after.style.font_size;
+    same.color = after.style.color;
+    same.char_spacing = after.style.char_spacing;
     if same != after.style {
         return Err(unsupported(
             "gaya kotak: ubah lewat panel Format, bagian 47i",

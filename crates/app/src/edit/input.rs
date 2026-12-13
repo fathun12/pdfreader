@@ -1,16 +1,26 @@
-use pdfedit::{FontStatus, Id};
+use pdfedit::{ColorRgba, FontStatus, Id};
 
+use super::draft::ALIGNS;
 use super::keys::{Action, Typing};
-use super::reader::Request;
+use super::reader::{Change, Request};
 use super::{boxes, pixel_width, send, view, with};
 use crate::app::MainWindow;
 use crate::controllers::dialog::toast::{self, Kind};
 use crate::state;
 
+/// Seretan kotak; titik sebagai pecahan ukuran halaman.
+pub(super) struct Grab {
+    pub id: Id,
+    pub from: [f32; 2],
+    pub to: [f32; 2],
+    pub resize: bool,
+}
+
 enum Effect {
     Paint,
     Enter(Id, String, [f32; 2]),
-    Leave(Option<Id>),
+    Outside,
+    Take(Id, bool, FontStatus),
     Locked(Id, FontStatus),
 }
 
@@ -45,6 +55,18 @@ fn step(window: &MainWindow, redo: bool) {
     });
 }
 
+fn change(window: &MainWindow, id: Id, change: Change) {
+    if let Some((page, active)) = with(|s| (s.page, s.typing.as_ref().map(|t| t.id))) {
+        send(Request::Format {
+            page,
+            id,
+            change,
+            active,
+            width: pixel_width(window),
+        });
+    }
+}
+
 pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
     if state::with(|s| s.locked()) {
         return;
@@ -52,17 +74,22 @@ pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
     let effect = with(|s| {
         let model = s.model.as_ref()?;
         let point = boxes::point(model, x, y);
+        if let Some(id) = s.selected {
+            if boxes::on_handle(model, &s.moved, id, point) {
+                return Some(Effect::Take(id, true, boxes::find(model, id)?.font));
+            }
+        }
         let Some((id, inside)) = boxes::at(model, &s.moved, point) else {
-            return Some(Effect::Leave(None));
+            return Some(Effect::Outside);
         };
+        let text = boxes::find(model, id)?;
         if !inside {
-            return Some(Effect::Leave(Some(id)));
+            return Some(Effect::Take(id, false, text.font));
         }
         if let Some(t) = s.typing.as_mut().filter(|t| t.id == id) {
             t.move_to(point, shift);
             return Some(Effect::Paint);
         }
-        let text = boxes::find(model, id)?;
         Some(if text.font == FontStatus::Installed {
             Effect::Enter(id, text_of(s.typing.as_ref(), id, &text.content), point)
         } else {
@@ -78,9 +105,24 @@ pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
             });
             draw(window, Some(id));
         }
-        Some(Effect::Leave(selected)) => {
+        Some(Effect::Outside) => {
             leave(window);
-            with(|s| s.selected = selected);
+            with(|s| s.selected = None);
+        }
+        Some(Effect::Take(id, resize, font)) => {
+            leave(window);
+            with(|s| {
+                s.selected = Some(id);
+                s.grab = (font == FontStatus::Installed).then_some(Grab {
+                    id,
+                    from: [x, y],
+                    to: [x, y],
+                    resize,
+                });
+            });
+            if font != FontStatus::Installed {
+                toast::show(window, Kind::Info, view::status(font));
+            }
         }
         Some(Effect::Locked(id, font)) => {
             leave(window);
@@ -102,12 +144,76 @@ fn text_of(typing: Option<&Typing>, id: Id, original: &str) -> String {
 
 pub(super) fn drag(window: &MainWindow, x: f32, y: f32) {
     with(|s| {
+        if let Some(grab) = s.grab.as_mut() {
+            grab.to = [x, y];
+            return;
+        }
         let point = s.model.as_ref().map(|m| boxes::point(m, x, y));
         if let (Some(point), Some(t)) = (point, s.typing.as_mut()) {
             t.move_to(point, true);
         }
     });
     view::paint(window);
+}
+
+fn release(window: &MainWindow, straight: bool) {
+    let moved = with(|s| {
+        let grab = s.grab.take()?;
+        let model = s.model.as_ref()?;
+        let a = boxes::point(model, grab.from[0], grab.from[1]);
+        let b = boxes::point(model, grab.to[0], grab.to[1]);
+        Some((grab.id, grab.resize, b[0] - a[0], b[1] - a[1]))
+    })
+    .flatten();
+    let Some((id, resize, mut dx, mut dy)) = moved else {
+        return;
+    };
+    if straight && dx.abs() > dy.abs() {
+        dy = 0.0;
+    } else if straight {
+        dx = 0.0;
+    }
+    let edit = if resize {
+        (dx.abs() >= 1.0).then_some(Change::Width(dx))
+    } else {
+        (dx.abs() >= 1.0 || dy.abs() >= 1.0).then_some(Change::Move(dx, dy))
+    };
+    match edit {
+        Some(edit) => change(window, id, edit),
+        None => view::paint(window),
+    }
+}
+
+pub(super) fn format(window: &MainWindow, name: &str, value: f32, color: slint::Color) {
+    if state::with(|s| s.locked()) {
+        return;
+    }
+    if name == "release" {
+        release(window, value > 0.0);
+        return;
+    }
+    let edit = match name {
+        "size" => Change::Size(value),
+        "leading" => Change::Leading(value),
+        "tracking" => Change::Tracking(value),
+        "align" => match ALIGNS.get(value as usize) {
+            Some(align) => Change::Align(*align),
+            None => return,
+        },
+        "color" => {
+            let c = color.to_argb_u8();
+            Change::Color(ColorRgba {
+                r: c.red,
+                g: c.green,
+                b: c.blue,
+                a: 255,
+            })
+        }
+        _ => return,
+    };
+    if let Some(id) = with(|s| s.selected).flatten() {
+        change(window, id, edit);
+    }
 }
 
 pub(super) fn key(window: &MainWindow, name: &str, ctrl: bool, shift: bool) -> bool {

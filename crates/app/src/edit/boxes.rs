@@ -1,4 +1,4 @@
-use pdfedit::{Id, ObjectKind, PageObject, PdfPageModel, RectPt, TextBlock, PX_PER_PT};
+use pdfedit::{Id, ObjectKind, PageObject, PdfPageModel, RectPt, TextBlock, TextStyle, PX_PER_PT};
 
 use crate::app::EditBox;
 
@@ -39,6 +39,26 @@ pub(super) fn fraction(model: &PdfPageModel, rect: RectPt) -> EditBox {
 pub(super) fn point(model: &PdfPageModel, x: f32, y: f32) -> [f32; 2] {
     let (width, height) = page_px(model);
     model.frame.px_to_pt([x * width, y * height], 1.0)
+}
+
+pub(super) fn restyle(model: &mut PdfPageModel, id: Id, style: &TextStyle) {
+    let Some(at) = model.position(id) else { return };
+    if let Some(ObjectKind::Text(text)) = model.objects.get_mut(at).map(|o| &mut o.kind) {
+        text.style = style.clone();
+    }
+}
+
+/// Pegangan lebar di tengah sisi kanan.
+pub(super) fn on_handle(
+    model: &PdfPageModel,
+    moved: &[(Id, RectPt)],
+    id: Id,
+    [x, y]: [f32; 2],
+) -> bool {
+    texts(model)
+        .find(|(o, _)| o.id == id)
+        .map(|(o, _)| rect_of(o, moved))
+        .is_some_and(|r| (x - r.x - r.w).abs() <= 4.0 && (y - r.y - r.h / 2.0).abs() <= 4.0)
 }
 
 fn contains(r: RectPt, [x, y]: [f32; 2], grow: f32) -> bool {

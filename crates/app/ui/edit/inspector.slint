@@ -1,10 +1,15 @@
 import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { IconButton } from "../components/icon-button.slint";
 
 export struct EditInfo {
     selected: bool,
+    editable: bool,
     font: string,
     size: string,
-    align: string,
+    align: int,
+    leading: string,
+    tracking: string,
     status: string,
     color: color,
 }
@@ -15,8 +20,50 @@ component Line inherits Text {
     wrap: word-wrap;
 }
 
+component Title inherits Text {
+    font-size: Theme.size-small;
+    font-weight: 600;
+    color: Theme.text-secondary;
+}
+
+component Stepper inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    callback step(float);
+    spacing: 4px;
+
+    Line {
+        text: root.label;
+        horizontal-stretch: 1;
+        vertical-alignment: center;
+    }
+    IconButton {
+        compact: true;
+        icon: Icons.minus;
+        tip: "Kurangi";
+        clicked => {
+            root.step(-1);
+        }
+    }
+    Line {
+        width: 36px;
+        text: root.value;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    IconButton {
+        compact: true;
+        icon: Icons.plus;
+        tip: "Tambah";
+        clicked => {
+            root.step(1);
+        }
+    }
+}
+
 export component EditInspector inherits Rectangle {
     in property <EditInfo> info;
+    callback restyle(string, float, color);
 
     background: Theme.bg-sidebar;
 
@@ -25,35 +72,102 @@ export component EditInspector inherits Rectangle {
         spacing: 8px;
         alignment: start;
 
-        Text {
+        Title {
             text: root.info.selected ? "FORMAT" : "EDIT PDF";
-            font-size: Theme.size-small;
-            font-weight: 600;
-            color: Theme.text-secondary;
         }
-
         if !root.info.selected: Line {
             text: "Klik kotak teks di halaman.";
         }
         if root.info.selected: Line {
             text: root.info.font;
         }
-        if root.info.selected: Line {
-            text: root.info.size;
-        }
-        if root.info.selected: HorizontalLayout {
-            alignment: start;
+        if root.info.selected && root.info.editable: VerticalLayout {
+            spacing: 8px;
 
-            Rectangle {
-                width: 18px;
-                height: 18px;
-                background: root.info.color;
-                border-width: 1px;
-                border-color: Theme.border-hairline;
+            Stepper {
+                label: "Ukuran";
+                value: root.info.size;
+                step(d) => {
+                    root.restyle("size", d, #000000);
+                }
             }
-        }
-        if root.info.selected: Line {
-            text: root.info.align;
+            HorizontalLayout {
+                alignment: start;
+                spacing: 6px;
+
+                for swatch in [#000000, #6e6e6e, #ffffff, #d93025, #1473e6, #1e9e5a]: Rectangle {
+                    width: 18px;
+                    height: 18px;
+                    background: swatch;
+                    border-width: swatch == root.info.color ? 2px : 1px;
+                    border-color: swatch == root.info.color ? Theme.accent-primary : Theme.border-hairline;
+
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.restyle("color", 0, swatch);
+                        }
+                    }
+                }
+            }
+            Title {
+                text: "PARAGRAPH";
+            }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 2px;
+
+                IconButton {
+                    compact: true;
+                    icon: @image-url("../../../../assets/icons/align-left.svg");
+                    tip: "Rata kiri";
+                    active: root.info.align == 0;
+                    clicked => {
+                        root.restyle("align", 0, #000000);
+                    }
+                }
+                IconButton {
+                    compact: true;
+                    icon: @image-url("../../../../assets/icons/align-center.svg");
+                    tip: "Rata tengah";
+                    active: root.info.align == 1;
+                    clicked => {
+                        root.restyle("align", 1, #000000);
+                    }
+                }
+                IconButton {
+                    compact: true;
+                    icon: @image-url("../../../../assets/icons/align-right.svg");
+                    tip: "Rata kanan";
+                    active: root.info.align == 2;
+                    clicked => {
+                        root.restyle("align", 2, #000000);
+                    }
+                }
+                IconButton {
+                    compact: true;
+                    icon: @image-url("../../../../assets/icons/align-justify.svg");
+                    tip: "Rata kiri-kanan";
+                    active: root.info.align == 3;
+                    clicked => {
+                        root.restyle("align", 3, #000000);
+                    }
+                }
+            }
+            Stepper {
+                label: "Baris";
+                value: root.info.leading;
+                step(d) => {
+                    root.restyle("leading", d * 0.1, #000000);
+                }
+            }
+            Stepper {
+                label: "Huruf";
+                value: root.info.tracking;
+                step(d) => {
+                    root.restyle("tracking", d * 0.25, #000000);
+                }
+            }
         }
         if root.info.selected: Line {
             text: root.info.status;
