@@ -44,17 +44,26 @@ impl<'a> Font<'a> {
             .and_then(|o| o.as_name().ok())
             .map(|n| String::from_utf8_lossy(n).into_owned())
             .unwrap_or_default();
-        let family = without_subset(&base).to_string();
+        let mut family = without_subset(&base).to_string();
         let lower = family.to_lowercase();
-        let status = if subtype == Some(b"Type3".as_slice()) {
+        let type3 = subtype == Some(b"Type3".as_slice());
+        let stand_in = if type3 || installed.has(&family) {
+            None
+        } else {
+            installed.stand_in(&family)
+        };
+        let status = if type3 {
             FontStatus::Missing
-        } else if installed.has(&family) {
+        } else if installed.has(&family) || stand_in.is_some() {
             FontStatus::Installed
         } else if embedded {
             FontStatus::EmbeddedOnly
         } else {
             FontStatus::Missing
         };
+        if let Some(name) = stand_in {
+            family = name;
+        }
         let (widths, fallback) = if two_byte {
             let fallback = number_at(doc, owner, b"DW").unwrap_or(1000.0);
             (cid_widths(doc, owner), fallback)

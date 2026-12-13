@@ -9,6 +9,7 @@ export struct SwatchItem {
 export component Swatch inherits Rectangle {
     in property <color> fill;
     in property <string> tip;
+    in property <string> tip-side: "bottom";
     in property <bool> active;
     callback clicked();
 

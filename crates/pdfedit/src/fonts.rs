@@ -112,6 +112,32 @@ impl InstalledFonts {
         self.names.contains_key(&key(name))
     }
 
+    pub fn stand_in(&self, name: &str) -> Option<String> {
+        let lower = name.to_lowercase();
+        let family = if lower.contains("mono") || lower.contains("courier") {
+            "Courier New"
+        } else if lower.contains("sans") || lower.contains("arial") || lower.contains("helvetica") {
+            "Arial"
+        } else if [
+            "serif", "times", "roman", "georgia", "garamond", "palatino", "cambria", "minion",
+        ]
+        .iter()
+        .any(|k| lower.contains(k))
+        {
+            "Times New Roman"
+        } else {
+            return None;
+        };
+        let style = match traits(name) {
+            (false, false) => "",
+            (true, false) => " Bold",
+            (false, true) => " Italic",
+            (true, true) => " Bold Italic",
+        };
+        let full = format!("{family}{style}");
+        self.has(&full).then_some(full)
+    }
+
     pub fn file(&self, name: &str) -> Option<&FontFile> {
         self.names.get(&key(name))?.as_ref()
     }

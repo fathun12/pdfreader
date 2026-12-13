@@ -653,30 +653,41 @@ export component MainWindow inherits Window {
                         padding: 8px;
                         spacing: 4px;
 
-                        if root.tool == "highlight" || root.tool == "marker": Chip {
-                            label: "Teks";
+                        if root.tool == "highlight" || root.tool == "marker": IconButton {
+                            compact: true;
+                            icon: Icons.highlight;
+                            tip: "Sorot teks";
                             active: root.tool == "highlight";
                             clicked => {
                                 root.tool = "highlight";
                             }
                         }
-                        if root.tool == "highlight" || root.tool == "marker": Chip {
-                            label: "Bebas";
+                        if root.tool == "highlight" || root.tool == "marker": IconButton {
+                            compact: true;
+                            icon: Icons.draw;
+                            tip: "Sorot bebas";
                             active: root.tool == "marker";
                             clicked => {
                                 root.tool = "marker";
                             }
                         }
-                        for value in [25, 50, 75, 100]: Chip {
-                            label: "\{value}%";
-                            active: (root.tool == "draw" ? root.ink-opacity : root.hl-opacity) == value;
-                            clicked => {
-                                if root.tool == "draw" {
-                                    root.ink-opacity = value;
-                                } else {
-                                    root.hl-opacity = value;
+                        for value in [25, 50, 75, 100]: Rectangle {
+                            width: 24px;
+
+                            Swatch {
+                                x: 0px;
+                                y: (parent.height - self.height) / 2;
+                                fill: Theme.text-primary.with-alpha(value * 0.01);
+                                tip: "\{value}%";
+                                active: (root.tool == "draw" ? root.ink-opacity : root.hl-opacity) == value;
+                                clicked => {
+                                    if root.tool == "draw" {
+                                        root.ink-opacity = value;
+                                    } else {
+                                        root.hl-opacity = value;
+                                    }
+                                    root.opacity-picked(value);
                                 }
-                                root.opacity-picked(value);
                             }
                         }
                     }
