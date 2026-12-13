@@ -6,11 +6,12 @@ export component IconButton inherits Rectangle {
     in property <string> tip;
     in property <string> tip-side: "bottom";
     in property <bool> active;
+    in property <bool> compact;
     callback clicked();
     out property <bool> hovered: area.has-hover;
 
-    width: Theme.control;
-    height: Theme.control;
+    width: root.compact ? Theme.control-compact : Theme.control;
+    height: root.compact ? Theme.control-compact : Theme.control;
 
     face := Rectangle {
         width: parent.width;
@@ -24,8 +25,8 @@ export component IconButton inherits Rectangle {
 
         Image {
             source: root.icon;
-            width: 18px;
-            height: 18px;
+            width: root.compact ? 16px : 18px;
+            height: root.compact ? 16px : 18px;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             colorize: Theme.text-primary;

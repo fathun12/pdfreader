@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { Pill } from "../components/pill.slint";
+import { FlatBar } from "../components/flat-bar.slint";
 import { IconButton } from "../components/icon-button.slint";
 
 export struct CellItem {
@@ -225,19 +225,18 @@ export component OrganizeView inherits Rectangle {
             }
         }
 
-        Pill {
-            x: (parent.width - self.width) / 2;
-            y: 12px;
-            width: bar.preferred-width;
-            height: Theme.control + 8px;
-
-            TouchArea { }
+        FlatBar {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
 
             bar := HorizontalLayout {
                 padding: 4px;
                 spacing: 2px;
+                alignment: center;
 
                 IconButton {
+                    compact: true;
                     icon: Icons.turn-left;
                     tip: "Putar ke kiri";
                     opacity: root.info.selected > 0 ? 1 : 0.4;
@@ -247,6 +246,7 @@ export component OrganizeView inherits Rectangle {
                 }
 
                 IconButton {
+                    compact: true;
                     icon: Icons.turn-right;
                     tip: "Putar ke kanan";
                     opacity: root.info.selected > 0 ? 1 : 0.4;
@@ -256,6 +256,7 @@ export component OrganizeView inherits Rectangle {
                 }
 
                 IconButton {
+                    compact: true;
                     icon: Icons.blank;
                     tip: "Sisipkan halaman kosong";
                     clicked => {
@@ -264,6 +265,7 @@ export component OrganizeView inherits Rectangle {
                 }
 
                 IconButton {
+                    compact: true;
                     icon: Icons.trash;
                     tip: "Hapus halaman";
                     opacity: root.info.selected > 0 ? 1 : 0.4;
@@ -275,6 +277,7 @@ export component OrganizeView inherits Rectangle {
                 Rule { }
 
                 IconButton {
+                    compact: true;
                     icon: Icons.undo;
                     tip: "Urungkan";
                     opacity: root.info.changed ? 1 : 0.4;
@@ -297,6 +300,7 @@ export component OrganizeView inherits Rectangle {
                 Rule { }
 
                 IconButton {
+                    compact: true;
                     icon: Icons.copy;
                     tip: "Terapkan sebagai…";
                     opacity: root.info.changed ? 1 : 0.4;
@@ -306,6 +310,7 @@ export component OrganizeView inherits Rectangle {
                 }
 
                 IconButton {
+                    compact: true;
                     icon: Icons.check;
                     tip: "Terapkan";
                     active: root.info.changed;
@@ -316,6 +321,7 @@ export component OrganizeView inherits Rectangle {
                 }
 
                 IconButton {
+                    compact: true;
                     icon: Icons.close;
                     tip: "Batal";
                     clicked => {

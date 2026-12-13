@@ -23,23 +23,24 @@ export component TopBar inherits Rectangle {
     in property <bool> splitting;
     in property <[TabRow]> tabs;
 
-    height: Theme.topbar-height;
-    background: Theme.surface;
+    height: 36px;
+    background: Theme.bg-topbar;
 
     Rectangle {
         y: parent.height - 1px;
         height: 1px;
-        background: Theme.line;
+        background: Theme.border-hairline;
     }
 
     HorizontalLayout {
         padding-left: 8px;
         padding-right: 8px;
-        padding-top: (Theme.topbar-height - Theme.control) / 2;
-        padding-bottom: (Theme.topbar-height - Theme.control) / 2;
-        spacing: 4px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+        spacing: 2px;
 
         IconButton {
+            compact: true;
             icon: Icons.open;
             tip: "Buka PDF";
             clicked => {
@@ -50,6 +51,7 @@ export component TopBar inherits Rectangle {
             horizontal-stretch: 1;
 
             IconButton {
+                compact: true;
                 x: 0px;
                 y: (parent.height - self.height) / 2;
                 icon: Icons.home;
@@ -61,9 +63,10 @@ export component TopBar inherits Rectangle {
             }
 
             for tab[index] in root.tabs: TabItem {
-                x: Theme.control + 4px + index * self.width;
+                x: Theme.control-compact + 4px + index * self.width;
                 y: (parent.height - self.height) / 2;
-                width: min(200px, (tabs-area.width - Theme.control - 4px) / max(root.tabs.length, 1));
+                width: min(200px, (tabs-area.width - Theme.control-compact - 4px) / max(root.tabs.length, 1));
+                height: 28px;
                 title: tab.title;
                 active: tab.active && !root.home-active;
                 dirty: tab.dirty;
@@ -76,6 +79,7 @@ export component TopBar inherits Rectangle {
             }
         }
         IconButton {
+            compact: true;
             icon: Icons.organize;
             tip: "Atur halaman";
             active: root.organizing;
@@ -84,6 +88,7 @@ export component TopBar inherits Rectangle {
             }
         }
         IconButton {
+            compact: true;
             icon: Icons.merge;
             tip: "Gabung PDF";
             active: root.merging;
@@ -92,6 +97,7 @@ export component TopBar inherits Rectangle {
             }
         }
         IconButton {
+            compact: true;
             icon: Icons.split;
             tip: "Pecah atau ekstrak PDF";
             active: root.splitting;
@@ -100,6 +106,7 @@ export component TopBar inherits Rectangle {
             }
         }
         IconButton {
+            compact: true;
             icon: Icons.search;
             tip: "Cari";
             clicked => {
@@ -107,6 +114,7 @@ export component TopBar inherits Rectangle {
             }
         }
         IconButton {
+            compact: true;
             icon: Icons.save;
             tip: "Simpan";
             active: root.dirty;
@@ -115,15 +123,17 @@ export component TopBar inherits Rectangle {
             }
         }
         IconButton {
+            compact: true;
             icon: Icons.copy;
             tip: "Simpan sebagai";
             clicked => {
                 root.save-as();
             }
         }
-        IconButton { icon: Icons.share; tip: "Bagikan"; }
-        IconButton { icon: Icons.print; tip: "Cetak"; }
+        IconButton { compact: true; icon: Icons.share; tip: "Bagikan"; }
+        IconButton { compact: true; icon: Icons.print; tip: "Cetak"; }
         IconButton {
+            compact: true;
             icon: Icons.sliders;
             tip: "Pengaturan";
             clicked => {
@@ -131,6 +141,7 @@ export component TopBar inherits Rectangle {
             }
         }
         IconButton {
+            compact: true;
             icon: Theme.dark ? Icons.sun : Icons.moon;
             tip: Theme.dark ? "Mode terang" : "Mode gelap";
             clicked => {

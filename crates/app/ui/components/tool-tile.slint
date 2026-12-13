@@ -1,0 +1,75 @@
+import { Theme } from "../theme.slint";
+
+// Item pita alat Beranda: 170x64, datar. Ikon 16px, judul 12px semibold, deskripsi 11px dua baris.
+export component ToolTile inherits Rectangle {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> about;
+    callback clicked();
+
+    width: 170px;
+    height: 64px;
+    border-radius: Theme.radius-md;
+    border-width: keys.has-focus ? 2px : 0px;
+    border-color: Theme.accent-primary;
+    background: area.pressed ? Theme.bg-active-pill : area.has-hover ? Theme.bg-hover : transparent;
+    animate background {
+        duration: Theme.dur-fast;
+        easing: ease-out;
+    }
+
+    Image {
+        x: 10px;
+        y: 10px;
+        width: 16px;
+        height: 16px;
+        source: root.icon;
+        colorize: Theme.text-primary;
+    }
+
+    Text {
+        x: 32px;
+        y: 8px;
+        width: parent.width - 42px;
+        height: 20px;
+        text: root.title;
+        overflow: elide;
+        vertical-alignment: center;
+        font-size: Theme.size-body;
+        font-weight: 600;
+        color: Theme.text-primary;
+    }
+
+    Text {
+        x: 10px;
+        y: 30px;
+        width: parent.width - 20px;
+        height: 30px;
+        text: root.about;
+        wrap: word-wrap;
+        overflow: elide;
+        font-size: Theme.size-small;
+        color: Theme.text-secondary;
+    }
+
+    keys := FocusScope {
+        width: parent.width;
+        height: parent.height;
+
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return EventResult.accept;
+            }
+            EventResult.reject
+        }
+    }
+
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            keys.focus();
+            root.clicked();
+        }
+    }
+}

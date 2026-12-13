@@ -1,0 +1,18 @@
+import { Theme } from "../theme.slint";
+
+// Bilah alat datar selebar halaman: 36px, garis hairline di bawah. Pengganti kapsul melayang.
+// Menahan klik ke halaman di bawahnya.
+export component FlatBar inherits Rectangle {
+    height: 36px;
+    background: Theme.bg-topbar;
+
+    TouchArea { }
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.border-hairline;
+    }
+
+    @children
+}

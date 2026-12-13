@@ -1,10 +1,10 @@
+import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { ToolInfo } from "../tools.slint";
 import { IconButton } from "../components/icon-button.slint";
-import { ScrollBar } from "../components/scrollbar.slint";
 import { SideItem } from "../components/side-item.slint";
-import { ToolCard } from "../components/tool-card.slint";
+import { ToolTile } from "../components/tool-tile.slint";
 import { SettingsPage } from "settings-page.slint";
 
 export struct HomeRow {
@@ -16,8 +16,8 @@ export struct HomeRow {
 }
 
 component Muted inherits Text {
-    font-size: 12px;
-    color: Theme.text-muted;
+    font-size: Theme.size-small;
+    color: Theme.text-secondary;
     vertical-alignment: center;
     overflow: elide;
 }
@@ -33,30 +33,34 @@ export component HomeView inherits Rectangle {
     callback refresh(bool);
     callback tool-open(string);
 
-    property <length> pad: 24px;
-    property <length> gap: 12px;
-    property <length> card-h: 112px;
-    property <length> row-h: 48px;
+    property <length> pad: 20px;
+    property <length> gap: 16px;
+    property <length> tile-w: 170px;
+    property <length> tile-h: 64px;
+    property <length> row-h: 36px;
+    // Ruang untuk batang gulir ListView, supaya header kolom dan baris tetap sejajar.
+    property <length> bar-reserve: 16px;
     property <bool> settings-on: root.section == "settings";
     property <bool> tools-on: root.section == "recent";
-    property <int> cols: max(1, min(ToolInfo.all.length, floor((m.width - 2 * root.pad + root.gap) / (190px + root.gap))));
+    property <int> cols: max(1, min(ToolInfo.all.length, floor((m.width - 2 * root.pad + root.gap) / (root.tile-w + root.gap))));
     property <int> tool-rows: ceil(ToolInfo.all.length / root.cols);
-    property <length> card-w: (m.width - 2 * root.pad - (root.cols - 1) * root.gap) / root.cols;
-    property <length> grid-h: root.tool-rows * root.card-h + (root.tool-rows - 1) * root.gap;
-    property <length> top: root.tools-on ? 64px + root.grid-h + 32px : 20px;
-    property <length> head-y: root.top + 48px;
-    property <length> list-y: root.head-y + 28px;
+    property <length> grid-h: root.tool-rows * root.tile-h + (root.tool-rows - 1) * root.gap;
+    // "Alat" 12 + 24, jarak 8, pita, bawah 16. Tanpa pita (bagian selain Terbaru) tingginya 0.
+    property <length> ribbon-h: root.tools-on ? 12px + 24px + 8px + root.grid-h + 16px : 0px;
+    property <length> title-y: root.ribbon-h + 8px;
+    property <length> head-y: root.ribbon-h + 40px;
+    property <length> list-y: root.head-y + 24px;
     property <length> size-w: 84px;
-    property <length> when-w: 132px;
-    property <length> size-x: m.width - root.pad - root.size-w;
+    property <length> when-w: 120px;
+    property <length> size-x: m.width - root.pad - root.bar-reserve - root.size-w;
     property <length> when-x: root.size-x - root.when-w;
-    property <length> name-x: root.pad + 36px;
+    property <length> name-x: root.pad + 52px;
     property <length> text-w: root.when-x - root.name-x - 12px;
     property <length> name-w: root.text-w * 0.58;
     property <length> folder-x: root.name-x + root.name-w + 12px;
     property <length> folder-w: root.text-w - root.name-w - 12px;
 
-    background: Theme.bg;
+    background: Theme.bg-window;
     clip: true;
 
     function pick(id: string) {
@@ -65,21 +69,17 @@ export component HomeView inherits Rectangle {
     }
 
     HorizontalLayout {
+        spacing: 0px;
+        padding: 0px;
+
         Rectangle {
             width: 220px;
-            background: Theme.surface;
-
-            Rectangle {
-                x: parent.width - 1px;
-                y: 0px;
-                width: 1px;
-                height: parent.height;
-                background: Theme.line;
-            }
+            background: Theme.bg-sidebar;
 
             VerticalLayout {
-                padding: 12px;
-                spacing: 4px;
+                padding: 8px;
+                padding-top: 12px;
+                spacing: 2px;
                 alignment: start;
 
                 SideItem {
@@ -101,17 +101,18 @@ export component HomeView inherits Rectangle {
                 }
 
                 Rectangle {
-                    height: 36px;
+                    height: 32px;
 
                     Text {
-                        x: 12px;
+                        x: 10px;
                         y: 0px;
-                        width: parent.width - 24px;
-                        height: parent.height;
+                        width: parent.width - 20px;
+                        height: parent.height - 4px;
                         text: "Berkas";
                         vertical-alignment: bottom;
-                        font-size: 12px;
-                        color: Theme.text-muted;
+                        font-size: Theme.size-small;
+                        font-weight: 600;
+                        color: Theme.text-secondary;
                     }
                 }
 
@@ -126,9 +127,9 @@ export component HomeView inherits Rectangle {
             }
 
             SideItem {
-                x: 12px;
-                y: parent.height - self.height - 12px;
-                width: parent.width - 24px;
+                x: 8px;
+                y: parent.height - self.height - 8px;
+                width: parent.width - 16px;
                 icon: Icons.gear;
                 label: "Pengaturan";
                 active: root.settings-on;
@@ -138,133 +139,151 @@ export component HomeView inherits Rectangle {
             }
         }
 
+        Rectangle {
+            width: 1px;
+            background: Theme.border-hairline;
+        }
+
         m := Rectangle {
             horizontal-stretch: 1;
 
-            flick := Flickable {
-                x: 0px;
-                y: 0px;
-                width: parent.width;
-                height: parent.height;
+            if root.tools-on: Text {
+                x: root.pad;
+                y: 12px;
+                width: parent.width - 2 * root.pad;
+                height: 24px;
+                text: "Alat";
+                vertical-alignment: center;
+                font-size: Theme.size-title;
+                font-weight: 600;
+                color: Theme.text-primary;
+            }
+
+            for tool[index] in ToolInfo.all: ToolTile {
+                visible: root.tools-on;
+                x: root.pad + mod(index, root.cols) * (root.tile-w + root.gap);
+                y: 44px + floor(index / root.cols) * (root.tile-h + root.gap);
+                icon: tool.icon;
+                title: tool.title;
+                about: tool.about;
+                clicked => {
+                    root.tool-open(tool.id);
+                }
+            }
+
+            Text {
                 visible: !root.settings-on;
-                content-width: self.width;
-                content-height: root.list-y + max(root.rows.length, 1) * root.row-h + 24px;
+                x: root.pad;
+                y: root.title-y;
+                width: 150px;
+                height: 24px;
+                text: root.section == "recent" ? "Terbaru" : root.section == "starred" ? "Berbintang" : "Dokumen Anda";
+                vertical-alignment: center;
+                font-size: Theme.size-title;
+                font-weight: 600;
+                color: Theme.text-primary;
+            }
 
-                if root.tools-on: Text {
-                    x: root.pad;
-                    y: 20px;
-                    width: parent.width - 2 * root.pad;
-                    height: 28px;
-                    text: "Alat";
-                    vertical-alignment: center;
-                    font-size: 16px;
-                    font-weight: 600;
-                    color: Theme.text;
-                }
+            Text {
+                visible: !root.settings-on && root.error != "";
+                x: root.pad + 156px;
+                y: root.title-y;
+                width: max(parent.width - 2 * root.pad - 156px - 36px, 0px);
+                height: 24px;
+                text: root.error;
+                overflow: elide;
+                vertical-alignment: center;
+                font-size: Theme.size-body;
+                color: Theme.danger;
+            }
 
-                for tool[index] in ToolInfo.all: ToolCard {
-                    visible: root.tools-on;
-                    x: root.pad + mod(index, root.cols) * (root.card-w + root.gap);
-                    y: 64px + floor(index / root.cols) * (root.card-h + root.gap);
-                    width: root.card-w;
-                    icon: tool.icon;
-                    title: tool.title;
-                    about: tool.about;
-                    clicked => {
-                        root.tool-open(tool.id);
-                    }
+            IconButton {
+                visible: !root.settings-on;
+                compact: true;
+                x: parent.width - self.width - root.pad;
+                y: root.title-y - 2px;
+                icon: Icons.open;
+                tip: "Buka PDF";
+                clicked => {
+                    root.open-file();
                 }
+            }
 
-                Text {
-                    x: root.pad;
-                    y: root.top;
-                    width: parent.width - 2 * root.pad - Theme.control - 8px;
-                    height: 32px;
-                    text: root.section == "recent" ? "Terbaru" : root.section == "starred" ? "Berbintang" : "Dokumen Anda";
-                    vertical-alignment: center;
-                    font-size: 20px;
-                    font-weight: 600;
-                    color: Theme.text;
-                }
+            Muted {
+                visible: !root.settings-on;
+                x: root.name-x;
+                y: root.head-y;
+                width: root.name-w;
+                height: 24px;
+                text: "Nama";
+            }
 
-                IconButton {
-                    x: parent.width - self.width - root.pad;
-                    y: root.top - 2px;
-                    icon: Icons.open;
-                    tip: "Buka PDF";
-                    clicked => {
-                        root.open-file();
-                    }
-                }
+            Muted {
+                visible: !root.settings-on;
+                x: root.folder-x;
+                y: root.head-y;
+                width: root.folder-w;
+                height: 24px;
+                text: "Folder";
+            }
 
-                if root.error != "": Text {
-                    x: root.pad;
-                    y: root.top + 34px;
-                    width: parent.width - 2 * root.pad;
-                    height: 22px;
-                    text: root.error;
-                    overflow: elide;
-                    vertical-alignment: center;
-                    font-size: 13px;
-                    color: Theme.danger;
-                }
+            Muted {
+                visible: !root.settings-on;
+                x: root.when-x;
+                y: root.head-y;
+                width: root.when-w;
+                height: 24px;
+                text: root.section == "documents" ? "Diubah" : "Dibuka";
+            }
 
-                Muted {
-                    x: root.name-x;
-                    y: root.head-y;
-                    width: root.name-w;
-                    height: 24px;
-                    text: "Nama";
-                }
+            Muted {
+                visible: !root.settings-on;
+                x: root.size-x;
+                y: root.head-y;
+                width: root.size-w;
+                height: 24px;
+                text: "Ukuran";
+            }
 
-                Muted {
-                    x: root.folder-x;
-                    y: root.head-y;
-                    width: root.folder-w;
-                    height: 24px;
-                    text: "Folder";
-                }
+            Rectangle {
+                visible: !root.settings-on;
+                x: 0px;
+                y: root.list-y - 1px;
+                width: parent.width;
+                height: 1px;
+                background: Theme.border-subtle;
+            }
 
-                Muted {
-                    x: root.when-x;
-                    y: root.head-y;
-                    width: root.when-w;
-                    height: 24px;
-                    text: root.section == "documents" ? "Diubah" : "Dibuka";
-                }
-
-                Muted {
-                    x: root.size-x;
-                    y: root.head-y;
-                    width: root.size-w;
-                    height: 24px;
-                    text: "Ukuran";
-                }
-
-                Rectangle {
-                    x: 0px;
-                    y: root.list-y - 1px;
-                    width: parent.width;
-                    height: 1px;
-                    background: Theme.line;
-                }
+            ListView {
+                visible: !root.settings-on;
+                x: 0px;
+                y: root.list-y;
+                width: parent.width;
+                height: max(parent.height - root.list-y, 0px);
 
                 for row[index] in root.rows: Rectangle {
-                    x: 0px;
-                    y: root.list-y + index * root.row-h;
-                    width: flick.width;
                     height: root.row-h;
 
                     Rectangle {
-                        x: 8px;
-                        y: 2px;
-                        width: parent.width - 16px;
-                        height: parent.height - 4px;
-                        border-radius: Theme.radius-md;
-                        background: row-area.pressed ? Theme.line : row-area.has-hover || star-area.has-hover ? Theme.hover : transparent;
+                        background: row-area.pressed ? Theme.bg-active-pill : row-area.has-hover || star-area.has-hover ? Theme.bg-hover : transparent;
                         animate background {
                             duration: Theme.dur-fast;
                         }
+                    }
+
+                    Rectangle {
+                        y: parent.height - 1px;
+                        height: 1px;
+                        background: Theme.border-subtle;
+                    }
+
+                    Image {
+                        x: root.pad + 28px;
+                        y: (parent.height - self.height) / 2;
+                        width: 16px;
+                        height: 16px;
+                        source: Icons.file;
+                        colorize: Theme.text-secondary;
                     }
 
                     Text {
@@ -275,8 +294,8 @@ export component HomeView inherits Rectangle {
                         text: row.name;
                         vertical-alignment: center;
                         overflow: elide;
-                        font-size: 13px;
-                        color: Theme.text;
+                        font-size: Theme.size-body;
+                        color: Theme.text-primary;
                     }
 
                     Muted {
@@ -311,25 +330,20 @@ export component HomeView inherits Rectangle {
                     }
 
                     Rectangle {
-                        x: root.pad - 4px;
+                        x: root.pad - 2px;
                         y: (parent.height - self.height) / 2;
-                        width: 28px;
-                        height: 28px;
+                        width: 24px;
+                        height: 24px;
                         border-radius: Theme.radius-sm;
-                        background: star-area.has-hover ? Theme.hover : transparent;
-                        transform-scale: star-area.pressed ? 0.8 : 1.0;
-                        animate transform-scale {
-                            duration: 240ms;
-                            easing: cubic-bezier(0.34, 1.56, 0.64, 1);
-                        }
+                        background: star-area.has-hover ? Theme.bg-active-pill : transparent;
 
                         Image {
-                            x: 6px;
-                            y: 6px;
-                            width: 16px;
-                            height: 16px;
+                            x: 5px;
+                            y: 5px;
+                            width: 14px;
+                            height: 14px;
                             source: row.starred ? Icons.star-filled : Icons.star;
-                            colorize: row.starred ? Theme.accent : Theme.text-muted;
+                            colorize: row.starred ? Theme.text-primary : Theme.text-secondary;
                         }
 
                         star-area := TouchArea {
@@ -340,32 +354,18 @@ export component HomeView inherits Rectangle {
                         }
                     }
                 }
-
-                if root.rows.length == 0: Text {
-                    x: 0px;
-                    y: root.list-y + 8px;
-                    width: parent.width;
-                    height: 60px;
-                    text: root.loading ? "Memuat…" : root.section == "recent" ? "Belum ada file yang dibuka" : root.section == "starred" ? "Belum ada file berbintang" : "Tidak ada PDF di folder Dokumen";
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    font-size: 14px;
-                    color: Theme.text-muted;
-                }
             }
 
-            if !root.settings-on: ScrollBar {
-                vertical: true;
-                x: parent.width - self.width;
-                y: 0px;
-                width: 12px;
-                height: parent.height;
-                extent: flick.content-height;
-                view: flick.height;
-                value: -flick.content-y;
-                scrolled(value) => {
-                    flick.content-y = -value;
-                }
+            if !root.settings-on && root.rows.length == 0: Text {
+                x: 0px;
+                y: root.list-y + 12px;
+                width: parent.width;
+                height: 40px;
+                text: root.loading ? "Memuat…" : root.section == "recent" ? "Belum ada file yang dibuka" : root.section == "starred" ? "Belum ada file berbintang" : "Tidak ada PDF di folder Dokumen";
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                font-size: Theme.size-body;
+                color: Theme.text-secondary;
             }
 
             if root.settings-on: SettingsPage {

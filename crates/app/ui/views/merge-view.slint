@@ -1,8 +1,9 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { Pill } from "../components/pill.slint";
+import { FlatBar } from "../components/flat-bar.slint";
 import { IconButton } from "../components/icon-button.slint";
+import { CompactInput } from "../components/compact-input.slint";
 
 export struct MergeRow {
     name: string,
@@ -74,34 +75,12 @@ component MergeItem inherits Rectangle {
             VerticalLayout {
                 alignment: center;
 
-                Rectangle {
+                CompactInput {
                     width: 148px;
-                    height: 32px;
-                    border-radius: Theme.radius-sm;
-                    border-width: 1px;
-                    border-color: field.has-focus ? Theme.accent : root.item.error != "" ? Theme.danger : Theme.line;
-
-                    field := TextInput {
-                        x: 10px;
-                        width: parent.width - 20px;
-                        height: parent.height;
-                        text: root.item.range;
-                        vertical-alignment: center;
-                        font-size: 13px;
-                        color: Theme.text;
-                        edited => {
-                            root.edited(self.text);
-                        }
-                    }
-
-                    Text {
-                        visible: field.text == "";
-                        x: 10px;
-                        height: parent.height;
-                        text: "Semua halaman";
-                        vertical-alignment: center;
-                        font-size: 13px;
-                        color: Theme.text-muted;
+                    text: root.item.range;
+                    placeholder: "Semua halaman";
+                    edited(value) => {
+                        root.edited(value);
                     }
                 }
             }
@@ -110,6 +89,7 @@ component MergeItem inherits Rectangle {
                 alignment: center;
 
                 IconButton {
+                    compact: true;
                     icon: Icons.chevron-up;
                     tip: "Naik";
                     opacity: root.index == 0 ? 0.4 : 1;
@@ -123,6 +103,7 @@ component MergeItem inherits Rectangle {
                 alignment: center;
 
                 IconButton {
+                    compact: true;
                     icon: Icons.chevron-down;
                     tip: "Turun";
                     opacity: root.last ? 0.4 : 1;
@@ -136,6 +117,7 @@ component MergeItem inherits Rectangle {
                 alignment: center;
 
                 IconButton {
+                    compact: true;
                     icon: Icons.trash;
                     tip: "Keluarkan";
                     clicked => {
@@ -179,9 +161,9 @@ export component MergeView inherits Rectangle {
         }
 
         if root.rows.length == 0: Text {
-            y: 72px;
+            y: 36px;
             width: parent.width;
-            height: parent.height - 72px;
+            height: parent.height - 36px;
             text: "Tambah file PDF dengan tombol +";
             horizontal-alignment: center;
             vertical-alignment: center;
@@ -191,9 +173,9 @@ export component MergeView inherits Rectangle {
 
         ListView {
             x: (parent.width - self.width) / 2;
-            y: 72px;
+            y: 48px;
             width: min(parent.width - 32px, 720px);
-            height: parent.height - 84px;
+            height: parent.height - 60px;
 
             for row[index] in root.rows: MergeItem {
                 item: row;
@@ -214,19 +196,18 @@ export component MergeView inherits Rectangle {
             }
         }
 
-        Pill {
-            x: (parent.width - self.width) / 2;
-            y: 12px;
-            width: bar.preferred-width;
-            height: Theme.control + 8px;
-
-            TouchArea { }
+        FlatBar {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
 
             bar := HorizontalLayout {
                 padding: 4px;
                 spacing: 2px;
+                alignment: center;
 
                 IconButton {
+                    compact: true;
                     icon: Icons.plus;
                     tip: "Tambah PDF";
                     clicked => {
@@ -244,6 +225,7 @@ export component MergeView inherits Rectangle {
                 }
 
                 IconButton {
+                    compact: true;
                     icon: Icons.check;
                     tip: "Gabung…";
                     active: root.info.ready;
@@ -254,6 +236,7 @@ export component MergeView inherits Rectangle {
                 }
 
                 IconButton {
+                    compact: true;
                     icon: Icons.close;
                     tip: "Batal";
                     clicked => {
