@@ -4,6 +4,7 @@ mod input;
 mod keys;
 mod reader;
 mod replies;
+mod spell;
 mod view;
 
 use std::cell::RefCell;
@@ -41,6 +42,7 @@ struct Session {
     waiting: bool,
     ms: u128,
     typed: HashMap<(usize, u32), String>,
+    spelling: Vec<spell::Flag>,
 }
 
 impl Session {
@@ -62,6 +64,7 @@ impl Session {
             waiting: false,
             ms: 0,
             typed: HashMap::new(),
+            spelling: Vec::new(),
         }
     }
 }

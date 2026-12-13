@@ -37,10 +37,12 @@ pub(super) struct Look {
     under: bool,
     #[serde(default)]
     strike: bool,
+    #[serde(default)]
+    turn: f32,
 }
 
 impl Look {
-    pub fn of(r: RectPt, s: &TextStyle) -> Self {
+    pub fn of(r: RectPt, turn: f32, s: &TextStyle) -> Self {
         let align = ALIGNS.iter().position(|a| *a == s.align).unwrap_or(0);
         Self {
             rect: [r.x, r.y, r.w, r.h],
@@ -55,7 +57,12 @@ impl Look {
             list: LISTS.iter().position(|v| *v == s.list).unwrap_or(0) as u8,
             under: s.underline,
             strike: s.strikethrough,
+            turn,
         }
+    }
+
+    pub fn turn(&self) -> f32 {
+        self.turn
     }
 
     pub fn rect(&self) -> RectPt {
@@ -131,4 +138,26 @@ pub(super) fn write(pdf: &Path, draft: &EditDraft) -> io::Result<()> {
 
 pub(super) fn remove(pdf: &Path) {
     let _ = fs::remove_file(file(pdf));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn turn_survives_json_and_defaults_to_zero() {
+        let rect = RectPt {
+            x: 1.0,
+            y: 2.0,
+            w: 3.0,
+            h: 4.0,
+        };
+        let look = Look::of(rect, 45.0, &TextStyle::new("Arial", 12.0));
+        let json = serde_json::to_string(&look).unwrap_or_default();
+        let back: Option<Look> = serde_json::from_str(&json).ok();
+        assert_eq!(back.map(|l| l.turn()), Some(45.0));
+        let old = json.replace(",\"turn\":45.0", "");
+        let old: Option<Look> = serde_json::from_str(&old).ok();
+        assert_eq!(old.map(|l| l.turn()), Some(0.0));
+    }
 }

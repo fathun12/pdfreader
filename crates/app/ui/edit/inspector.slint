@@ -22,6 +22,8 @@ export struct EditInfo {
     list: int,
     status: string,
     color: color,
+    word: string,
+    spell: [string],
 }
 
 component Line inherits Text {
@@ -359,6 +361,46 @@ export component EditInspector inherits Rectangle {
                     active: root.info.list == 2;
                     clicked => {
                         root.restyle("list", 2, #000000);
+                    }
+                }
+            }
+        }
+        if root.info.selected && root.info.word != "": VerticalLayout {
+            spacing: 4px;
+
+            Title {
+                text: "EJAAN";
+            }
+            Line {
+                text: root.info.word;
+                color: #d93025;
+            }
+            if root.info.spell.length == 0: Line {
+                text: "Tidak ada saran";
+                color: Theme.text-secondary;
+            }
+            for suggestion[index] in root.info.spell: Rectangle {
+                height: 24px;
+                background: pick.has-hover ? Theme.bg-hover : transparent;
+
+                Line {
+                    x: 6px;
+                    y: 0px;
+                    width: parent.width - 12px;
+                    height: parent.height;
+                    text: suggestion;
+                    wrap: no-wrap;
+                    overflow: elide;
+                    vertical-alignment: center;
+                }
+                pick := TouchArea {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.restyle("suggest", index, #000000);
                     }
                 }
             }

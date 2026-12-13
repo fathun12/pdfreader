@@ -116,6 +116,7 @@ fn drawn_page(window: &MainWindow, drawn: Drawn) {
         s.model = Some(drawn.model);
         s.shot = drawn.shot.as_ref().map(image);
         s.moved = drawn.boxes;
+        s.spelling = drawn.spelling;
         let page = s.page;
         s.typed.retain(|(p, _), _| *p != page);
         for (id, content) in &drawn.texts {

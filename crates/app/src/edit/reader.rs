@@ -1,3 +1,4 @@
+use std::cell::OnceCell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Sender};
@@ -12,6 +13,7 @@ use pdfedit::{
 };
 
 use super::draft::{self, EditDraft, Entry, Look};
+use super::spell::{Checker, Flag};
 use crate::state::Job;
 
 pub(super) type Done = Box<dyn FnOnce(Job, Result<Vec<annot::Saved>, String>) + Send>;
@@ -115,6 +117,7 @@ pub(super) struct Drawn {
     pub boxes: Vec<(Id, RectPt)>,
     pub carets: Vec<Caret>,
     pub texts: Vec<(Id, String)>,
+    pub spelling: Vec<Flag>,
     pub model: PdfPageModel,
     pub changed: bool,
     pub stepped: bool,
@@ -155,6 +158,7 @@ struct Doc {
     typed: Option<(usize, Id)>,
     /// Kotak baru yang belum diisi.
     fresh: Option<(usize, Id)>,
+    spell: OnceCell<Option<Checker>>,
 }
 
 /// Satu thread edit: pindai font sekali, render lewat thread pdfium.
@@ -286,6 +290,7 @@ fn open(
             group: 0,
             typed: None,
             fresh: None,
+            spell: OnceCell::new(),
         },
     };
     let doc = slot.insert(doc);
@@ -388,7 +393,7 @@ impl Doc {
                 let ObjectKind::Text(now) = &object.kind else {
                     continue;
                 };
-                let look = Look::of(object.bounds, &now.style);
+                let look = Look::of(object.bounds, object.rotation_deg, &now.style);
                 let before = original
                     .position(object.id)
                     .and_then(|i| original.objects.get(i));
@@ -398,7 +403,7 @@ impl Doc {
                             was.content != now.content
                                 || was.style.font_family != now.style.font_family
                                 || before.rotation_deg != object.rotation_deg
-                                || look != Look::of(before.bounds, &was.style)
+                                || look != Look::of(before.bounds, before.rotation_deg, &was.style)
                         }
                         _ => false,
                     },
@@ -475,6 +480,7 @@ impl Doc {
             boxes: Vec::new(),
             carets: Vec::new(),
             texts: contents(edited),
+            spelling: Vec::new(),
             model: edited.clone(),
             changed,
             stepped: false,
@@ -491,6 +497,9 @@ impl Doc {
             }
             drawn.boxes = preview.boxes;
             drawn.carets = preview.carets;
+        }
+        if let Some(id) = active {
+            drawn.spelling = self.flags(page, id);
         }
         drawn.ms = start.elapsed().as_millis();
         Ok(drawn)
@@ -514,6 +523,16 @@ impl Doc {
                 page,
                 message: e.to_string(),
             },
+        }
+    }
+
+    fn flags(&self, page: usize, id: Id) -> Vec<Flag> {
+        let Some(text) = self.content(page, id) else {
+            return Vec::new();
+        };
+        match self.spell.get_or_init(Checker::new) {
+            Some(checker) => checker.flags(&text),
+            None => Vec::new(),
         }
     }
 
@@ -862,6 +881,9 @@ impl Doc {
             set_font(&mut style, name);
         }
         let step = Box::new(Set::style(id, style));
+        self.history
+            .apply_grouped(&mut self.pages, page, step, group)?;
+        let step = Box::new(Set::rotation(id, look.turn()));
         self.history
             .apply_grouped(&mut self.pages, page, step, group)?;
         let step = Box::new(Set::bounds(id, look.rect()));

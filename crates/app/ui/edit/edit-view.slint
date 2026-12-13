@@ -13,6 +13,7 @@ export struct EditBox {
     ox: float,
     oy: float,
     turn: bool,
+    k: int,
 }
 
 global Rot {
@@ -208,7 +209,7 @@ export component EditView inherits Rectangle {
                             b: mark;
                             pw: paper.width;
                             ph: paper.height;
-                            fill: #1473e640;
+                            fill: mark.k == 1 ? #d93025 : #1473e640;
                         }
 
                         for box[index] in root.boxes: Quad {

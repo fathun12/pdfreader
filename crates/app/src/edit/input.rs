@@ -259,12 +259,41 @@ fn release(window: &MainWindow, straight: bool) {
     }
 }
 
+fn suggest(window: &MainWindow, index: usize) {
+    let done = with(|s| {
+        let page = s.page;
+        let t = s.typing.as_mut()?;
+        let found = s
+            .spelling
+            .iter()
+            .find(|f| f.start <= t.caret && t.caret <= f.start + f.len)?;
+        let word = found.words.get(index)?.clone();
+        t.swap(found.start, found.len, &word);
+        Some((page, t.id, t.content.iter().collect::<String>()))
+    })
+    .flatten();
+    if let Some((page, id, content)) = done {
+        super::replies::remember(id, &content);
+        send(Request::Type {
+            page,
+            id,
+            content,
+            width: pixel_width(window),
+        });
+        view::paint(window);
+    }
+}
+
 pub(super) fn format(window: &MainWindow, name: &str, value: f32, color: slint::Color) {
     if state::with(|s| s.locked()) {
         return;
     }
     if name == "release" {
         release(window, value > 0.0);
+        return;
+    }
+    if name == "suggest" {
+        suggest(window, value as usize);
         return;
     }
     if name == "add" {

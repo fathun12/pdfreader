@@ -1,11 +1,10 @@
 use std::collections::BTreeMap;
 
-use pdfedit::{FontStatus, RectPt, TextBlock};
-use slint::{Color, ModelRc, VecModel};
+use pdfedit::{Caret, FontStatus, RectPt, TextBlock};
+use slint::{Color, ModelRc, SharedString, VecModel};
 
 use super::boxes::Side;
 use super::draft::{ALIGNS, LISTS, SCRIPTS};
-use super::keys::Typing;
 use super::{boxes, with};
 use crate::app::{EditBox, EditInfo, MainWindow};
 
@@ -56,14 +55,15 @@ fn info(text: &TextBlock) -> EditInfo {
             .unwrap_or(0),
         status: status(text.font).into(),
         color: Color::from_rgb_u8(color.r, color.g, color.b),
+        word: SharedString::default(),
+        spell: ModelRc::default(),
     }
 }
 
-/// Satu kotak seleksi per baris.
-fn marks(typing: &Typing) -> Vec<RectPt> {
-    let (lo, hi) = typing.range();
+/// Satu kotak per baris untuk huruf lo sampai hi.
+fn bands(carets: &[Caret], lo: usize, hi: usize) -> Vec<RectPt> {
     let mut lines: BTreeMap<usize, (f32, f32, f32, f32)> = BTreeMap::new();
-    for pair in typing.carets.get(lo..=hi).unwrap_or(&[]).windows(2) {
+    for pair in carets.get(lo..=hi).unwrap_or(&[]).windows(2) {
         let (a, b) = (pair[0], pair[1]);
         if a.line != b.line {
             continue;
@@ -143,10 +143,28 @@ pub(super) fn paint(window: &MainWindow) {
                 };
                 boxes::fraction_about(model, line, base, deg)
             });
-            screen.marks = marks(t)
+            let (lo, hi) = t.range();
+            screen.marks = bands(&t.carets, lo, hi)
                 .into_iter()
                 .map(|r| boxes::fraction_about(model, r, base, deg))
                 .collect();
+            for flag in &s.spelling {
+                for r in bands(&t.carets, flag.start, flag.start + flag.len) {
+                    let line = RectPt { h: 1.0, ..r };
+                    let mut shown = boxes::fraction_about(model, line, base, deg);
+                    shown.k = 1;
+                    screen.marks.push(shown);
+                }
+            }
+            let under = s
+                .spelling
+                .iter()
+                .find(|f| f.start <= t.caret && t.caret <= f.start + f.len);
+            if let Some(flag) = under {
+                let words: Vec<SharedString> = flag.words.iter().map(SharedString::from).collect();
+                screen.info.word = flag.word.as_str().into();
+                screen.info.spell = ModelRc::new(VecModel::from(words));
+            }
         }
         Some(screen)
     })

@@ -43,6 +43,13 @@ impl Typing {
         self.anchor = self.caret;
     }
 
+    pub fn swap(&mut self, start: usize, len: usize, text: &str) {
+        let end = (start + len).min(self.content.len());
+        self.anchor = start.min(end);
+        self.caret = end;
+        self.replace(text);
+    }
+
     pub fn range(&self) -> (usize, usize) {
         (self.caret.min(self.anchor), self.caret.max(self.anchor))
     }
