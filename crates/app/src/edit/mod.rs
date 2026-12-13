@@ -1,4 +1,5 @@
 mod boxes;
+mod draft;
 mod input;
 mod keys;
 mod reader;
@@ -6,16 +7,17 @@ mod replies;
 mod view;
 
 use std::cell::RefCell;
-use std::collections::HashMap;
-use std::path::PathBuf;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 
 use pdfedit::{Id, PdfPageModel, RectPt};
 use slint::{ComponentHandle, Image, ModelRc, VecModel};
 
 use crate::app::{apply, EditBox, EditInfo, MainWindow};
+use crate::controllers::dialog;
 use crate::controllers::dialog::toast::{self, Kind};
-use crate::state;
+use crate::state::{self, Job};
 use keys::Typing;
 use reader::Request;
 
@@ -30,6 +32,8 @@ struct Session {
     shot: Option<Image>,
     width: u32,
     changed: bool,
+    /// Berkas baru saja disimpan dan dibuka ulang; halaman dibaca lagi setelah itu.
+    waiting: bool,
     ms: u128,
     typed: HashMap<(usize, u32), String>,
 }
@@ -46,6 +50,7 @@ impl Session {
             shot: None,
             width: 0,
             changed: false,
+            waiting: false,
             ms: 0,
             typed: HashMap::new(),
         }
@@ -55,6 +60,7 @@ impl Session {
 thread_local! {
     static SESSION: RefCell<Option<Session>> = const { RefCell::new(None) };
     static SENDER: RefCell<Option<Sender<Request>>> = const { RefCell::new(None) };
+    static PENDING: RefCell<HashSet<PathBuf>> = RefCell::new(HashSet::new());
 }
 
 fn with<R>(f: impl FnOnce(&mut Session) -> R) -> Option<R> {
@@ -72,6 +78,63 @@ fn send(request: Request) {
 fn pixel_width(window: &MainWindow) -> u32 {
     let width = window.get_edit_page_w() * window.window().scale_factor();
     width.round().clamp(1.0, 2400.0) as u32
+}
+
+/// Ada teks yang diubah dan belum disimpan untuk berkas ini.
+pub fn pending(path: &Path) -> bool {
+    PENDING.with_borrow(|set| set.contains(path))
+}
+
+fn track(path: &Path, changed: bool) {
+    let flipped = PENDING.with_borrow_mut(|set| {
+        if changed {
+            set.insert(path.to_path_buf())
+        } else {
+            set.remove(path)
+        }
+    });
+    if flipped {
+        state::with(|s| s.edit_tabs_changed());
+    }
+}
+
+/// Dipanggil saat simpan selesai. Tidak boleh memanggil `state::with` atau setter window.
+pub fn saved(src: &Path, dest: &Path) {
+    PENDING.with_borrow_mut(|set| {
+        set.remove(src);
+        set.remove(dest);
+    });
+    draft::remove(src);
+    draft::remove(dest);
+    with(|s| s.waiting = true);
+}
+
+/// Tab ditutup dan perubahannya dibuang.
+pub fn forget(path: &Path) {
+    PENDING.with_borrow_mut(|set| {
+        set.remove(path);
+    });
+    draft::remove(path);
+    send(Request::Forget(path.to_path_buf()));
+}
+
+/// Penulisan dikerjakan thread edit karena riwayat dan halaman milik thread itu.
+pub fn write(job: Job, done: impl FnOnce(Job, Result<Vec<annot::Saved>, String>) + Send + 'static) {
+    send(Request::Save {
+        job,
+        done: Box::new(done),
+    });
+}
+
+fn save(window: &MainWindow) {
+    let Some(path) = with(|s| s.path.clone()) else {
+        return;
+    };
+    if !pending(&path) && !state::with(|s| s.annot_dirty()) {
+        toast::show(window, Kind::Info, "Tidak ada perubahan untuk disimpan");
+        return;
+    }
+    window.invoke_save();
 }
 
 pub fn wire(window: &MainWindow) {
@@ -146,10 +209,54 @@ pub fn open(window: &MainWindow) {
         toast::show(window, Kind::Info, "Buka dokumen dulu");
         return;
     };
-    SESSION.with(|s| *s.borrow_mut() = Some(Session::new(path, page)));
+    let live = pending(&path);
+    SESSION.with(|s| *s.borrow_mut() = Some(Session::new(path.clone(), page)));
     window.set_home_open(false);
     window.set_editing(true);
-    show(window, page, true);
+    show(window, page, !live);
+    if !live {
+        offer(window, &path);
+    }
+}
+
+/// Menawarkan draft teks dari sesi yang terputus.
+fn offer(window: &MainWindow, path: &Path) {
+    let Some(found) = draft::read(path) else {
+        return;
+    };
+    if found.stamp != annot::Stamp::of(path) {
+        draft::remove(path);
+        let text = "Draft teks dibuang: file berubah sejak draft dibuat";
+        toast::show(window, Kind::Info, text);
+        return;
+    }
+    let weak = window.as_weak();
+    let path = path.to_path_buf();
+    dialog::confirm::ask(
+        window,
+        "Pulihkan teks",
+        "Ada perubahan teks yang belum disimpan. Pulihkan?",
+        move |yes| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            if !yes {
+                draft::remove(&path);
+                toast::show(&window, Kind::Info, "Draft teks dibuang");
+                return;
+            }
+            let Some((page, now)) = with(|s| (s.page, s.path.clone())) else {
+                return;
+            };
+            if now == path {
+                send(Request::Restore {
+                    page,
+                    texts: found.texts,
+                    width: pixel_width(&window),
+                });
+            }
+        },
+    );
 }
 
 fn close(window: &MainWindow) {
@@ -161,7 +268,7 @@ fn close(window: &MainWindow) {
     window.set_edit_has_caret(false);
     window.invoke_focus_pages();
     if changed {
-        let text = "Perubahan teks dibuang: simpan baru ada di bagian 47h";
+        let text = "Perubahan teks belum disimpan; draft tersimpan untuk dipulihkan";
         toast::show(window, Kind::Info, text);
     }
 }
@@ -209,11 +316,22 @@ fn zoom(window: &MainWindow, out: bool) {
 
 /// Memasang gambar halaman; mode ditutup bila dokumennya berganti.
 fn poll(window: &MainWindow) {
-    let Some((path, page, shot)) = with(|s| (s.path.clone(), s.page, s.shot.clone())) else {
+    let Some((path, page, shot, waiting)) =
+        with(|s| (s.path.clone(), s.page, s.shot.clone(), s.waiting))
+    else {
         return;
     };
-    if state::with(|s| s.edit_target()).is_none_or(|(now, _)| now != path) {
-        close(window);
+    match state::with(|s| s.edit_target()) {
+        Some((now, _)) if now == path => {}
+        None if waiting => return,
+        _ => {
+            close(window);
+            return;
+        }
+    }
+    if waiting {
+        with(|s| s.waiting = false);
+        show(window, page, false);
         return;
     }
     let Some(sheet) = state::with(|s| s.edit_sheet(page)) else {

@@ -38,6 +38,9 @@ fn load(path: &Path) -> Result<Document, Error> {
     if doc.trailer.get(b"Encrypt").is_ok() {
         return Err(Error::Encrypted);
     }
+    if crate::sign::signed(&doc) {
+        return Err(Error::Signed);
+    }
     Ok(doc)
 }
 

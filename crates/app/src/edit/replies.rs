@@ -3,7 +3,7 @@ use pdfedit::Id;
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 
 use super::reader::{Drawn, Reply, Request};
-use super::{boxes, close, pixel_width, poll, send, view, with};
+use super::{boxes, close, pixel_width, poll, send, show, track, view, with};
 use crate::app::MainWindow;
 use crate::controllers::dialog::toast::{self, Kind};
 
@@ -17,6 +17,13 @@ fn image(bitmap: &PageBitmap) -> Image {
 }
 
 pub(super) fn received(window: &MainWindow, reply: Reply) {
+    if let Reply::Opened {
+        dropped: Some(path),
+        ..
+    } = &reply
+    {
+        track(path, false);
+    }
     if with(|_| ()).is_none() {
         return;
     }
@@ -25,7 +32,7 @@ pub(super) fn received(window: &MainWindow, reply: Reply) {
             close(window);
             toast::show(window, Kind::Error, format!("Tidak bisa diedit: {message}"));
         }
-        Reply::Opened(model) => {
+        Reply::Opened { model, .. } => {
             let page = model.page_index;
             let empty = boxes::texts(&model).next().is_none();
             if with(|s| s.page) != Some(page) {
@@ -48,6 +55,7 @@ pub(super) fn received(window: &MainWindow, reply: Reply) {
             view::paint(window);
         }
         Reply::Drawn(drawn) => drawn_page(window, drawn),
+        Reply::Elsewhere(page) => show(window, page, false),
         Reply::Rejected {
             page,
             id,
@@ -83,6 +91,9 @@ pub(super) fn received(window: &MainWindow, reply: Reply) {
 }
 
 fn drawn_page(window: &MainWindow, drawn: Drawn) {
+    if let Some(path) = with(|s| s.path.clone()) {
+        track(&path, drawn.changed);
+    }
     let fresh = with(|s| {
         s.changed = drawn.changed;
         let active = s.typing.as_ref().map(|t| t.id);
@@ -92,11 +103,28 @@ fn drawn_page(window: &MainWindow, drawn: Drawn) {
         s.ms = drawn.ms;
         s.shot = drawn.shot.as_ref().map(image);
         s.moved = drawn.boxes;
+        let page = s.page;
+        s.typed.retain(|(p, _), _| *p != page);
+        for (id, content) in &drawn.texts {
+            if active != Some(*id) {
+                s.typed.insert((page, id.0), content.clone());
+            }
+        }
+        let stepped = s.typing.as_mut().filter(|_| drawn.stepped);
+        if let Some(t) = stepped {
+            if let Some((_, content)) = drawn.texts.iter().find(|(id, _)| *id == t.id) {
+                t.reset(content);
+                s.typed.insert((page, t.id.0), content.clone());
+            }
+        }
         if let Some(t) = s.typing.as_mut() {
             t.laid(drawn.carets);
         }
         true
     });
+    if let Some(text) = drawn.notice {
+        toast::show(window, Kind::Info, text);
+    }
     if fresh == Some(true) {
         view::paint(window);
         poll(window);

@@ -314,6 +314,9 @@ impl State {
 
     // Tab yang dokumennya sedang tampil memakai store hidup; lainnya memakai simpanan.
     fn dirty_of(&self, tab: &Tab) -> bool {
+        if crate::edit::pending(&tab.path) {
+            return true;
+        }
         if self.path.as_deref() == Some(tab.path.as_path()) {
             self.store.dirty()
         } else {
@@ -323,7 +326,7 @@ impl State {
 
     // Hanya menyimpan bila dokumen yang tampil memang milik tab aktif: tab yang
     // belum selesai dimuat tidak boleh menimpa simpanannya dengan dokumen lain.
-    fn park(&mut self) {
+    pub(super) fn park(&mut self) {
         self.close_editor(true);
         let place = Place {
             top: self.view.top,

@@ -96,6 +96,18 @@ export component EditView inherits Rectangle {
             zoom(key) => {
                 root.zoom(key);
             }
+            undo => {
+                keys.focus();
+                root.typed("z", true, false);
+            }
+            redo => {
+                keys.focus();
+                root.typed("y", true, false);
+            }
+            save => {
+                keys.focus();
+                root.typed("s", true, false);
+            }
             done => {
                 root.done();
             }

@@ -8,6 +8,8 @@ pub enum Error {
     NotText,
     #[error("PDF terenkripsi tidak didukung")]
     Encrypted,
+    #[error("PDF bertanda tangan digital tidak bisa diedit: tanda tangannya akan rusak")]
+    Signed,
     #[error("PDF: {0}")]
     Pdf(String),
     #[error("{0}")]

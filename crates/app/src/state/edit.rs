@@ -15,6 +15,14 @@ pub struct Sheet {
 }
 
 impl State {
+    pub fn annot_dirty(&self) -> bool {
+        self.store.dirty()
+    }
+
+    pub fn edit_tabs_changed(&self) {
+        self.sync_tabs();
+    }
+
     pub fn edit_worker(&self) -> Option<engine::Worker> {
         self.worker.clone()
     }

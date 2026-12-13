@@ -6,6 +6,9 @@ export component EditRibbon inherits Rectangle {
     in property <int> percent;
     in-out property <bool> rail-open;
     callback zoom(string);
+    callback undo();
+    callback redo();
+    callback save();
     callback done();
 
     height: 36px;
@@ -41,6 +44,26 @@ export component EditRibbon inherits Rectangle {
         }
         IconButton {
             compact: true;
+            icon: @image-url("../../../../assets/icons/undo.svg");
+            tip: "Urungkan";
+            clicked => {
+                root.undo();
+            }
+        }
+        IconButton {
+            compact: true;
+            icon: @image-url("../../../../assets/icons/redo.svg");
+            tip: "Ulangi";
+            clicked => {
+                root.redo();
+            }
+        }
+        Rectangle {
+            width: 1px;
+            background: Theme.border-hairline;
+        }
+        IconButton {
+            compact: true;
             icon: Icons.minus;
             tip: "Perkecil";
             opacity: root.percent > 25 ? 1 : 0.4;
@@ -65,12 +88,52 @@ export component EditRibbon inherits Rectangle {
                 root.zoom("in");
             }
         }
+        Rectangle {
+            width: 1px;
+            background: Theme.border-hairline;
+        }
         IconButton {
             compact: true;
             icon: Icons.close;
             tip: "Tutup Edit PDF";
             clicked => {
                 root.done();
+            }
+        }
+        Rectangle {
+            width: 76px;
+
+            Rectangle {
+                x: 8px;
+                y: (parent.height - self.height) / 2;
+                width: 64px;
+                height: 26px;
+                border-radius: 13px;
+                background: Theme.accent-primary;
+
+                Text {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                    text: "Simpan";
+                    color: #ffffff;
+                    font-size: Theme.size-body;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                TouchArea {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => {
+                        root.save();
+                    }
+                }
             }
         }
     }

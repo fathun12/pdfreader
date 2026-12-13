@@ -36,6 +36,7 @@ pub fn close(window: &MainWindow, index: usize) {
     let update = state::with(|s| s.close_tab(index));
     if dirty {
         autosave::remove(&path);
+        crate::edit::forget(&path);
     }
     if !state::with(|s| s.has_tabs()) {
         window.set_has_doc(false);

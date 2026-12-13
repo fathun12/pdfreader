@@ -58,6 +58,12 @@ pub fn run(window: &MainWindow) {
         return;
     };
     let weak = window.as_weak();
+    if crate::edit::pending(&job.src) {
+        crate::edit::write(job, move |job, result| {
+            let _ = weak.upgrade_in_event_loop(move |window| finish(&window, &job, result));
+        });
+        return;
+    }
     thread::spawn(move || {
         let cached = ocr::cached_key(&job.src);
         let result = annot::save(&job.src, &job.dest, &job.plan).map_err(|e| e.to_string());

@@ -109,3 +109,25 @@ fn failed_command_is_not_recorded() -> Result<(), Error> {
     assert_eq!(history.undo(&mut pages)?, None);
     Ok(())
 }
+
+#[test]
+fn grouped_steps_move_together() -> Result<(), Error> {
+    let mut pages = pages();
+    let original = pages.clone();
+    let mut history = HistoryManager::default();
+    for typed in ["a", "ab", "abc"] {
+        let step = Box::new(Set::text(Id(1), typed.into()));
+        history.apply_grouped(&mut pages, 0, step, 7)?;
+    }
+    history.apply(&mut pages, 0, Box::new(Set::rotation(Id(1), 90.0)))?;
+    let edited = pages.clone();
+    assert_eq!(history.undo(&mut pages)?, Some(0));
+    assert_ne!(pages, original);
+    assert_eq!(history.undo(&mut pages)?, Some(0));
+    assert_eq!(pages, original);
+    assert_eq!(history.redo(&mut pages)?, Some(0));
+    assert_ne!(pages, edited);
+    assert_eq!(history.redo(&mut pages)?, Some(0));
+    assert_eq!(pages, edited);
+    Ok(())
+}

@@ -100,7 +100,8 @@ impl State {
         };
         let dest = dest.unwrap_or_else(|| src.clone());
         let plan = self.store.plan();
-        if self.saving || (plan.is_empty() && dest == src) {
+        let edits = crate::edit::pending(&src);
+        if self.saving || (plan.is_empty() && dest == src && !edits) {
             return self.steady();
         }
         self.job = Some(Job { src, dest, plan });
@@ -122,7 +123,12 @@ impl State {
         self.scans.follow_path(&job.dest);
         self.rename_tab(&job.src, &job.dest);
         self.saving = false;
-        self.reattach(job.dest.clone());
+        if crate::edit::pending(&job.src) {
+            crate::edit::saved(&job.src, &job.dest);
+            self.reopen(job.dest.clone());
+        } else {
+            self.reattach(job.dest.clone());
+        }
         self.steady()
     }
 
@@ -139,6 +145,11 @@ impl State {
         }
         self.refresh_comments();
         self.refresh_overlay();
+    }
+
+    fn reopen(&mut self, path: PathBuf) {
+        self.park();
+        self.request_open(path);
     }
 
     fn reattach(&mut self, path: PathBuf) {

@@ -19,6 +19,7 @@ mod patch;
 mod preview;
 mod read;
 mod show;
+mod sign;
 mod spans;
 mod subset;
 #[cfg(test)]

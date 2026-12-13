@@ -75,7 +75,7 @@ fn send(message: Message) {
     });
 }
 
-fn draft_file(pdf: &Path) -> PathBuf {
+pub fn draft_file(pdf: &Path) -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from);
     let full = std::path::absolute(pdf).unwrap_or_else(|_| pdf.to_path_buf());
     // FNV-1a: hasilnya tetap sama antarversi Rust.

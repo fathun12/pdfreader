@@ -5,6 +5,7 @@ use super::reader::Request;
 use super::{boxes, pixel_width, send, view, with};
 use crate::app::MainWindow;
 use crate::controllers::dialog::toast::{self, Kind};
+use crate::state;
 
 enum Effect {
     Paint,
@@ -32,7 +33,22 @@ fn leave(window: &MainWindow) -> bool {
     was
 }
 
+fn step(window: &MainWindow, redo: bool) {
+    let Some((page, active)) = with(|s| (s.page, s.typing.as_ref().map(|t| t.id))) else {
+        return;
+    };
+    send(Request::Step {
+        page,
+        redo,
+        active,
+        width: pixel_width(window),
+    });
+}
+
 pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
+    if state::with(|s| s.locked()) {
+        return;
+    }
     let effect = with(|s| {
         let model = s.model.as_ref()?;
         let point = boxes::point(model, x, y);
@@ -95,10 +111,30 @@ pub(super) fn drag(window: &MainWindow, x: f32, y: f32) {
 }
 
 pub(super) fn key(window: &MainWindow, name: &str, ctrl: bool, shift: bool) -> bool {
-    if ctrl && matches!(name.to_lowercase().as_str(), "s" | "z" | "y") {
-        let text = "Simpan, urungkan, dan ulangi teks baru ada di bagian 47h";
-        toast::show(window, Kind::Info, text);
+    if state::with(|s| s.locked()) {
         return true;
+    }
+    if ctrl {
+        match name.to_lowercase().as_str() {
+            "s" if shift => {
+                let text = "Simpan sebagai belum tersedia di mode Edit";
+                toast::show(window, Kind::Info, text);
+                return true;
+            }
+            "s" => {
+                super::save(window);
+                return true;
+            }
+            "z" => {
+                step(window, shift);
+                return true;
+            }
+            "y" => {
+                step(window, true);
+                return true;
+            }
+            _ => {}
+        }
     }
     if name == "<esc>" {
         if !leave(window) && with(|s| s.selected.take().is_some()) != Some(true) {
