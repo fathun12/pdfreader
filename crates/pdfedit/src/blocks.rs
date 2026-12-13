@@ -156,12 +156,20 @@ fn object(block: Vec<Line>) -> Option<PageObject> {
         if !content.ends_with('-') {
             space(&mut content, &mut spans);
         }
-        let mut end = f32::MAX;
-        for (u, run) in &line.runs {
-            if u - end > 0.2 * run.size && !run.text.starts_with(' ') {
+        let joined: String = line.runs.iter().map(|(_, r)| r.text.as_str()).collect();
+        let rtl = crate::rtl::mostly_rtl(&joined);
+        let mut ordered: Vec<&(f32, Run)> = line.runs.iter().collect();
+        if rtl {
+            ordered.reverse();
+        }
+        let mut end = if rtl { f32::MIN } else { f32::MAX };
+        for item in ordered {
+            let (u, run) = (item.0, &item.1);
+            let gap = if rtl { end - (u + run.width) } else { u - end };
+            if gap > 0.2 * run.size && !run.text.starts_with(' ') {
                 space(&mut content, &mut spans);
             }
-            end = u + run.width;
+            end = if rtl { u } else { u + run.width };
             let mut style = style_of(run, run.size);
             if run.scale > 0.0 {
                 style.horizontal_scale = rounded(run.scale * 100.0);
@@ -190,7 +198,7 @@ fn rebuilt(runs: &[Run]) -> Option<PageObject> {
     let mut spans = Vec::new();
     let mut para = 0;
     let mut baseline: Option<f32> = None;
-    for run in runs {
+    for run in logical_runs(runs) {
         let Some(m) = run.mark.filter(|m| !m.marker) else {
             continue;
         };
@@ -230,6 +238,31 @@ fn rebuilt(runs: &[Run]) -> Option<PageObject> {
     let mut matrix = first.matrix;
     (matrix[4], matrix[5]) = (mark.x + mark.indent, mark.y);
     finish(content, spans, style, (mark.angle, rect, matrix), &all)
+}
+
+fn logical_runs(runs: &[Run]) -> Vec<&Run> {
+    let line = |r: &Run| r.origin[1] * r.dir[0] - r.origin[0] * r.dir[1];
+    let mut out: Vec<&Run> = Vec::with_capacity(runs.len());
+    let mut i = 0;
+    while i < runs.len() {
+        let para = runs[i].mark.map(|m| m.para);
+        let y = line(&runs[i]);
+        let mut j = i + 1;
+        while j < runs.len()
+            && runs[j].mark.map(|m| m.para) == para
+            && (line(&runs[j]) - y).abs() <= 0.5
+        {
+            j += 1;
+        }
+        let mut group: Vec<&Run> = runs[i..j].iter().collect();
+        let joined: String = group.iter().map(|r| r.text.as_str()).collect();
+        if group.len() > 1 && crate::rtl::mostly_rtl(&joined) {
+            group.reverse();
+        }
+        out.extend(group);
+        i = j;
+    }
+    out
 }
 
 /// `placed` = sudut, kotak, matriks.

@@ -14,7 +14,7 @@ const HEAD: &str = "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincm
 const TAIL: &str = "endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
 
 /// Tag subset 6 huruf besar, tetap untuk isi yang sama.
-pub(crate) fn tag(family: &str, used: &BTreeMap<u16, char>) -> String {
+pub(crate) fn tag(family: &str, used: &BTreeMap<u16, String>) -> String {
     let mut h: u32 = 2_166_136_261;
     for b in family
         .bytes()
@@ -36,7 +36,7 @@ pub(crate) fn embed(
     doc: &mut Document,
     face: &Face,
     family: &str,
-    used: &BTreeMap<u16, char>,
+    used: &BTreeMap<u16, String>,
 ) -> Result<ObjectId, Error> {
     let gids: BTreeSet<u16> = used.keys().copied().collect();
     let bytes = subset(face, &gids)?;
@@ -104,18 +104,13 @@ pub(crate) fn embed(
     }))
 }
 
-fn to_unicode(used: &BTreeMap<u16, char>) -> String {
+fn to_unicode(used: &BTreeMap<u16, String>) -> String {
     let mut out = String::from(HEAD);
     let entries: Vec<_> = used.iter().collect();
     for chunk in entries.chunks(100) {
         let _ = writeln!(out, "{} beginbfchar", chunk.len());
-        for (gid, ch) in chunk {
-            let mut units = [0u16; 2];
-            let hex: String = ch
-                .encode_utf16(&mut units)
-                .iter()
-                .map(|u| format!("{u:04X}"))
-                .collect();
+        for (gid, text) in chunk {
+            let hex: String = text.encode_utf16().map(|u| format!("{u:04X}")).collect();
             let _ = writeln!(out, "<{gid:04X}> <{hex}>");
         }
         out.push_str("endbfchar\n");

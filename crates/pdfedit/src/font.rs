@@ -88,6 +88,19 @@ impl<'a> Font<'a> {
             .map(|c| c.iter().fold(0, |n, &b| (n << 8) | u32::from(b)))
     }
 
+    pub fn pieces(&self, bytes: &[u8]) -> Vec<String> {
+        if self.two_byte && !self.to_unicode.is_empty() {
+            return self
+                .codes(bytes)
+                .map(|c| {
+                    let found = self.to_unicode.get(&c);
+                    found.cloned().unwrap_or_else(|| "\u{FFFD}".into())
+                })
+                .collect();
+        }
+        self.decode(bytes).chars().map(String::from).collect()
+    }
+
     pub fn decode(&self, bytes: &[u8]) -> String {
         if self.two_byte && !self.to_unicode.is_empty() {
             return self

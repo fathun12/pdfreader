@@ -25,6 +25,7 @@ mod pack;
 mod patch;
 mod preview;
 mod read;
+mod rtl;
 mod scan;
 mod show;
 mod sign;
@@ -42,6 +43,8 @@ mod tests_link;
 mod tests_object;
 #[cfg(test)]
 mod tests_read;
+#[cfg(test)]
+mod tests_rtl;
 #[cfg(test)]
 mod tests_scan;
 #[cfg(test)]

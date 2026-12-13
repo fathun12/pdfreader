@@ -15,7 +15,7 @@ fn arial_path() -> PathBuf {
     windows.join("Fonts").join("arial.ttf")
 }
 
-fn arial() -> InstalledFonts {
+pub(crate) fn arial() -> InstalledFonts {
     let mut fonts = InstalledFonts::default();
     fonts.add_path(&arial_path()).expect("arial.ttf terpasang");
     fonts
@@ -35,7 +35,7 @@ fn text_id(page: &PdfPageModel, content: &str) -> Result<Id, Error> {
 }
 
 /// Mengganti teks kotak, menyimpan, lalu membuka ulang hasilnya.
-fn rewritten(
+pub(crate) fn rewritten(
     body: &str,
     in_form: bool,
     edits: &[(&str, &str)],

@@ -144,9 +144,10 @@ fn bands(carets: &[Caret], lo: usize, hi: usize) -> Vec<RectPt> {
         if a.line != b.line {
             continue;
         }
-        let entry = lines.entry(a.line).or_insert((a.x, b.x, a.y, a.h));
-        entry.0 = entry.0.min(a.x);
-        entry.1 = entry.1.max(b.x);
+        let (low, high) = (a.x.min(b.x), a.x.max(b.x));
+        let entry = lines.entry(a.line).or_insert((low, high, a.y, a.h));
+        entry.0 = entry.0.min(low);
+        entry.1 = entry.1.max(high);
     }
     lines
         .into_values()

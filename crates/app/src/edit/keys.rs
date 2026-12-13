@@ -103,6 +103,33 @@ impl Typing {
         }
     }
 
+    fn side(&mut self, right: bool, extend: bool) {
+        let logical = if right {
+            self.caret + 1
+        } else {
+            self.caret.saturating_sub(1)
+        };
+        let Some(now) = self.carets.get(self.caret).copied() else {
+            self.go(logical, extend);
+            return;
+        };
+        let farther = |x: f32| {
+            if right {
+                x > now.x + 0.01
+            } else {
+                x < now.x - 0.01
+            }
+        };
+        let found = self
+            .carets
+            .iter()
+            .enumerate()
+            .filter(|(i, c)| *i != self.caret && c.line == now.line && farther(c.x))
+            .min_by(|a, b| (a.1.x - now.x).abs().total_cmp(&(b.1.x - now.x).abs()))
+            .map(|(i, _)| i);
+        self.go(found.unwrap_or(logical), extend);
+    }
+
     fn line_edge(&mut self, last: bool, extend: bool) {
         let Some(line) = self.carets.get(self.caret).map(|c| c.line) else {
             return;
@@ -199,8 +226,8 @@ impl Typing {
         match name {
             "<left>" if collapse => self.go(lo, false),
             "<right>" if collapse => self.go(hi, false),
-            "<left>" => self.go(self.caret.saturating_sub(1), shift),
-            "<right>" => self.go(self.caret + 1, shift),
+            "<left>" => self.side(false, shift),
+            "<right>" => self.side(true, shift),
             "<up>" => self.vertical(false, shift),
             "<down>" => self.vertical(true, shift),
             "<home>" => self.line_edge(false, shift),

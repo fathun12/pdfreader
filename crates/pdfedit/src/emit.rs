@@ -6,13 +6,10 @@ use crate::mark::{script_scale, Mark, RULES, TAG};
 use crate::model::{ColorOp, ColorRgba, Span, TextState};
 
 pub(crate) struct Place<'a> {
-    /// Keadaan di operator sumber pertama; teks baru mulai dari titik awalnya.
     pub state: &'a TextState,
     pub left: f32,
     pub baseline: f32,
-    /// Geser super atau subskrip.
     pub dy: f32,
-    /// Nama sumber daya font tiap potongan.
     pub names: &'a [Vec<u8>],
     pub mark: Mark,
 }
@@ -73,29 +70,35 @@ fn stretch(out: &mut Vec<Operation>, pen: &mut Pen, scale: f32) {
     }
 }
 
-/// Satu TJ per potongan. Angka TJ menyamakan lebar glyph asli font dengan hasil tata letak.
-fn items(run: &[Glyph], size: f32, state: &TextState, kx: f32, tz: f32) -> Vec<Object> {
-    let mut out = Vec::new();
+fn tj(run: &[Glyph], size: f32, state: &TextState, [kx, _]: [f32; 2], tz: f32) -> Operation {
+    let per = (size * tz / 1000.0).max(1e-9);
+    let mut list: Vec<Object> = Vec::new();
     let mut bytes: Vec<u8> = Vec::new();
+    let mut pend = 0.0_f32;
     for g in run {
+        let off = g.dx / kx / per;
+        pend -= off;
+        if pend.abs() > 0.01 {
+            if !bytes.is_empty() {
+                let text = std::mem::take(&mut bytes);
+                list.push(Object::String(text, StringFormat::Hexadecimal));
+            }
+            list.push(num(pend));
+            pend = 0.0;
+        }
         bytes.extend(g.gid.to_be_bytes());
         let actual = (g.em * size + state.char_space) * tz;
-        let n = (actual - g.adv / kx) / (size * tz) * 1000.0;
-        if n.abs() > 0.01 {
-            out.push(Object::String(
-                std::mem::take(&mut bytes),
-                StringFormat::Hexadecimal,
-            ));
-            out.push(num(n));
-        }
+        pend += off + (actual - g.adv / kx) / per;
     }
     if !bytes.is_empty() {
-        out.push(Object::String(bytes, StringFormat::Hexadecimal));
+        list.push(Object::String(bytes, StringFormat::Hexadecimal));
     }
-    out
+    if pend.abs() > 0.01 {
+        list.push(num(pend));
+    }
+    op("TJ", vec![Object::Array(list)])
 }
 
-/// Satu kelompok glyph di dalam penanda konten.
 fn draw(
     out: &mut Vec<Operation>,
     glyphs: &[Glyph],
@@ -104,7 +107,7 @@ fn draw(
     spans: &[Span],
     pen: &mut Pen,
 ) {
-    let [kx, ky] = place.state.unit;
+    let ky = place.state.unit[1];
     let tag = Object::Name(TAG.to_vec());
     out.push(op("BDC", vec![tag, mark.write()]));
     for run in glyphs.chunk_by(|a, b| a.span == b.span) {
@@ -121,8 +124,20 @@ fn draw(
         }
         stretch(out, pen, tz);
         out.push(op("Tf", vec![Object::Name(name), num(size)]));
-        let list = items(run, size, place.state, kx, tz);
-        out.push(op("TJ", vec![Object::Array(list)]));
+        let mut rest = run;
+        while let Some(first) = rest.first() {
+            let lift = first.dy;
+            let count = rest.iter().take_while(|g| g.dy == lift).count();
+            let (part, after) = rest.split_at(count);
+            if lift != 0.0 {
+                out.push(op("Ts", vec![num(lift / ky)]));
+            }
+            out.push(tj(part, size, place.state, place.state.unit, tz));
+            if lift != 0.0 {
+                out.push(op("Ts", vec![num(0.0)]));
+            }
+            rest = after;
+        }
     }
     out.push(op("EMC", Vec::new()));
 }
@@ -180,8 +195,6 @@ pub(crate) fn rules(place: &Place, lines: &[Line], spans: &[Span]) -> Vec<Operat
     out
 }
 
-/// Operator pengganti, dijalankan di dalam BT asal. Posisi, font, skala, dan warna dipulihkan
-/// di akhir supaya operator sesudahnya tidak berubah artinya.
 pub(crate) fn ops(place: &Place, lines: &[Line], spans: &[Span]) -> Vec<Operation> {
     let state = place.state;
     let original = if state.scale > 0.0 { state.scale } else { 1.0 };

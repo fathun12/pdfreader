@@ -81,7 +81,7 @@ pub(crate) fn show(
         Object::Array(items) => items,
         other => std::slice::from_ref(other),
     };
-    let mut text = String::new();
+    let mut pieces: Vec<String> = Vec::new();
     let mut advance = 0.0;
     for item in items {
         if let Ok(bytes) = item.as_str() {
@@ -93,14 +93,15 @@ pub(crate) fn show(
                 };
                 advance += (font.width(code) * g.size + g.char_space + word) * g.scale;
             }
-            text.push_str(&font.decode(bytes));
+            pieces.extend(font.pieces(bytes));
         } else if let Ok(n) = item.as_float() {
             advance -= n / 1000.0 * g.size * g.scale;
-            if n < -200.0 && !text.is_empty() && !text.ends_with(' ') {
-                text.push(' ');
+            if n < -200.0 && pieces.last().is_some_and(|p| !p.ends_with(' ')) {
+                pieces.push(" ".into());
             }
         }
     }
+    let text = crate::rtl::logical(pieces);
     let m = mul(*tm, g.ctm);
     *tm = mul(shift(advance, 0.0), *tm);
     let (sx, sy) = (m[0].hypot(m[1]), m[2].hypot(m[3]));

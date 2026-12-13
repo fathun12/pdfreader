@@ -121,7 +121,7 @@ fn measure(placed: &Placed, lines: &[Line]) -> (Vec<Caret>, RectPt) {
             top = y + h;
         }
         bottom = bottom.min(y);
-        let mut x = placed.left + line.x;
+        let origin = placed.left + line.x;
         let stop = |x| {
             Some(Caret {
                 line: number,
@@ -131,15 +131,18 @@ fn measure(placed: &Placed, lines: &[Line]) -> (Vec<Caret>, RectPt) {
             })
         };
         if let Some(first) = stops.get_mut(line.start) {
-            *first = stop(x);
+            *first = stop(origin);
         }
-        for glyph in line.glyphs.iter().chain(&line.tail) {
-            if let Some(before) = stops.get_mut(glyph.at) {
-                *before = stop(x);
-            }
-            x += glyph.adv;
-            if let Some(after) = stops.get_mut(glyph.at + 1) {
-                *after = stop(x);
+        for cell in &line.cells {
+            for k in 0..=cell.len {
+                let t = if cell.len == 0 {
+                    0.0
+                } else {
+                    k as f32 / cell.len as f32
+                };
+                if let Some(slot) = stops.get_mut(cell.at + k) {
+                    *slot = stop(origin + cell.from + (cell.to - cell.from) * t);
+                }
             }
         }
     }
