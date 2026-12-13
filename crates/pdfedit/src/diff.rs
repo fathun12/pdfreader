@@ -196,6 +196,9 @@ pub(crate) fn page_changes(
     let plan = |id: Id| slots.get(&id.0).copied().unwrap_or((Slot::Stay, 0));
     let mut edits = Vec::new();
     for old in &original.objects {
+        if matches!(old.kind, ObjectKind::Link(_)) {
+            continue;
+        }
         let new = edited.objects.iter().find(|o| o.id == old.id);
         let reordered = slots.contains_key(&old.id.0);
         if new != Some(old) || force == Some(old.id) || reordered {
@@ -212,6 +215,7 @@ pub(crate) fn page_changes(
                 edits.push(crate::image::added(page, new, image, plan(new.id))?);
                 continue;
             }
+            ObjectKind::Link(_) => continue,
             _ => return Err(unsupported("hanya teks dan gambar yang bisa ditambahkan")),
         };
         if text.content.trim().is_empty() && force != Some(new.id) {
@@ -226,7 +230,7 @@ pub(crate) fn page_changes(
 }
 
 fn same_order(old: &PdfPageModel, new: &PdfPageModel) -> Result<(), Error> {
-    let loose = |o: &&PageObject| !matches!(o.kind, ObjectKind::Image(_));
+    let loose = |o: &&PageObject| !matches!(o.kind, ObjectKind::Image(_) | ObjectKind::Link(_));
     let kept = old
         .objects
         .iter()

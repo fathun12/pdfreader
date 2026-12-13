@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use pdfedit::{
-    cropped, Caret, FontStatus, Id, ObjectKind, PageObject, PdfPageModel, RectPt, TextBlock,
+    cropped, Caret, FontStatus, Id, Link, LinkTarget, ObjectKind, PageObject, PdfPageModel, RectPt,
+    TextBlock,
 };
 use slint::{Color, ModelRc, SharedString, VecModel};
 
@@ -38,6 +39,12 @@ fn info(text: &TextBlock) -> EditInfo {
         vector: false,
         cropping: false,
         multi: 0,
+        link: false,
+        linking: false,
+        to_page: false,
+        framed: false,
+        uri: SharedString::default(),
+        dest: SharedString::default(),
         bold: text.style.bold,
         italic: text.style.italic,
         underline: text.style.underline,
@@ -89,6 +96,32 @@ fn vector_info() -> EditInfo {
         vector: true,
         font: "Objek vektor".into(),
         status: "Pindah, ubah ukuran, atau hapus".into(),
+        ..Default::default()
+    }
+}
+
+fn link_info(link: &Link) -> EditInfo {
+    let (to_page, uri, dest) = match &link.target {
+        LinkTarget::Uri(text) => (
+            false,
+            SharedString::from(text.as_str()),
+            SharedString::default(),
+        ),
+        LinkTarget::Page(p) => (
+            true,
+            SharedString::default(),
+            SharedString::from((p + 1).to_string()),
+        ),
+    };
+    EditInfo {
+        selected: true,
+        link: true,
+        to_page,
+        framed: link.visible_border,
+        uri,
+        dest,
+        font: "Link".into(),
+        status: "Ketik alamat lalu tekan Enter; tarik pegangan untuk ubah ukuran".into(),
         ..Default::default()
     }
 }
@@ -167,6 +200,7 @@ fn shape(
                         cropped(rect, i.crop, object.rotation_deg, flips, g, delta)
                     })
                     .map_or(rect, |(win, _)| win),
+                ObjectKind::Link(_) => boxes::resized(rect, object.rotation_deg, n, delta, false),
                 _ => boxes::resized(rect, object.rotation_deg, n, delta, true),
             };
             shown = boxes::fraction_turned(model, next, object.rotation_deg);
@@ -195,8 +229,16 @@ pub(super) fn paint(window: &MainWindow) {
                 ObjectKind::Text(text) => (Some(text), false, false),
                 ObjectKind::Image(_) => (None, true, false),
                 ObjectKind::Path => (None, true, true),
+                ObjectKind::Link(_) => (None, true, false),
                 _ => continue,
             };
+            let link = match &object.kind {
+                ObjectKind::Link(link) => Some(link),
+                _ => None,
+            };
+            if link.is_some() != s.linking {
+                continue;
+            }
             let chosen = s.selected == Some(object.id);
             let grouped = s.picks.contains(&object.id);
             if vector && !chosen && !grouped {
@@ -206,23 +248,45 @@ pub(super) fn paint(window: &MainWindow) {
             let mut shown = shape(model, &s.moved, object, s.grab.as_ref(), mode);
             shown.img = picture;
             shown.on = grouped;
+            shown.k = if link.is_some() { 2 } else { 0 };
             let installed = text.is_none_or(|t| t.font == FontStatus::Installed);
-            shown.turn = chosen && installed && !vector && !many && model.frame.rotate() == 0;
+            shown.turn = chosen
+                && installed
+                && !vector
+                && link.is_none()
+                && !many
+                && model.frame.rotate() == 0;
             let index = i32::try_from(screen.boxes.len()).unwrap_or(-1);
             screen.boxes.push(shown);
             if chosen && !many {
                 screen.selected = index;
-                screen.info = match text {
-                    Some(t) => info(t),
-                    None if vector => vector_info(),
-                    None => picture_info(s.cropping),
+                screen.info = match (text, link) {
+                    (Some(t), _) => info(t),
+                    (None, Some(l)) => link_info(l),
+                    (None, None) if vector => vector_info(),
+                    (None, None) => picture_info(s.cropping),
                 };
             }
+        }
+        if let Some((from, to)) = s.start.filter(|_| s.linking) {
+            let a = boxes::point(model, from[0], from[1]);
+            let b = boxes::point(model, to[0], to[1]);
+            let rect = RectPt {
+                x: a[0].min(b[0]),
+                y: a[1].min(b[1]),
+                w: (b[0] - a[0]).abs(),
+                h: (b[1] - a[1]).abs(),
+            };
+            let mut shown = boxes::fraction(model, rect);
+            shown.k = 2;
+            shown.on = true;
+            screen.boxes.push(shown);
         }
         if many {
             screen.info = multi_info(s.picks.len());
         }
         screen.info.adding = s.adding;
+        screen.info.linking = s.linking;
         if let Some(t) = &s.typing {
             let (base, deg) = boxes::texts(model)
                 .find(|(o, _)| o.id == t.id)

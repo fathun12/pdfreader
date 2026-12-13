@@ -156,6 +156,7 @@ pub enum LinkTarget {
 pub struct Link {
     pub target: LinkTarget,
     pub visible_border: bool,
+    pub origin: Option<(u32, u16)>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

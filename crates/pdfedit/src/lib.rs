@@ -13,6 +13,7 @@ mod fonts;
 mod history;
 mod image;
 mod layout;
+mod link;
 mod mark;
 mod matrix;
 mod model;
@@ -29,6 +30,8 @@ mod subset;
 mod tests;
 #[cfg(test)]
 mod tests_image;
+#[cfg(test)]
+mod tests_link;
 #[cfg(test)]
 mod tests_object;
 #[cfg(test)]

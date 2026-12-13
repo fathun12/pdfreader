@@ -32,6 +32,7 @@ struct Session {
     /// Semua objek terpilih bila lebih dari satu (Shift+klik).
     picks: Vec<Id>,
     cropping: bool,
+    linking: bool,
     typing: Option<Typing>,
     grab: Option<input::Grab>,
     /// Alat tambah teks, dan seretan untuk menentukan lebarnya.
@@ -59,6 +60,7 @@ impl Session {
             selected: None,
             picks: Vec::new(),
             cropping: false,
+            linking: false,
             typing: None,
             grab: None,
             adding: false,

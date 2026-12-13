@@ -1,4 +1,4 @@
-use pdfedit::{ColorRgba, FontStatus, Id, ObjectKind};
+use pdfedit::{ColorRgba, FontStatus, Id, ObjectKind, RectPt};
 
 use super::boxes::Side;
 use super::draft::{ALIGNS, LISTS, SCRIPTS};
@@ -110,6 +110,10 @@ fn change(window: &MainWindow, id: Id, change: Change) {
 
 pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
     if state::with(|s| s.locked()) {
+        return;
+    }
+    if with(|s| s.linking) == Some(true) {
+        link_press(window, x, y);
         return;
     }
     if with(|s| s.adding) == Some(true) {
@@ -226,6 +230,92 @@ pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
     view::paint(window);
 }
 
+fn link_press(window: &MainWindow, x: f32, y: f32) {
+    if x < 0.0 {
+        with(|s| s.selected = None);
+        view::paint(window);
+        return;
+    }
+    let hit = with(|s| {
+        let model = s.model.as_ref()?;
+        let point = boxes::point(model, x, y);
+        if let Some(id) = s.selected {
+            if let Some(side) = boxes::on_handle(model, &s.moved, id, point) {
+                return Some((id, Some(side)));
+            }
+        }
+        boxes::link_at(model, &s.moved, point).map(|id| (id, None))
+    })
+    .flatten();
+    with(|s| match hit {
+        Some((id, edge)) => {
+            s.selected = Some(id);
+            s.grab = Some(Grab {
+                id,
+                from: [x, y],
+                to: [x, y],
+                edge,
+            });
+        }
+        None => {
+            s.selected = None;
+            s.start = Some(([x, y], [x, y]));
+        }
+    });
+    view::paint(window);
+}
+
+fn add_link(window: &MainWindow, from: [f32; 2], to: [f32; 2]) {
+    let made = with(|s| {
+        let model = s.model.as_ref()?;
+        let a = boxes::point(model, from[0], from[1]);
+        let b = boxes::point(model, to[0], to[1]);
+        let (w, h) = ((b[0] - a[0]).abs(), (b[1] - a[1]).abs());
+        if w < 6.0 || h < 6.0 {
+            return None;
+        }
+        let id = Id(model.objects.iter().map(|o| o.id.0).max().unwrap_or(0) + 1);
+        let rect = RectPt {
+            x: a[0].min(b[0]),
+            y: a[1].min(b[1]),
+            w,
+            h,
+        };
+        s.selected = Some(id);
+        Some((s.page, id, rect))
+    })
+    .flatten();
+    if let Some((page, id, rect)) = made {
+        send(Request::Link {
+            page,
+            id,
+            rect,
+            width: pixel_width(window),
+        });
+    }
+    view::paint(window);
+}
+
+fn link_mode(window: &MainWindow) {
+    leave(window);
+    with(|s| {
+        s.linking = !s.linking;
+        s.adding = false;
+        s.selected = None;
+        s.picks.clear();
+        s.cropping = false;
+        s.grab = None;
+        s.start = None;
+    });
+    view::paint(window);
+}
+
+fn link_change(window: &MainWindow, edit: Change) {
+    if let Some(id) = with(|s| s.selected).flatten() {
+        change(window, id, edit);
+    }
+}
+
 /// Isi terbaru kotak: yang tersimpan di sesi menang atas isi saat halaman dibaca.
 fn text_of(typing: Option<&Typing>, id: Id, original: &str) -> String {
     match typing.filter(|t| t.id == id) {
@@ -258,7 +348,11 @@ pub(super) fn drag(window: &MainWindow, x: f32, y: f32) {
 
 fn release(window: &MainWindow, straight: bool) {
     if let Some((from, to)) = with(|s| s.start.take()).flatten() {
-        insert(window, from, to);
+        if with(|s| s.linking) == Some(true) {
+            add_link(window, from, to);
+        } else {
+            insert(window, from, to);
+        }
         return;
     }
     let turned = with(|s| {
@@ -290,10 +384,11 @@ fn release(window: &MainWindow, straight: bool) {
     if let Some(Side::Handle(n)) = edge {
         if dx.abs() >= 1.0 || dy.abs() >= 1.0 {
             let crop = with(|s| s.cropping).unwrap_or(false);
+            let free = straight || with(|s| s.linking) == Some(true);
             let edit = if crop {
                 Change::Crop(n, dx, dy)
             } else {
-                Change::Resize(n, dx, dy, straight)
+                Change::Resize(n, dx, dy, free)
             };
             change(window, id, edit);
         } else {
@@ -475,6 +570,10 @@ pub(super) fn format(window: &MainWindow, name: &str, value: f32, color: slint::
         suggest(window, value as usize);
         return;
     }
+    if let Some(text) = name.strip_prefix("uri:") {
+        link_change(window, Change::Url(text.to_string()));
+        return;
+    }
     match name {
         "picture" => return pick(window, place),
         "replace" => return pick(window, swap),
@@ -501,12 +600,17 @@ pub(super) fn format(window: &MainWindow, name: &str, value: f32, color: slint::
             return;
         }
         "turn" => return quarter(window, value),
+        "linkmode" => return link_mode(window),
+        "kind" => return link_change(window, Change::Kind(value > 0.5)),
+        "dest" => return link_change(window, Change::Dest(value as i32)),
+        "frame" => return link_change(window, Change::Frame),
         _ => {}
     }
     if name == "add" {
         leave(window);
         with(|s| {
             s.adding = !s.adding;
+            s.linking = false;
             s.selected = None;
         });
         view::paint(window);

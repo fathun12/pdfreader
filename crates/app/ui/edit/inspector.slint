@@ -15,6 +15,12 @@ export struct EditInfo {
     vector: bool,
     cropping: bool,
     multi: int,
+    link: bool,
+    linking: bool,
+    to-page: bool,
+    framed: bool,
+    uri: string,
+    dest: string,
     font: string,
     size: string,
     align: int,
@@ -77,6 +83,38 @@ component Stepper inherits HorizontalLayout {
     }
 }
 
+component UriField inherits Rectangle {
+    in property <string> value;
+    callback commit(string);
+
+    height: 26px;
+    border-width: 1px;
+    border-color: field.has-focus ? Theme.accent-primary : Theme.border-hairline;
+    border-radius: Theme.radius-input;
+    clip: true;
+
+    init => {
+        field.text = root.value;
+    }
+    changed value => {
+        field.text = root.value;
+    }
+
+    field := TextInput {
+        x: 6px;
+        y: 0px;
+        width: parent.width - 12px;
+        height: parent.height;
+        font-size: Theme.size-body;
+        color: Theme.text-primary;
+        vertical-alignment: center;
+        single-line: true;
+        accepted => {
+            root.commit(self.text);
+        }
+    }
+}
+
 export component EditInspector inherits Rectangle {
     in property <EditInfo> info;
     in property <[string]> fonts;
@@ -103,10 +141,10 @@ export component EditInspector inherits Rectangle {
         alignment: start;
 
         Title {
-            text: root.info.selected ? ((root.info.picture || root.info.vector || root.info.multi > 1) ? "OBJECTS" : "FORMAT") : "EDIT PDF";
+            text: root.info.selected ? ((root.info.picture || root.info.vector || root.info.link || root.info.multi > 1) ? "OBJECTS" : "FORMAT") : "EDIT PDF";
         }
         if !root.info.selected: Line {
-            text: root.info.adding ? "Klik atau seret di halaman." : "Klik kotak teks di halaman.";
+            text: root.info.linking ? "Seret di halaman untuk membuat link; klik link untuk memilih." : (root.info.adding ? "Klik atau seret di halaman." : "Klik kotak teks di halaman.");
         }
         if root.info.selected && !root.info.editable: Line {
             text: root.info.font;
@@ -281,6 +319,66 @@ export component EditInspector inherits Rectangle {
                 tip: "Hapus semua";
                 clicked => {
                     root.restyle("delete", 0, #000000);
+                }
+            }
+        }
+        if root.info.selected && root.info.link: VerticalLayout {
+            spacing: 8px;
+
+            Title {
+                text: "LINK";
+            }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 2px;
+
+                IconButton {
+                    compact: true;
+                    icon: @image-url("../../../../assets/icons/globe.svg");
+                    tip: "Alamat web";
+                    active: !root.info.to-page;
+                    clicked => {
+                        root.restyle("kind", 0, #000000);
+                    }
+                }
+                IconButton {
+                    compact: true;
+                    icon: @image-url("../../../../assets/icons/file-text.svg");
+                    tip: "Halaman dokumen";
+                    active: root.info.to-page;
+                    clicked => {
+                        root.restyle("kind", 1, #000000);
+                    }
+                }
+                IconButton {
+                    compact: true;
+                    icon: @image-url("../../../../assets/icons/link-border.svg");
+                    tip: "Bingkai tampak";
+                    active: root.info.framed;
+                    clicked => {
+                        root.restyle("frame", 0, #000000);
+                    }
+                }
+                IconButton {
+                    compact: true;
+                    icon: @image-url("../../../../assets/icons/trash-2.svg");
+                    tip: "Hapus link";
+                    clicked => {
+                        root.restyle("delete", 0, #000000);
+                    }
+                }
+            }
+            if !root.info.to-page: UriField {
+                value: root.info.uri;
+                commit(text) => {
+                    root.restyle("uri:" + text, 0, #000000);
+                }
+            }
+            if root.info.to-page: Stepper {
+                label: "Halaman";
+                value: root.info.dest;
+                step(d) => {
+                    root.restyle("dest", d, #000000);
                 }
             }
         }

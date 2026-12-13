@@ -141,9 +141,14 @@ export component EditView inherits Rectangle {
             percent: root.percent;
             rail-open <=> root.rail-open;
             adding: root.info.adding;
+            linking: root.info.linking;
             add => {
                 keys.focus();
                 root.restyle("add", 0, #000000);
+            }
+            link => {
+                keys.focus();
+                root.restyle("linkmode", 0, #000000);
             }
             picture => {
                 keys.focus();
@@ -240,7 +245,7 @@ export component EditView inherits Rectangle {
                             b: box;
                             pw: paper.width;
                             ph: paper.height;
-                            stroke: (index == root.selected || box.on) ? Theme.accent-primary : #00000040;
+                            stroke: (index == root.selected || box.on) ? Theme.accent-primary : (box.k == 2 ? #1e9e5a : #00000040);
                             stroke-width: 1px;
                         }
 
@@ -318,7 +323,7 @@ export component EditView inherits Rectangle {
                         TouchArea {
                             width: parent.width;
                             height: parent.height;
-                            mouse-cursor: root.info.adding ? MouseCursor.crosshair : MouseCursor.text;
+                            mouse-cursor: (root.info.adding || root.info.linking) ? MouseCursor.crosshair : MouseCursor.text;
                             pointer-event(event) => {
                                 if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
                                     keys.focus();

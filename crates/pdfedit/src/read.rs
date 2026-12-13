@@ -35,6 +35,10 @@ impl PdfFile {
     pub fn fonts(&self) -> &InstalledFonts {
         &self.fonts
     }
+
+    pub fn page_count(&self) -> usize {
+        self.doc.get_pages().len()
+    }
 }
 
 fn load(path: &Path) -> Result<Document, Error> {
@@ -79,6 +83,7 @@ impl PageSource for PdfFile {
         let mut objects = blocks::build(walker.runs);
         crate::image::append(doc, id, &mut objects)?;
         crate::vector::append(doc, id, &mut objects)?;
+        crate::link::append(doc, id, &mut objects);
         Ok(PdfPageModel {
             page_index: index,
             frame: Frame::new(crop, rotate),

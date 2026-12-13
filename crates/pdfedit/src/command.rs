@@ -3,7 +3,9 @@ use std::sync::Arc;
 
 use crate::coords::normalize;
 use crate::error::Error;
-use crate::model::{Id, ObjectKind, PageObject, PdfPageModel, RawImage, RectPt, Span, TextStyle};
+use crate::model::{
+    Id, LinkTarget, ObjectKind, PageObject, PdfPageModel, RawImage, RectPt, Span, TextStyle,
+};
 use crate::spans::{reconcile, restyle};
 
 pub trait EditCommand {
@@ -20,6 +22,7 @@ enum Value {
     Flip(bool, bool),
     Crop(Option<RectPt>),
     Fresh(Option<Arc<RawImage>>),
+    Target(LinkTarget, bool),
 }
 
 /// Ubah satu sifat objek. Nilai lama dan baru bertukar tempat, jadi undo sama dengan execute.
@@ -56,6 +59,11 @@ impl Set {
         Self { id, value }
     }
 
+    pub fn target(id: Id, target: LinkTarget, framed: bool) -> Self {
+        let value = Value::Target(target, framed);
+        Self { id, value }
+    }
+
     pub fn text(id: Id, content: String) -> Self {
         let value = Value::Text(content, None);
         Self { id, value }
@@ -78,6 +86,10 @@ impl Set {
             }
             (Value::Crop(v), ObjectKind::Image(i)) => swap(v, &mut i.crop),
             (Value::Fresh(v), ObjectKind::Image(i)) => swap(v, &mut i.fresh),
+            (Value::Target(t, b), ObjectKind::Link(l)) => {
+                swap(t, &mut l.target);
+                swap(b, &mut l.visible_border);
+            }
             (Value::Text(v, spans), ObjectKind::Text(t)) => {
                 let next = spans
                     .take()

@@ -4,7 +4,7 @@ use std::path::Path;
 use lopdf::content::Operation;
 use lopdf::{Document, Object, ObjectId};
 
-use crate::bridge::PageSink;
+use crate::bridge::{PageSink, PageSource};
 use crate::diff::Edit;
 use crate::emit::{ops, rules, Place};
 use crate::error::Error;
@@ -284,6 +284,11 @@ impl PageSink for PdfFile {
         let edits = self.changes(pages)?;
         let mut doc = self.doc.clone();
         self.apply_edits(&mut doc, &mut Packs::default(), &edits)?;
+        for (&index, edited) in pages {
+            let original = self.page(index)?;
+            let page = self.page_id(index)?;
+            crate::link::write(&mut doc, page, &original, edited)?;
+        }
         let _ = doc.prune_objects();
         doc.save(dest).map_err(|e| Error::Io(e.to_string()))?;
         Ok(())

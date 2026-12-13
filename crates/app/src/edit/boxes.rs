@@ -180,11 +180,14 @@ pub(super) fn on_handle(
     let [x, y] = local(point, r, o.rotation_deg);
     let gap = model.height_pt() * TURN_GAP;
     let on_turn = (x - r.x - r.w / 2.0).abs() <= 5.0 && (y - r.y - r.h - gap).abs() <= 5.0;
-    let vector = matches!(o.kind, ObjectKind::Path);
-    if on_turn && !vector && model.frame.rotate() == 0 {
+    let flat = matches!(o.kind, ObjectKind::Path | ObjectKind::Link(_));
+    if on_turn && !flat && model.frame.rotate() == 0 {
         return Some(Side::Turn);
     }
-    if matches!(o.kind, ObjectKind::Image(_) | ObjectKind::Path) {
+    if matches!(
+        o.kind,
+        ObjectKind::Image(_) | ObjectKind::Path | ObjectKind::Link(_)
+    ) {
         let near = |(fx, fy): &(f32, f32)| {
             (x - (r.x + fx * r.w)).abs() <= 5.0 && (y - (r.y + (1.0 - fy) * r.h)).abs() <= 5.0
         };
@@ -271,6 +274,16 @@ pub(super) fn shape_at(
         .iter()
         .filter(|o| matches!(o.kind, ObjectKind::Image(_) | ObjectKind::Path))
         .filter(hit)
+        .min_by(|a, b| (a.bounds.w * a.bounds.h).total_cmp(&(b.bounds.w * b.bounds.h)))
+        .map(|o| o.id)
+}
+
+pub(super) fn link_at(model: &PdfPageModel, moved: &[(Id, RectPt)], point: [f32; 2]) -> Option<Id> {
+    model
+        .objects
+        .iter()
+        .filter(|o| matches!(o.kind, ObjectKind::Link(_)))
+        .filter(|o| contains(rect_of(o, moved), point, 1.0))
         .min_by(|a, b| (a.bounds.w * a.bounds.h).total_cmp(&(b.bounds.w * b.bounds.h)))
         .map(|o| o.id)
 }

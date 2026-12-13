@@ -8,9 +8,9 @@ use std::time::Instant;
 use engine::{PageBitmap, Worker};
 use pdfedit::{
     cropped, shifts, traits, Caret, ColorRgba, Delete, EditCommand, Error, FontStatus,
-    HistoryManager, Id, Insert, InstalledFonts, ListKind, ObjectKind, PageObject, PageSink,
-    PageSource, Pages, PdfFile, PdfPageModel, Previewer, RectPt, Reorder, Script, Set, Span,
-    TextAlign, TextBlock, TextStyle, EDGES,
+    HistoryManager, Id, Insert, InstalledFonts, Link, LinkTarget, ListKind, ObjectKind, PageObject,
+    PageSink, PageSource, Pages, PdfFile, PdfPageModel, Previewer, RectPt, Reorder, Script, Set,
+    Span, TextAlign, TextBlock, TextStyle, EDGES,
 };
 
 use super::boxes::{grip, resized};
@@ -47,6 +47,10 @@ pub(super) enum Change {
     Order(u8),
     Crop(u8, f32, f32),
     Replace(PathBuf),
+    Url(String),
+    Dest(i32),
+    Kind(bool),
+    Frame,
 }
 
 pub(super) enum Bulk {
@@ -56,6 +60,12 @@ pub(super) enum Bulk {
 }
 
 pub(super) enum Request {
+    Link {
+        page: usize,
+        id: Id,
+        rect: RectPt,
+        width: u32,
+    },
     Bulk {
         page: usize,
         ids: Vec<Id>,
@@ -269,6 +279,12 @@ fn handle(slot: &mut Option<Doc>, request: Request) -> Option<Reply> {
             width,
         } => Some(slot.as_mut()?.insert(page, id, at, span, width)),
         Request::Discard { page, id, width } => Some(slot.as_mut()?.discard(page, id, width)),
+        Request::Link {
+            page,
+            id,
+            rect,
+            width,
+        } => Some(slot.as_mut()?.add_link(page, id, rect, width)),
         Request::Bulk {
             page,
             ids,
@@ -749,6 +765,10 @@ impl Doc {
             | Change::Order(_)
             | Change::Crop(..)
             | Change::Replace(_)
+            | Change::Url(_)
+            | Change::Dest(_)
+            | Change::Kind(_)
+            | Change::Frame
             | Change::Remove => return Ok(None),
             Change::Move(dx, dy) => return Ok(Some(Set::bounds(id, rect.moved(dx, dy)))),
             Change::Width(dw) => {
@@ -818,7 +838,12 @@ impl Doc {
             .pages
             .get(&page)
             .and_then(|m| m.objects.get(m.position(id)?))
-            .is_some_and(|o| matches!(o.kind, ObjectKind::Image(_) | ObjectKind::Path));
+            .is_some_and(|o| {
+                matches!(
+                    o.kind,
+                    ObjectKind::Image(_) | ObjectKind::Path | ObjectKind::Link(_)
+                )
+            });
         if picture || matches!(change, Change::Remove) {
             return self.object_change(page, id, change, active, width);
         }
@@ -920,6 +945,12 @@ impl Doc {
         active: Option<Id>,
         width: u32,
     ) -> Reply {
+        if matches!(
+            change,
+            Change::Url(_) | Change::Dest(_) | Change::Kind(_) | Change::Frame
+        ) {
+            return self.link_change(page, id, change, active, width);
+        }
         if let Change::Crop(handle, dx, dy) = change {
             return self.crop(page, id, handle, [dx, dy], active, width);
         }
@@ -1158,6 +1189,93 @@ impl Doc {
             };
         };
         let steps: Vec<Box<dyn EditCommand>> = vec![Box::new(Set::replace(id, data))];
+        self.grouped(page, steps, active, width)
+    }
+
+    fn add_link(&mut self, page: usize, id: Id, rect: RectPt, width: u32) -> Reply {
+        self.typed = None;
+        self.fresh = None;
+        let link = Link {
+            target: LinkTarget::Uri(String::new()),
+            visible_border: false,
+            origin: None,
+        };
+        let object = PageObject {
+            id,
+            bounds: rect,
+            rotation_deg: 0.0,
+            matrix: [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+            source: Vec::new(),
+            kind: ObjectKind::Link(link),
+        };
+        let end = self.pages.get(&page).map_or(0, |m| m.objects.len());
+        let step = Box::new(Insert::new(end, object));
+        if let Err(e) = self.history.apply(&mut self.pages, page, step) {
+            return Reply::Unwritable {
+                page,
+                message: e.to_string(),
+            };
+        }
+        match self.draw(page, None, width) {
+            Ok(drawn) => {
+                self.remember();
+                Reply::Drawn(drawn)
+            }
+            Err(e) => {
+                self.history.revert(&mut self.pages);
+                Reply::Unwritable {
+                    page,
+                    message: e.to_string(),
+                }
+            }
+        }
+    }
+
+    fn link_change(
+        &mut self,
+        page: usize,
+        id: Id,
+        change: Change,
+        active: Option<Id>,
+        width: u32,
+    ) -> Reply {
+        let found = self
+            .pages
+            .get(&page)
+            .and_then(|m| m.objects.get(m.position(id)?))
+            .and_then(|o| match &o.kind {
+                ObjectKind::Link(l) => Some((l.target.clone(), l.visible_border)),
+                _ => None,
+            });
+        let Some((target, framed)) = found else {
+            return Reply::Unwritable {
+                page,
+                message: "link tidak ditemukan".into(),
+            };
+        };
+        let last = self.file.page_count().max(1) - 1;
+        let next = match change {
+            Change::Url(text) => (LinkTarget::Uri(text.trim().to_string()), framed),
+            Change::Dest(d) => {
+                let now = match &target {
+                    LinkTarget::Page(p) => *p,
+                    LinkTarget::Uri(_) => page,
+                };
+                let to = (now as i64 + i64::from(d)).clamp(0, last as i64) as usize;
+                (LinkTarget::Page(to), framed)
+            }
+            Change::Kind(to_page) => match (&target, to_page) {
+                (LinkTarget::Uri(_), true) => (LinkTarget::Page(page), framed),
+                (LinkTarget::Page(_), false) => (LinkTarget::Uri(String::new()), framed),
+                _ => return self.shown(page, active, width, false, None),
+            },
+            Change::Frame => (target.clone(), !framed),
+            _ => return self.shown(page, active, width, false, None),
+        };
+        if next == (target, framed) {
+            return self.shown(page, active, width, false, None);
+        }
+        let steps: Vec<Box<dyn EditCommand>> = vec![Box::new(Set::target(id, next.0, next.1))];
         self.grouped(page, steps, active, width)
     }
 
