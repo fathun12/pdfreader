@@ -55,7 +55,7 @@ export component ThumbsPanel inherits Pill {
                 height: item.h;
                 background: Theme.surface;
                 border-width: item.page == root.current ? 2px : 1px;
-                border-color: item.page == root.current ? Theme.accent : Theme.line;
+                border-color: item.page == root.current ? Theme.text-primary : Theme.line;
                 clip: true;
 
                 if item.ready: Image {
@@ -73,7 +73,8 @@ export component ThumbsPanel inherits Pill {
                 horizontal-alignment: center;
                 vertical-alignment: center;
                 font-size: 12px;
-                color: item.page == root.current ? Theme.accent : Theme.text-muted;
+                font-weight: item.page == root.current ? 600 : 400;
+                color: item.page == root.current ? Theme.text-primary : Theme.text-secondary;
             }
 
             TouchArea {

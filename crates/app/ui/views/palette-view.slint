@@ -78,8 +78,8 @@ export component PaletteView inherits Rectangle {
                 x: 12px;
                 y: 12px;
                 width: parent.width - 24px;
-                height: 40px;
-                border-radius: Theme.radius-md;
+                height: 32px;
+                border-radius: Theme.radius-input;
                 border-width: 1px;
                 border-color: field.has-focus ? Theme.accent : Theme.line;
 
@@ -115,7 +115,7 @@ export component PaletteView inherits Rectangle {
 
             if root.rows.length == 0: Text {
                 x: 16px;
-                y: 68px;
+                y: 60px;
                 text: "Tidak ada perintah";
                 font-size: 13px;
                 color: Theme.text-muted;
@@ -123,9 +123,9 @@ export component PaletteView inherits Rectangle {
 
             list := ListView {
                 x: 0px;
-                y: 60px;
+                y: 52px;
                 width: parent.width;
-                height: parent.height - 60px;
+                height: parent.height - 52px;
 
                 for row[index] in root.rows: Rectangle {
                     height: 40px;

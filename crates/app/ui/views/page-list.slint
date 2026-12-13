@@ -127,6 +127,7 @@ export component PageList inherits Rectangle {
     out property <length> pointer-y: touch.mouse-y;
 
     clip: true;
+    background: Theme.bg-canvas;
 
     init => {
         keys.focus();
@@ -256,10 +257,10 @@ export component PageList inherits Rectangle {
                 y: root.mark-y - 1px;
                 width: root.mark-w + 4px;
                 height: root.mark-h + 2px;
-                border-width: 2px;
-                border-color: Theme.accent;
+                border-width: 1px;
+                border-color: Theme.text-primary;
                 border-radius: Theme.radius-sm;
-                background: Theme.accent-soft;
+                background: #ffd54f66;
             }
         }
 
@@ -440,9 +441,9 @@ export component PageList inherits Rectangle {
         if root.panning: Rectangle {
             x: root.pan-x - self.width / 2;
             y: root.pan-y - self.height / 2;
-            width: 28px;
-            height: 28px;
-            border-radius: 14px;
+            width: 24px;
+            height: 24px;
+            border-radius: Theme.radius-md;
             border-width: 1px;
             border-color: Theme.line;
             background: Theme.surface;

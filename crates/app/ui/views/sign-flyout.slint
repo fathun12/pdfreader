@@ -18,7 +18,7 @@ component Card inherits Rectangle {
         height: parent.height;
         border-radius: Theme.radius-md;
         border-width: 1px;
-        border-color: area.has-hover ? Theme.accent : Theme.line;
+        border-color: area.has-hover ? Theme.text-secondary : Theme.line;
         background: root.add ? transparent : #ffffff;
         transform-scale: area.pressed ? 0.95 : 1.0;
         animate transform-scale {
@@ -41,7 +41,7 @@ component Card inherits Rectangle {
             width: 16px;
             height: 16px;
             source: Icons.plus;
-            colorize: Theme.accent;
+            colorize: Theme.text-primary;
         }
 
         if root.add: Text {

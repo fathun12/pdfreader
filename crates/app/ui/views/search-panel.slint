@@ -45,8 +45,8 @@ export component SearchPanel inherits Pill {
         x: 12px;
         y: 52px;
         width: parent.width - 24px;
-        height: 36px;
-        border-radius: Theme.radius-md;
+        height: Theme.control-compact;
+        border-radius: Theme.radius-input;
         border-width: 1px;
         border-color: field.has-focus ? Theme.accent : Theme.line;
 
@@ -82,7 +82,7 @@ export component SearchPanel inherits Pill {
 
     HorizontalLayout {
         x: 12px;
-        y: 92px;
+        y: 84px;
         width: parent.width - 24px;
         height: Theme.control;
         spacing: 2px;
@@ -113,9 +113,9 @@ export component SearchPanel inherits Pill {
     }
 
     ListView {
-        y: 132px;
+        y: 124px;
         width: parent.width;
-        height: parent.height - 132px;
+        height: parent.height - 124px;
 
         for item[index] in root.items: Rectangle {
             height: 64px;
@@ -126,7 +126,8 @@ export component SearchPanel inherits Pill {
                 y: 8px;
                 text: "Hal. \{item.page}";
                 font-size: 11px;
-                color: Theme.accent;
+                font-weight: 600;
+                color: Theme.text-secondary;
             }
 
             Text {
