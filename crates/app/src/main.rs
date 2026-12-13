@@ -13,6 +13,7 @@ mod organize;
 mod outline;
 mod overlay;
 mod ranges;
+mod scale;
 mod scan_text;
 mod scans;
 mod session;
@@ -24,5 +25,6 @@ mod thumbs;
 mod tools;
 
 fn main() -> Result<(), slint::PlatformError> {
+    scale::apply();
     app::run()
 }
