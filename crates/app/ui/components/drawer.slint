@@ -5,7 +5,6 @@ export component Drawer inherits Rectangle {
 
     property <float> t: 1;
     property <length> travel: root.body-height + 16px;
-    property <float> over: max(root.t - 1, 0) * root.travel / 1px;
 
     height: 16px + root.body-height + 32px;
     clip: true;
@@ -15,14 +14,14 @@ export component Drawer inherits Rectangle {
             t: 0;
             in {
                 animate t {
-                    duration: 520ms;
-                    easing: cubic-bezier(0.68, -0.6, 0.32, 1.6);
+                    duration: 240ms;
+                    easing: ease-in;
                 }
             }
             out {
                 animate t {
-                    duration: 600ms;
-                    easing: cubic-bezier(0.34, 1.56, 0.64, 1);
+                    duration: 420ms;
+                    easing: cubic-bezier(0.22, 1.2, 0.36, 1);
                 }
             }
         }
@@ -31,7 +30,7 @@ export component Drawer inherits Rectangle {
     Rectangle {
         visible: root.open || root.t > 0.001;
         x: 24px;
-        y: root.t < 1 ? 16px - (1 - root.t) * root.travel : 16px + 1px * (28 * root.over / (28 + root.over));
+        y: 16px - (1 - root.t) * root.travel;
         width: root.body-width;
         height: root.body-height;
 
