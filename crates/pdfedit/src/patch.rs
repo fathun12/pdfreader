@@ -18,6 +18,10 @@ pub(crate) struct Rewrite {
     pub sources: Vec<usize>,
     /// Ditaruh di tempat operator pertama.
     pub insert: Vec<Operation>,
+    /// Operator yang dipertahankan, diapit operator sebelum dan sesudahnya.
+    pub around: Vec<(usize, Vec<Operation>, Vec<Operation>)>,
+    /// `around` mengubah lebar teks.
+    pub resized: bool,
 }
 
 fn unsupported(message: &str) -> Error {
@@ -54,19 +58,32 @@ fn residue(op: &Operation) -> Vec<Operation> {
 pub(crate) fn rewrite(ops: Vec<Operation>, edits: &[Rewrite]) -> Result<Vec<Operation>, Error> {
     let mut gone: HashSet<usize> = HashSet::new();
     let mut firsts: HashMap<usize, &[Operation]> = HashMap::new();
+    let mut wrapped: HashMap<usize, (&[Operation], &[Operation])> = HashMap::new();
+    let mut shifted: HashSet<usize> = HashSet::new();
     for edit in edits {
         if let Some(&first) = edit.sources.iter().min() {
             firsts.insert(first, edit.insert.as_slice());
         }
         gone.extend(edit.sources.iter().copied());
+        for (i, before, after) in &edit.around {
+            wrapped.insert(*i, (before.as_slice(), after.as_slice()));
+            if edit.resized {
+                shifted.insert(*i);
+            }
+        }
     }
-    if gone.iter().any(|&i| i >= ops.len()) {
+    shifted.extend(gone.iter().copied());
+    if shifted
+        .iter()
+        .chain(wrapped.keys())
+        .any(|&i| i >= ops.len())
+    {
         return Err(unsupported("operator sumber tidak cocok dengan isi file"));
     }
-    for &i in &gone {
+    for &i in &shifted {
         for (j, op) in ops.iter().enumerate().skip(i + 1) {
             match op.operator.as_str() {
-                "Tj" | "TJ" if !gone.contains(&j) => {
+                "Tj" | "TJ" if !shifted.contains(&j) => {
                     return Err(unsupported(
                         "teks kotak lain bersambung di baris yang sama (posisinya ikut bergeser)",
                     ));
@@ -79,7 +96,14 @@ pub(crate) fn rewrite(ops: Vec<Operation>, edits: &[Rewrite]) -> Result<Vec<Oper
     let mut out = Vec::with_capacity(ops.len());
     for (i, op) in ops.into_iter().enumerate() {
         if !gone.contains(&i) {
-            out.push(op);
+            match wrapped.get(&i) {
+                Some((before, after)) => {
+                    out.extend_from_slice(before);
+                    out.push(op);
+                    out.extend_from_slice(after);
+                }
+                None => out.push(op),
+            }
             continue;
         }
         out.extend(residue(&op));

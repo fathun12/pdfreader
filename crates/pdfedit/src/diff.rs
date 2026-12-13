@@ -1,13 +1,15 @@
-use lopdf::ObjectId;
+use lopdf::content::Operation;
+use lopdf::{Object, ObjectId};
 
 use crate::bridge::PageSource;
+use crate::emit::rgb;
 use crate::error::Error;
 use crate::fonts::traits;
 use crate::history::Pages;
 use crate::layout::Flow;
 use crate::model::{
-    FontStatus, Id, ListKind, ObjectKind, PageObject, PdfPageModel, Script, SourceOp, TextBlock,
-    TextState, TextStyle,
+    ColorRgba, FontStatus, Id, ListKind, ObjectKind, PageObject, PdfPageModel, Script, SourceOp,
+    TextBlock, TextState, TextStyle,
 };
 use crate::patch::Target;
 use crate::read::PdfFile;
@@ -32,12 +34,42 @@ impl Placed {
     }
 }
 
-/// Satu kotak yang berubah: `new` kosong berarti dihapus.
+/// Warna dan ukuran untuk teks yang fontnya hanya tertanam: operator lama tetap dipakai.
+pub(crate) struct Tweak {
+    pub color: Option<ColorRgba>,
+    pub ratio: f32,
+}
+
+impl Tweak {
+    pub fn wrap(&self, source: &SourceOp) -> (usize, Vec<Operation>, Vec<Operation>) {
+        let state = &source.state;
+        let (mut before, mut after) = (Vec::new(), Vec::new());
+        if let Some(color) = self.color {
+            before.push(rgb(color));
+            after.push(rgb(state.color));
+        }
+        if self.ratio != 1.0 && !state.font.is_empty() {
+            let font = |size: f32| {
+                let args = vec![
+                    Object::Name(state.font.clone()),
+                    Object::Real(f64::from(size)),
+                ];
+                Operation::new("Tf", args)
+            };
+            before.push(font(state.size * self.ratio));
+            after.push(font(state.size));
+        }
+        (source.index, before, after)
+    }
+}
+
+/// Satu kotak yang berubah. Tanpa `new` dan `tweak` berarti dihapus; tanpa `sources` berarti baru.
 pub(crate) struct Edit {
     pub id: Id,
     pub target: Target,
     pub sources: Vec<SourceOp>,
     pub new: Option<Placed>,
+    pub tweak: Option<Tweak>,
 }
 
 fn unsupported(message: &str) -> Error {
@@ -47,8 +79,10 @@ fn unsupported(message: &str) -> Error {
 fn locked(font: FontStatus) -> Error {
     Error::Locked(
         match font {
-            FontStatus::Missing => "font tidak terpasang dan tidak tertanam: teks tidak bisa diedit",
-            _ => "font hanya tertanam di PDF: hanya warna dan ukuran yang bisa diubah (belum tersedia, bagian 47i)",
+            FontStatus::Missing => {
+                "font tidak terpasang dan tidak tertanam: teks tidak bisa diedit"
+            }
+            _ => "font hanya tertanam di PDF: hanya warna dan ukuran yang bisa diubah",
         }
         .into(),
     )
@@ -83,7 +117,7 @@ pub(crate) fn page_changes(
     if edited.frame != original.frame {
         return Err(unsupported("crop halaman: bagian 49c"));
     }
-    same_objects(original, edited)?;
+    same_order(original, edited)?;
     let mut edits = Vec::new();
     for old in &original.objects {
         let new = edited.objects.iter().find(|o| o.id == old.id);
@@ -91,22 +125,74 @@ pub(crate) fn page_changes(
             edits.push(edit(page, old, new)?);
         }
     }
+    for new in &edited.objects {
+        if original.position(new.id).is_some() {
+            continue;
+        }
+        let ObjectKind::Text(text) = &new.kind else {
+            return Err(unsupported("hanya teks yang bisa ditambahkan"));
+        };
+        if text.content.trim().is_empty() && force != Some(new.id) {
+            continue;
+        }
+        if edited.frame.rotate() != 0 {
+            return Err(unsupported("teks baru di halaman terputar"));
+        }
+        edits.push(added(page, new, text)?);
+    }
     Ok(edits)
 }
 
-fn same_objects(old: &PdfPageModel, new: &PdfPageModel) -> Result<(), Error> {
-    if new.objects.iter().any(|o| old.position(o.id).is_none()) {
-        return Err(unsupported("objek baru: bagian 47i"));
-    }
+fn same_order(old: &PdfPageModel, new: &PdfPageModel) -> Result<(), Error> {
     let kept = old
         .objects
         .iter()
         .map(|o| o.id)
         .filter(|&id| new.position(id).is_some());
-    if !kept.eq(new.objects.iter().map(|o| o.id)) {
+    let order = new
+        .objects
+        .iter()
+        .map(|o| o.id)
+        .filter(|&id| old.position(id).is_some());
+    if !kept.eq(order) {
         return Err(unsupported("urutan objek: bagian 48b"));
     }
     Ok(())
+}
+
+fn added(page: ObjectId, new: &PageObject, text: &TextBlock) -> Result<Edit, Error> {
+    check_spans(text)?;
+    let state = TextState {
+        font: Vec::new(),
+        size: 0.0,
+        char_space: 0.0,
+        scale: 1.0,
+        color: ColorRgba {
+            r: 0,
+            g: 0,
+            b: 0,
+            a: 255,
+        },
+        unit: [1.0, 1.0],
+        origin: [0.0, 0.0],
+        upright: true,
+        line_start: true,
+    };
+    let bounds = new.bounds;
+    Ok(Edit {
+        id: new.id,
+        target: Target::Page(page),
+        sources: Vec::new(),
+        new: Some(Placed {
+            text: text.clone(),
+            state,
+            left: bounds.x,
+            baseline: bounds.y + bounds.h - text.style.font_size * 0.9,
+            indent: 0.0,
+            width: bounds.w,
+        }),
+        tweak: None,
+    })
 }
 
 fn edit(page: ObjectId, old: &PageObject, new: Option<&PageObject>) -> Result<Edit, Error> {
@@ -125,14 +211,15 @@ fn edit(page: ObjectId, old: &PageObject, new: Option<&PageObject>) -> Result<Ed
         Some(id) => Target::Form(id),
         None => Target::Page(page),
     };
-    let sources = old.source.clone();
+    let mut out = Edit {
+        id: old.id,
+        target,
+        sources: old.source.clone(),
+        new: None,
+        tweak: None,
+    };
     let Some(new) = new else {
-        return Ok(Edit {
-            id: old.id,
-            target,
-            sources,
-            new: None,
-        });
+        return Ok(out);
     };
     let same = (new.bounds.h, new.rotation_deg, new.matrix)
         == (old.bounds.h, old.rotation_deg, old.matrix);
@@ -142,6 +229,20 @@ fn edit(page: ObjectId, old: &PageObject, new: Option<&PageObject>) -> Result<Ed
     let ObjectKind::Text(after) = &new.kind else {
         return Err(Error::NotText);
     };
+    if before.font == FontStatus::EmbeddedOnly {
+        let mut same = before.style.clone();
+        same.color = after.style.color;
+        same.font_size = after.style.font_size;
+        if same != after.style || after.content != before.content || new.bounds != old.bounds {
+            return Err(locked(before.font));
+        }
+        let color = after.style.color;
+        out.tweak = Some(Tweak {
+            color: (color != before.style.color).then_some(color),
+            ratio: after.style.font_size / before.style.font_size,
+        });
+        return Ok(out);
+    }
     if before.font != FontStatus::Installed {
         return Err(locked(before.font));
     }
@@ -166,19 +267,15 @@ fn edit(page: ObjectId, old: &PageObject, new: Option<&PageObject>) -> Result<Ed
             "posisi teks di file tidak bisa diteruskan (bukan awal baris, terputar, atau skala berbeda)",
         ));
     }
-    Ok(Edit {
-        id: old.id,
-        target,
-        sources,
-        new: Some(Placed {
-            text: after.clone(),
-            state,
-            left: new.bounds.x,
-            baseline: old.matrix[5] + (new.bounds.y - old.bounds.y),
-            indent: (old.matrix[4] - old.bounds.x).max(0.0),
-            width: new.bounds.w + 0.5,
-        }),
-    })
+    out.new = Some(Placed {
+        text: after.clone(),
+        state,
+        left: new.bounds.x,
+        baseline: old.matrix[5] + (new.bounds.y - old.bounds.y),
+        indent: (old.matrix[4] - old.bounds.x).max(0.0),
+        width: new.bounds.w + 0.5,
+    });
+    Ok(out)
 }
 
 fn check(before: &TextBlock, after: &TextBlock) -> Result<(), Error> {
@@ -188,16 +285,21 @@ fn check(before: &TextBlock, after: &TextBlock) -> Result<(), Error> {
     same.font_size = after.style.font_size;
     same.color = after.style.color;
     same.char_spacing = after.style.char_spacing;
+    same.font_family = after.style.font_family.clone();
+    same.bold = after.style.bold;
+    same.italic = after.style.italic;
     if same != after.style {
-        return Err(unsupported(
-            "gaya kotak: ubah lewat panel Format, bagian 47i",
-        ));
+        return Err(unsupported("gaya kotak ini belum bisa ditulis"));
     }
-    let covered: usize = after.spans.iter().map(|s| s.len).sum();
-    if covered != after.content.chars().count() {
+    check_spans(after)
+}
+
+fn check_spans(text: &TextBlock) -> Result<(), Error> {
+    let covered: usize = text.spans.iter().map(|s| s.len).sum();
+    if covered != text.content.chars().count() {
         return Err(unsupported("gaya potongan tidak cocok dengan teks"));
     }
-    for span in &after.spans {
+    for span in &text.spans {
         style_ok(&span.style)?;
         if span.font != FontStatus::Installed {
             return Err(locked(span.font));
@@ -209,7 +311,9 @@ fn check(before: &TextBlock, after: &TextBlock) -> Result<(), Error> {
 fn style_ok(s: &TextStyle) -> Result<(), Error> {
     let (bold, italic) = traits(&s.font_family);
     if s.bold != bold || s.italic != italic {
-        return Err(unsupported("tebal atau miring: bagian 47i"));
+        return Err(unsupported(
+            "tebal atau miring tanpa berkas font yang sesuai",
+        ));
     }
     if s.underline || s.strikethrough {
         return Err(unsupported("garis bawah atau coret: bagian 47i"));

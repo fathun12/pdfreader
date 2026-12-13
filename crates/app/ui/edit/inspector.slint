@@ -5,6 +5,10 @@ import { IconButton } from "../components/icon-button.slint";
 export struct EditInfo {
     selected: bool,
     editable: bool,
+    tweakable: bool,
+    bold: bool,
+    italic: bool,
+    adding: bool,
     font: string,
     size: string,
     align: int,
@@ -63,7 +67,10 @@ component Stepper inherits HorizontalLayout {
 
 export component EditInspector inherits Rectangle {
     in property <EditInfo> info;
+    in property <[string]> fonts;
     callback restyle(string, float, color);
+
+    property <bool> picking;
 
     background: Theme.bg-sidebar;
 
@@ -76,12 +83,105 @@ export component EditInspector inherits Rectangle {
             text: root.info.selected ? "FORMAT" : "EDIT PDF";
         }
         if !root.info.selected: Line {
-            text: "Klik kotak teks di halaman.";
+            text: root.info.adding ? "Klik atau seret di halaman." : "Klik kotak teks di halaman.";
         }
-        if root.info.selected: Line {
+        if root.info.selected && !root.info.editable: Line {
             text: root.info.font;
         }
-        if root.info.selected && root.info.editable: VerticalLayout {
+        if root.info.selected && root.info.editable: Rectangle {
+            height: 26px;
+            border-width: 1px;
+            border-color: Theme.border-hairline;
+            border-radius: Theme.radius-input;
+
+            Line {
+                x: 6px;
+                y: 0px;
+                width: parent.width - 12px;
+                height: parent.height;
+                text: root.info.font;
+                wrap: no-wrap;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+            TouchArea {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                mouse-cursor: pointer;
+                clicked => {
+                    root.picking = !root.picking;
+                }
+            }
+        }
+        if root.picking && root.info.selected && root.info.editable: Rectangle {
+            height: 192px;
+            border-width: 1px;
+            border-color: Theme.border-hairline;
+
+            list := Flickable {
+                x: 1px;
+                y: 1px;
+                width: parent.width - 2px;
+                height: parent.height - 2px;
+                content-width: self.width;
+                content-height: root.fonts.length * 24px;
+
+                for name[index] in root.fonts: Rectangle {
+                    x: 0px;
+                    y: index * 24px;
+                    width: list.width;
+                    height: 24px;
+                    background: row.has-hover ? Theme.bg-hover : transparent;
+
+                    Line {
+                        x: 6px;
+                        y: 0px;
+                        width: parent.width - 12px;
+                        height: parent.height;
+                        text: name;
+                        wrap: no-wrap;
+                        overflow: elide;
+                        vertical-alignment: center;
+                    }
+                    row := TouchArea {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        height: parent.height;
+                        clicked => {
+                            root.picking = false;
+                            root.restyle("font", index, #000000);
+                        }
+                    }
+                }
+            }
+        }
+        if root.info.selected && root.info.editable: HorizontalLayout {
+            alignment: start;
+            spacing: 2px;
+
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/bold.svg");
+                tip: "Tebal";
+                active: root.info.bold;
+                clicked => {
+                    root.restyle("bold", 0, #000000);
+                }
+            }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/italic.svg");
+                tip: "Miring";
+                active: root.info.italic;
+                clicked => {
+                    root.restyle("italic", 0, #000000);
+                }
+            }
+        }
+        if root.info.selected && root.info.tweakable: VerticalLayout {
             spacing: 8px;
 
             Stepper {
@@ -110,6 +210,10 @@ export component EditInspector inherits Rectangle {
                     }
                 }
             }
+        }
+        if root.info.selected && root.info.editable: VerticalLayout {
+            spacing: 8px;
+
             Title {
                 text: "PARAGRAPH";
             }

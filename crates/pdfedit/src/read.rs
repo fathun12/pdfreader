@@ -31,6 +31,10 @@ impl PdfFile {
     pub fn new(doc: Document, fonts: InstalledFonts) -> Self {
         Self { doc, fonts }
     }
+
+    pub fn fonts(&self) -> &InstalledFonts {
+        &self.fonts
+    }
 }
 
 fn load(path: &Path) -> Result<Document, Error> {

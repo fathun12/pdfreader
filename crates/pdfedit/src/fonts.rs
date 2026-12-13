@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use ttf_parser::{name_id, Face};
@@ -14,6 +14,10 @@ pub struct FontFile {
 #[derive(Clone, Default)]
 pub struct InstalledFonts {
     names: HashMap<String, Option<FontFile>>,
+    /// Nama font -> keluarganya.
+    owners: HashMap<String, String>,
+    /// Keluarga -> biasa, tebal, miring, tebal miring.
+    families: BTreeMap<String, [Option<String>; 4]>,
 }
 
 impl InstalledFonts {
@@ -54,21 +58,40 @@ impl InstalledFonts {
                 continue;
             };
             let (mut family, mut style) = (String::new(), String::new());
+            let mut posts = Vec::new();
             for name in face.names() {
                 let Some(value) = name.to_string() else {
                     continue;
                 };
                 match name.name_id {
-                    name_id::POST_SCRIPT_NAME => self.register(&value, path, index),
+                    name_id::POST_SCRIPT_NAME => posts.push(value),
                     name_id::FAMILY if family.is_empty() => family = value,
                     name_id::SUBFAMILY if style.is_empty() => style = value,
                     _ => {}
                 }
             }
-            if style == "Regular" {
-                self.register(&family, path, index);
+            for post in posts {
+                self.register(&post, path, index);
+                self.owners.insert(key(&post), family.clone());
             }
-            self.register(&format!("{family}{style}"), path, index);
+            let full = format!("{family} {style}");
+            self.register(&full, path, index);
+            self.owners.insert(key(&full), family.clone());
+            let slot = match style.as_str() {
+                "Regular" => 0,
+                "Bold" => 1,
+                "Italic" | "Oblique" => 2,
+                "Bold Italic" | "Bold Oblique" => 3,
+                _ => continue,
+            };
+            let shown = if slot == 0 {
+                self.register(&family, path, index);
+                self.owners.insert(key(&family), family.clone());
+                family.clone()
+            } else {
+                full
+            };
+            self.families.entry(family).or_default()[slot] = Some(shown);
         }
     }
 
@@ -92,10 +115,28 @@ impl InstalledFonts {
     pub fn file(&self, name: &str) -> Option<&FontFile> {
         self.names.get(&key(name))?.as_ref()
     }
+
+    pub fn families(&self) -> impl Iterator<Item = &str> {
+        self.families.keys().map(String::as_str)
+    }
+
+    /// Versi tebal atau miring dari keluarga font `name`.
+    pub fn variant(&self, name: &str, bold: bool, italic: bool) -> Option<&str> {
+        let family = self.owners.get(&key(name))?;
+        self.families.get(family)?[usize::from(bold) + 2 * usize::from(italic)].as_deref()
+    }
+
+    /// Font dari satu keluarga, sedekat mungkin dengan tebal dan miring yang diminta.
+    pub fn pick(&self, family: &str, bold: bool, italic: bool) -> Option<&str> {
+        let set = self.families.get(family)?;
+        set[usize::from(bold) + 2 * usize::from(italic)]
+            .as_deref()
+            .or_else(|| set.iter().flatten().next().map(String::as_str))
+    }
 }
 
 /// Tebal dan miring menurut nama, aturan yang sama dengan pembaca.
-pub(crate) fn traits(family: &str) -> (bool, bool) {
+pub fn traits(family: &str) -> (bool, bool) {
     let lower = family.to_lowercase();
     (
         lower.contains("bold"),

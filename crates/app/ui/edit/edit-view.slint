@@ -26,6 +26,7 @@ export component EditView inherits Rectangle {
     in property <EditBox> caret;
     in property <bool> has-caret;
     in property <[EditBox]> marks;
+    in property <[string]> fonts;
     callback press(float, float, bool);
     callback drag(float, float);
     callback restyle(string, float, color);
@@ -94,6 +95,11 @@ export component EditView inherits Rectangle {
         EditRibbon {
             percent: root.percent;
             rail-open <=> root.rail-open;
+            adding: root.info.adding;
+            add => {
+                keys.focus();
+                root.restyle("add", 0, #000000);
+            }
             zoom(key) => {
                 root.zoom(key);
             }
@@ -213,7 +219,7 @@ export component EditView inherits Rectangle {
                         TouchArea {
                             width: parent.width;
                             height: parent.height;
-                            mouse-cursor: MouseCursor.text;
+                            mouse-cursor: root.info.adding ? MouseCursor.crosshair : MouseCursor.text;
                             pointer-event(event) => {
                                 if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
                                     keys.focus();
@@ -248,6 +254,7 @@ export component EditView inherits Rectangle {
             EditInspector {
                 width: 240px;
                 info: root.info;
+                fonts: root.fonts;
                 restyle(name, value, tint) => {
                     keys.focus();
                     root.restyle(name, value, tint);

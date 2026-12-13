@@ -21,7 +21,7 @@ fn op(name: &str, args: Vec<Object>) -> Operation {
     Operation::new(name, args)
 }
 
-fn rgb(c: ColorRgba) -> Operation {
+pub(crate) fn rgb(c: ColorRgba) -> Operation {
     let part = |v: u8| num(f32::from(v) / 255.0);
     op("rg", vec![part(c.r), part(c.g), part(c.b)])
 }

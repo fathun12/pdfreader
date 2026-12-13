@@ -29,6 +29,10 @@ struct Session {
     selected: Option<Id>,
     typing: Option<Typing>,
     grab: Option<input::Grab>,
+    /// Alat tambah teks, dan seretan untuk menentukan lebarnya.
+    adding: bool,
+    start: Option<([f32; 2], [f32; 2])>,
+    fonts: Vec<String>,
     /// Pratinjau hasil edit; None berarti gambar asli.
     shot: Option<Image>,
     width: u32,
@@ -49,6 +53,9 @@ impl Session {
             selected: None,
             typing: None,
             grab: None,
+            adding: false,
+            start: None,
+            fonts: Vec::new(),
             shot: None,
             width: 0,
             changed: false,
@@ -289,6 +296,8 @@ fn show(window: &MainWindow, page: usize, reload: bool) {
         s.selected = None;
         s.typing = None;
         s.grab = None;
+        s.adding = false;
+        s.start = None;
         s.shot = None;
         s.path.clone()
     });

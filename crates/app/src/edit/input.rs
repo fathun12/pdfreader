@@ -36,11 +36,49 @@ fn draw(window: &MainWindow, active: Option<Id>) {
 
 /// Keluar dari ketik; `true` bila memang sedang mengetik.
 fn leave(window: &MainWindow) -> bool {
-    let was = with(|s| s.typing.take().is_some()) == Some(true);
-    if was {
-        draw(window, None);
+    let was = with(|s| {
+        s.typing
+            .take()
+            .map(|t| (s.page, t.id, t.content.is_empty()))
+    })
+    .flatten();
+    match was {
+        Some((page, id, true)) => send(Request::Discard {
+            page,
+            id,
+            width: pixel_width(window),
+        }),
+        Some(_) => draw(window, None),
+        None => return false,
     }
-    was
+    true
+}
+
+fn insert(window: &MainWindow, from: [f32; 2], to: [f32; 2]) {
+    let made = with(|s| {
+        let model = s.model.as_ref()?;
+        let a = boxes::point(model, from[0], from[1]);
+        let b = boxes::point(model, to[0], to[1]);
+        let id = Id(model.objects.iter().map(|o| o.id.0).max().unwrap_or(0) + 1);
+        let room = (model.frame.crop()[2] - a[0]).max(40.0);
+        let drag = b[0] - a[0];
+        let span = if drag > 20.0 { drag } else { room.min(200.0) };
+        s.adding = false;
+        s.selected = Some(id);
+        s.typing = Some(Typing::new(id, "", a));
+        Some((s.page, id, a, span))
+    })
+    .flatten();
+    if let Some((page, id, at, span)) = made {
+        send(Request::Insert {
+            page,
+            id,
+            at,
+            span,
+            width: pixel_width(window),
+        });
+    }
+    view::paint(window);
 }
 
 fn step(window: &MainWindow, redo: bool) {
@@ -69,6 +107,12 @@ fn change(window: &MainWindow, id: Id, change: Change) {
 
 pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
     if state::with(|s| s.locked()) {
+        return;
+    }
+    if with(|s| s.adding) == Some(true) {
+        if x >= 0.0 {
+            with(|s| s.start = Some(([x, y], [x, y])));
+        }
         return;
     }
     let effect = with(|s| {
@@ -144,6 +188,10 @@ fn text_of(typing: Option<&Typing>, id: Id, original: &str) -> String {
 
 pub(super) fn drag(window: &MainWindow, x: f32, y: f32) {
     with(|s| {
+        if let Some(start) = s.start.as_mut() {
+            start.1 = [x, y];
+            return;
+        }
         if let Some(grab) = s.grab.as_mut() {
             grab.to = [x, y];
             return;
@@ -157,6 +205,10 @@ pub(super) fn drag(window: &MainWindow, x: f32, y: f32) {
 }
 
 fn release(window: &MainWindow, straight: bool) {
+    if let Some((from, to)) = with(|s| s.start.take()).flatten() {
+        insert(window, from, to);
+        return;
+    }
     let moved = with(|s| {
         let grab = s.grab.take()?;
         let model = s.model.as_ref()?;
@@ -192,7 +244,22 @@ pub(super) fn format(window: &MainWindow, name: &str, value: f32, color: slint::
         release(window, value > 0.0);
         return;
     }
+    if name == "add" {
+        leave(window);
+        with(|s| {
+            s.adding = !s.adding;
+            s.selected = None;
+        });
+        view::paint(window);
+        return;
+    }
     let edit = match name {
+        "bold" => Change::Bold,
+        "italic" => Change::Italic,
+        "font" => match with(|s| s.fonts.get(value as usize).cloned()).flatten() {
+            Some(family) => Change::Family(family),
+            None => return,
+        },
         "size" => Change::Size(value),
         "leading" => Change::Leading(value),
         "tracking" => Change::Tracking(value),
@@ -243,6 +310,10 @@ pub(super) fn key(window: &MainWindow, name: &str, ctrl: bool, shift: bool) -> b
         }
     }
     if name == "<esc>" {
+        if with(|s| std::mem::take(&mut s.adding)) == Some(true) {
+            view::paint(window);
+            return true;
+        }
         if !leave(window) && with(|s| s.selected.take().is_some()) != Some(true) {
             return false;
         }

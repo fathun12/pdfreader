@@ -1,6 +1,6 @@
 use engine::PageBitmap;
 use pdfedit::Id;
-use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
+use slint::{Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
 
 use super::reader::{Drawn, Reply, Request};
 use super::{boxes, close, pixel_width, poll, send, show, track, view, with};
@@ -32,13 +32,18 @@ pub(super) fn received(window: &MainWindow, reply: Reply) {
             close(window);
             toast::show(window, Kind::Error, format!("Tidak bisa diedit: {message}"));
         }
-        Reply::Opened { model, .. } => {
+        Reply::Opened { model, fonts, .. } => {
             let page = model.page_index;
             let empty = boxes::texts(&model).next().is_none();
             if with(|s| s.page) != Some(page) {
                 return;
             }
-            with(|s| s.model = Some(model));
+            let names: Vec<SharedString> = fonts.iter().map(SharedString::from).collect();
+            window.set_edit_fonts(ModelRc::new(VecModel::from(names)));
+            with(|s| {
+                s.model = Some(model);
+                s.fonts = fonts;
+            });
             window.set_edit_busy(false);
             if empty {
                 toast::show(
@@ -101,11 +106,14 @@ fn drawn_page(window: &MainWindow, drawn: Drawn) {
             return false;
         }
         s.ms = drawn.ms;
-        if let Some(model) = s.model.as_mut() {
-            for (id, style) in &drawn.styles {
-                boxes::restyle(model, *id, style);
-            }
+        let gone = s
+            .typing
+            .as_ref()
+            .is_some_and(|t| drawn.model.position(t.id).is_none());
+        if gone {
+            s.typing = None;
         }
+        s.model = Some(drawn.model);
         s.shot = drawn.shot.as_ref().map(image);
         s.moved = drawn.boxes;
         let page = s.page;

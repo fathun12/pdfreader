@@ -6,8 +6,9 @@ use std::time::Instant;
 
 use engine::{PageBitmap, Worker};
 use pdfedit::{
-    Caret, ColorRgba, Error, HistoryManager, Id, InstalledFonts, ObjectKind, PageSink, PageSource,
-    Pages, PdfFile, PdfPageModel, Previewer, RectPt, Set, TextAlign, TextStyle,
+    traits, Caret, ColorRgba, Error, FontStatus, HistoryManager, Id, Insert, InstalledFonts,
+    ObjectKind, PageObject, PageSink, PageSource, Pages, PdfFile, PdfPageModel, Previewer, RectPt,
+    Set, Span, TextAlign, TextBlock, TextStyle,
 };
 
 use super::draft::{self, EditDraft, Entry, Look};
@@ -23,9 +24,24 @@ pub(super) enum Change {
     Tracking(f32),
     Align(TextAlign),
     Color(ColorRgba),
+    Family(String),
+    Bold,
+    Italic,
 }
 
 pub(super) enum Request {
+    Insert {
+        page: usize,
+        id: Id,
+        at: [f32; 2],
+        span: f32,
+        width: u32,
+    },
+    Discard {
+        page: usize,
+        id: Id,
+        width: u32,
+    },
     Format {
         page: usize,
         id: Id,
@@ -91,7 +107,7 @@ pub(super) struct Drawn {
     pub boxes: Vec<(Id, RectPt)>,
     pub carets: Vec<Caret>,
     pub texts: Vec<(Id, String)>,
-    pub styles: Vec<(Id, TextStyle)>,
+    pub model: PdfPageModel,
     pub changed: bool,
     pub stepped: bool,
     pub notice: Option<String>,
@@ -102,6 +118,7 @@ pub(super) enum Reply {
     Opened {
         model: PdfPageModel,
         dropped: Option<PathBuf>,
+        fonts: Vec<String>,
     },
     Drawn(Drawn),
     Elsewhere(usize),
@@ -128,6 +145,8 @@ struct Doc {
     previewer: Previewer,
     group: u32,
     typed: Option<(usize, Id)>,
+    /// Kotak baru yang belum diisi.
+    fresh: Option<(usize, Id)>,
 }
 
 /// Satu thread edit: pindai font sekali, render lewat thread pdfium.
@@ -160,7 +179,14 @@ fn handle(slot: &mut Option<Doc>, request: Request) -> Option<Reply> {
             reload,
             renderer,
         } => Some(match open(slot, path, page, reload, renderer) {
-            Ok((model, dropped)) => Reply::Opened { model, dropped },
+            Ok((model, dropped)) => Reply::Opened {
+                model,
+                dropped,
+                fonts: slot
+                    .as_ref()
+                    .map(|d| d.file.fonts().families().map(String::from).collect())
+                    .unwrap_or_default(),
+            },
             Err(e) => Reply::Broken(e.to_string()),
         }),
         Request::Draw {
@@ -194,6 +220,14 @@ fn handle(slot: &mut Option<Doc>, request: Request) -> Option<Reply> {
             active,
             width,
         } => Some(slot.as_mut()?.format(page, id, change, active, width)),
+        Request::Insert {
+            page,
+            id,
+            at,
+            span,
+            width,
+        } => Some(slot.as_mut()?.insert(page, id, at, span, width)),
+        Request::Discard { page, id, width } => Some(slot.as_mut()?.discard(page, id, width)),
         Request::Save { job, done } => {
             let result = save(slot, &job);
             done(job, result);
@@ -243,6 +277,7 @@ fn open(
             previewer: Previewer::default(),
             group: 0,
             typed: None,
+            fresh: None,
         },
     };
     let doc = slot.insert(doc);
@@ -266,15 +301,30 @@ fn contents(model: &PdfPageModel) -> Vec<(Id, String)> {
         .collect()
 }
 
-fn styles(model: &PdfPageModel) -> Vec<(Id, TextStyle)> {
-    model
-        .objects
-        .iter()
-        .filter_map(|o| match &o.kind {
-            ObjectKind::Text(t) => Some((o.id, t.style.clone())),
-            _ => None,
-        })
-        .collect()
+fn set_font(style: &mut TextStyle, name: &str) {
+    style.font_family = name.into();
+    (style.bold, style.italic) = traits(name);
+}
+
+fn blank_object(id: Id, bounds: RectPt, style: TextStyle) -> PageObject {
+    let baseline = bounds.y + bounds.h - style.font_size * 0.9;
+    PageObject {
+        id,
+        bounds,
+        rotation_deg: 0.0,
+        matrix: [1.0, 0.0, 0.0, 1.0, bounds.x, baseline],
+        source: Vec::new(),
+        kind: ObjectKind::Text(TextBlock {
+            content: String::new(),
+            style: style.clone(),
+            font: FontStatus::Installed,
+            spans: vec![Span {
+                len: 0,
+                style,
+                font: FontStatus::Installed,
+            }],
+        }),
+    }
 }
 
 /// Menulis seluruh perubahan (anotasi dulu, lalu teks) ke file tujuan.
@@ -315,23 +365,33 @@ impl Doc {
                 continue;
             };
             for object in &model.objects {
-                let Some(before) = original
-                    .position(object.id)
-                    .and_then(|i| original.objects.get(i))
-                else {
+                let ObjectKind::Text(now) = &object.kind else {
                     continue;
                 };
-                if let (ObjectKind::Text(was), ObjectKind::Text(now)) = (&before.kind, &object.kind)
-                {
-                    let look = Look::of(object.bounds, &now.style);
-                    if was.content != now.content || look != Look::of(before.bounds, &was.style) {
-                        out.push(Entry {
-                            page,
-                            id: object.id.0,
-                            content: now.content.clone(),
-                            look: Some(look),
-                        });
-                    }
+                let look = Look::of(object.bounds, &now.style);
+                let before = original
+                    .position(object.id)
+                    .and_then(|i| original.objects.get(i));
+                let changed = match before {
+                    Some(before) => match &before.kind {
+                        ObjectKind::Text(was) => {
+                            was.content != now.content
+                                || was.style.font_family != now.style.font_family
+                                || look != Look::of(before.bounds, &was.style)
+                        }
+                        _ => false,
+                    },
+                    None => !now.content.trim().is_empty(),
+                };
+                if changed {
+                    out.push(Entry {
+                        page,
+                        id: object.id.0,
+                        content: now.content.clone(),
+                        look: Some(look),
+                        font: Some(now.style.font_family.clone()),
+                        added: before.is_none(),
+                    });
                 }
             }
         }
@@ -394,7 +454,7 @@ impl Doc {
             boxes: Vec::new(),
             carets: Vec::new(),
             texts: contents(edited),
-            styles: styles(edited),
+            model: edited.clone(),
             changed,
             stepped: false,
             notice: None,
@@ -441,6 +501,7 @@ impl Doc {
         let applied = if before.as_ref() == Some(&content) {
             Ok(())
         } else {
+            self.fresh = None;
             let group = self.group_for(page, id);
             let step = Box::new(Set::text(id, content));
             self.history
@@ -465,8 +526,83 @@ impl Doc {
         }
     }
 
+    fn blank(&self, page: usize, id: Id, at: [f32; 2], span: f32) -> Option<PageObject> {
+        let model = self.pages.get(&page)?;
+        let gap = |o: &PageObject| {
+            let dx = at[0] - (o.bounds.x + o.bounds.w / 2.0);
+            let dy = at[1] - (o.bounds.y + o.bounds.h / 2.0);
+            dx * dx + dy * dy
+        };
+        let near = model
+            .objects
+            .iter()
+            .filter_map(|o| match &o.kind {
+                ObjectKind::Text(t) if t.font == FontStatus::Installed && o.rotation_deg == 0.0 => {
+                    Some((gap(o), &t.style))
+                }
+                _ => None,
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        let style = match near {
+            Some((_, from)) => {
+                let mut style = TextStyle::new(from.font_family.clone(), from.font_size);
+                (style.color, style.bold, style.italic) = (from.color, from.bold, from.italic);
+                style
+            }
+            None => TextStyle::new(self.file.fonts().pick("Arial", false, false)?, 12.0),
+        };
+        let size = style.font_size;
+        let bounds = RectPt {
+            x: at[0],
+            y: at[1] - size * 0.6,
+            w: span,
+            h: size * 1.2,
+        };
+        Some(blank_object(id, bounds, style))
+    }
+
+    fn insert(&mut self, page: usize, id: Id, at: [f32; 2], span: f32, width: u32) -> Reply {
+        self.typed = None;
+        let Some(object) = self.blank(page, id, at, span) else {
+            return Reply::Unwritable {
+                page,
+                message: "font Arial tidak terpasang".into(),
+            };
+        };
+        let end = self.pages.get(&page).map_or(0, |m| m.objects.len());
+        let step = Box::new(Insert::new(end, object));
+        if let Err(e) = self.history.apply(&mut self.pages, page, step) {
+            return Reply::Unwritable {
+                page,
+                message: e.to_string(),
+            };
+        }
+        match self.draw(page, Some(id), width) {
+            Ok(drawn) => {
+                self.fresh = Some((page, id));
+                Reply::Drawn(drawn)
+            }
+            Err(e) => {
+                self.history.revert(&mut self.pages);
+                Reply::Unwritable {
+                    page,
+                    message: e.to_string(),
+                }
+            }
+        }
+    }
+
+    fn discard(&mut self, page: usize, id: Id, width: u32) -> Reply {
+        if self.fresh.take() == Some((page, id)) {
+            self.history.revert(&mut self.pages);
+        }
+        self.typed = None;
+        self.shown(page, None, width, false, None)
+    }
+
     fn step(&mut self, page: usize, redo: bool, active: Option<Id>, width: u32) -> Reply {
         self.typed = None;
+        self.fresh = None;
         let moved = if redo {
             self.history.redo(&mut self.pages)
         } else {
@@ -504,16 +640,37 @@ impl Doc {
         }
     }
 
-    fn command(&self, page: usize, id: Id, change: Change) -> Option<Set> {
-        let model = self.pages.get(&page)?;
-        let mut rect = model.objects.get(model.position(id)?)?.bounds;
-        let old = self.style_of(page, id)?;
+    fn command(&self, page: usize, id: Id, change: Change) -> Result<Option<Set>, Error> {
+        let model = self.pages.get(&page).ok_or(Error::NoPage(page))?;
+        let at = model.position(id).ok_or(Error::Missing)?;
+        let mut rect = model.objects.get(at).ok_or(Error::Missing)?.bounds;
+        let old = self.style_of(page, id).ok_or(Error::NotText)?;
         let mut style = old.clone();
+        let fonts = self.file.fonts();
+        let without = |what: &str| Error::Locked(format!("{} tidak punya {what}", old.font_family));
         match change {
-            Change::Move(dx, dy) => return Some(Set::bounds(id, rect.moved(dx, dy))),
+            Change::Move(dx, dy) => return Ok(Some(Set::bounds(id, rect.moved(dx, dy)))),
             Change::Width(dw) => {
                 rect.w = (rect.w + dw).max(8.0);
-                return Some(Set::bounds(id, rect));
+                return Ok(Some(Set::bounds(id, rect)));
+            }
+            Change::Family(family) => {
+                let name = fonts
+                    .pick(&family, old.bold, old.italic)
+                    .ok_or_else(|| without("berkas untuk keluarga itu"))?;
+                set_font(&mut style, name);
+            }
+            Change::Bold => {
+                let name = fonts
+                    .variant(&old.font_family, !old.bold, old.italic)
+                    .ok_or_else(|| without("versi tebal atau biasa"))?;
+                set_font(&mut style, name);
+            }
+            Change::Italic => {
+                let name = fonts
+                    .variant(&old.font_family, old.bold, !old.italic)
+                    .ok_or_else(|| without("versi miring atau tegak"))?;
+                set_font(&mut style, name);
             }
             Change::Size(d) => style.font_size = (style.font_size + d).clamp(4.0, 144.0),
             Change::Leading(d) => style.line_spacing = (style.line_spacing + d).clamp(0.8, 3.0),
@@ -524,7 +681,7 @@ impl Doc {
             Change::Align(align) => style.align = align,
             Change::Color(color) => style.color = color,
         }
-        (style != old).then(|| Set::style(id, style))
+        Ok((style != old).then(|| Set::style(id, style)))
     }
 
     fn format(
@@ -536,8 +693,18 @@ impl Doc {
         width: u32,
     ) -> Reply {
         self.typed = None;
-        let Some(step) = self.command(page, id, change) else {
-            return self.shown(page, active, width, false, None);
+        self.fresh = None;
+        let step = match self.command(page, id, change) {
+            Ok(Some(step)) => step,
+            Ok(None) => return self.shown(page, active, width, false, None),
+            Err(e) => {
+                return Reply::Rejected {
+                    page,
+                    id,
+                    content: self.content(page, id).unwrap_or_default(),
+                    message: e.to_string(),
+                }
+            }
         };
         if let Err(e) = self.history.apply(&mut self.pages, page, Box::new(step)) {
             return Reply::Unwritable {
@@ -566,6 +733,16 @@ impl Doc {
         self.group += 1;
         self.typed = None;
         let (group, page, id) = (self.group, entry.page, Id(entry.id));
+        if entry.added {
+            let look = entry.look.ok_or(Error::Missing)?;
+            let name = entry.font.as_deref().ok_or(Error::Missing)?;
+            let mut style = TextStyle::new(name, 12.0);
+            set_font(&mut style, name);
+            let end = self.pages.get(&page).map_or(0, |m| m.objects.len());
+            let step = Box::new(Insert::new(end, blank_object(id, look.rect(), style)));
+            self.history
+                .apply_grouped(&mut self.pages, page, step, group)?;
+        }
         let step = Box::new(Set::text(id, entry.content));
         self.history
             .apply_grouped(&mut self.pages, page, step, group)?;
@@ -573,7 +750,11 @@ impl Doc {
             return Ok(());
         };
         let base = self.style_of(page, id).ok_or(Error::Missing)?;
-        let step = Box::new(Set::style(id, look.style(&base)));
+        let mut style = look.style(&base);
+        if let Some(name) = &entry.font {
+            set_font(&mut style, name);
+        }
+        let step = Box::new(Set::style(id, style));
         self.history
             .apply_grouped(&mut self.pages, page, step, group)?;
         let step = Box::new(Set::bounds(id, look.rect()));

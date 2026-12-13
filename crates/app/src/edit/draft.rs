@@ -64,6 +64,10 @@ pub(super) struct Entry {
     pub content: String,
     #[serde(default)]
     pub look: Option<Look>,
+    #[serde(default)]
+    pub font: Option<String>,
+    #[serde(default)]
+    pub added: bool,
 }
 
 #[derive(Serialize, Deserialize)]

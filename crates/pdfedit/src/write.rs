@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use lopdf::content::Operation;
 use lopdf::Document;
 
 use crate::bridge::PageSink;
@@ -13,9 +14,16 @@ use crate::pack::Packs;
 use crate::patch::{add_fonts, operations, references, rewrite, store, Rewrite, Target};
 use crate::read::PdfFile;
 
+#[derive(Default)]
 struct Group {
     rewrites: Vec<Rewrite>,
+    /// Kotak baru, ditaruh di akhir halaman.
+    appended: Vec<Operation>,
     adds_text: bool,
+}
+
+fn bare(name: &str) -> Operation {
+    Operation::new(name, Vec::new())
 }
 
 impl PdfFile {
@@ -48,14 +56,27 @@ impl PdfFile {
                 };
                 insert = ops(&place, lines, &p.text.spans);
             }
-            let group = groups.entry(edit.target).or_insert_with(|| Group {
-                rewrites: Vec::new(),
-                adds_text: false,
-            });
+            let group = groups.entry(edit.target).or_default();
             group.adds_text |= !insert.is_empty();
-            group.rewrites.push(Rewrite {
-                sources: edit.sources.iter().map(|s| s.index).collect(),
-                insert,
+            if edit.sources.is_empty() {
+                group.appended.push(bare("BT"));
+                group.appended.extend(insert);
+                group.appended.push(bare("ET"));
+                continue;
+            }
+            group.rewrites.push(match &edit.tweak {
+                Some(tweak) => Rewrite {
+                    sources: Vec::new(),
+                    insert: Vec::new(),
+                    around: edit.sources.iter().map(|s| tweak.wrap(s)).collect(),
+                    resized: tweak.ratio != 1.0,
+                },
+                None => Rewrite {
+                    sources: edit.sources.iter().map(|s| s.index).collect(),
+                    insert,
+                    around: Vec::new(),
+                    resized: false,
+                },
             });
         }
         for (target, group) in groups {
@@ -66,7 +87,12 @@ impl PdfFile {
                     ));
                 }
             }
-            let new = rewrite(operations(doc, target)?, &group.rewrites)?;
+            let mut new = rewrite(operations(doc, target)?, &group.rewrites)?;
+            if !group.appended.is_empty() {
+                new.insert(0, bare("q"));
+                new.push(bare("Q"));
+                new.extend(group.appended);
+            }
             store(doc, target, new)?;
             if group.adds_text {
                 add_fonts(doc, target, &fonts)?;

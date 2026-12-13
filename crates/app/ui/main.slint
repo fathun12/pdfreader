@@ -178,6 +178,7 @@ export component MainWindow inherits Window {
     callback edit-press(float, float, bool);
     callback edit-drag(float, float);
     callback edit-format(string, float, color);
+    in property <[string]> edit-fonts;
     callback edit-key(string, bool, bool) -> bool;
     callback edit-go(int);
     callback edit-zoom(string);
@@ -1085,6 +1086,7 @@ export component MainWindow inherits Window {
                 caret: root.edit-caret;
                 has-caret: root.edit-has-caret;
                 marks: root.edit-marks;
+                fonts: root.edit-fonts;
                 press(x, y, shift) => {
                     root.edit-press(x, y, shift);
                 }

@@ -30,6 +30,10 @@ fn info(text: &TextBlock) -> EditInfo {
     EditInfo {
         selected: true,
         editable: text.font == FontStatus::Installed,
+        tweakable: text.font != FontStatus::Missing,
+        bold: text.style.bold,
+        italic: text.style.italic,
+        adding: false,
         font: text.style.font_family.as_str().into(),
         size: format!("{:.1}", text.style.font_size).into(),
         align: align.and_then(|a| i32::try_from(a).ok()).unwrap_or(0),
@@ -92,6 +96,7 @@ pub(super) fn paint(window: &MainWindow) {
                 screen.info = info(text);
             }
         }
+        screen.info.adding = s.adding;
         if let Some(t) = &s.typing {
             screen.info.status = format!("Mengetik, pratinjau {} ms", s.ms).into();
             screen.caret = t.carets.get(t.caret).map(|c| {
