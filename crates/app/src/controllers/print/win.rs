@@ -4,12 +4,12 @@ use std::ffi::c_void;
 use std::mem::{size_of, zeroed};
 
 use engine::PageBitmap;
+use windows_sys::Win32::Foundation::GlobalFree;
 use windows_sys::Win32::Graphics::Gdi::{
     DeleteDC, GetDeviceCaps, StretchDIBits, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, HDC,
     HORZRES, LOGPIXELSX, SRCCOPY, VERTRES,
 };
 use windows_sys::Win32::Storage::Xps::{AbortDoc, EndDoc, EndPage, StartDocW, StartPage, DOCINFOW};
-use windows_sys::Win32::System::Memory::GlobalFree;
 use windows_sys::Win32::UI::Controls::Dialogs::{
     PrintDlgW, PD_NOSELECTION, PD_PAGENUMS, PD_RETURNDC, PD_USEDEVMODECOPIESANDCOLLATE, PRINTDLGW,
 };
@@ -75,9 +75,9 @@ impl Printer {
         // SAFETY: dc milik kita dan masih hidup.
         let (w, h, dpi) = unsafe {
             (
-                GetDeviceCaps(self.dc, HORZRES),
-                GetDeviceCaps(self.dc, VERTRES),
-                GetDeviceCaps(self.dc, LOGPIXELSX),
+                GetDeviceCaps(self.dc, HORZRES as i32),
+                GetDeviceCaps(self.dc, VERTRES as i32),
+                GetDeviceCaps(self.dc, LOGPIXELSX as i32),
             )
         };
         (w.max(1) as u32, h.max(1) as u32, dpi.max(1) as u32)
@@ -126,7 +126,7 @@ impl Printer {
         // DIB dari bawah ke atas dan urutan BGR: bentuk yang diterima semua driver.
         let mut dib = Vec::with_capacity(bitmap.rgba.len());
         for row in bitmap.rgba.chunks_exact(w * 4).rev() {
-            for p in row.chunks_exact(4) {
+            for p in row.as_chunks::<4>().0 {
                 dib.extend_from_slice(&[p[2], p[1], p[0], 255]);
             }
         }
