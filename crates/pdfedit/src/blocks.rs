@@ -166,7 +166,7 @@ fn object(block: Vec<Line>) -> Option<PageObject> {
         bounds: bounds(runs()),
         rotation_deg: block.first()?.angle,
         matrix: first.matrix,
-        source: runs().map(|r| r.source).collect(),
+        source: runs().map(|r| r.source.clone()).collect(),
         kind: ObjectKind::Text(TextBlock {
             content,
             style,

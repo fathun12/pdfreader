@@ -2,7 +2,8 @@ use std::mem::swap;
 
 use crate::coords::normalize;
 use crate::error::Error;
-use crate::model::{Id, ObjectKind, PageObject, PdfPageModel, RectPt, TextStyle};
+use crate::model::{Id, ObjectKind, PageObject, PdfPageModel, RectPt, Span, TextStyle};
+use crate::spans::reconcile;
 
 pub trait EditCommand {
     fn execute(&mut self, page: &mut PdfPageModel) -> Result<(), Error>;
@@ -12,7 +13,8 @@ pub trait EditCommand {
 enum Value {
     Bounds(RectPt),
     Rotation(f32),
-    Text(String),
+    /// Teks baru dan potongan gaya yang tertukar bersamanya.
+    Text(String, Option<Vec<Span>>),
     Style(Box<TextStyle>),
 }
 
@@ -35,7 +37,7 @@ impl Set {
     }
 
     pub fn text(id: Id, content: String) -> Self {
-        let value = Value::Text(content);
+        let value = Value::Text(content, None);
         Self { id, value }
     }
 
@@ -50,7 +52,13 @@ impl Set {
         match (&mut self.value, &mut object.kind) {
             (Value::Bounds(v), _) => swap(v, &mut object.bounds),
             (Value::Rotation(v), _) => swap(v, &mut object.rotation_deg),
-            (Value::Text(v), ObjectKind::Text(t)) => swap(v, &mut t.content),
+            (Value::Text(v, spans), ObjectKind::Text(t)) => {
+                let next = spans
+                    .take()
+                    .unwrap_or_else(|| reconcile(&t.spans, &t.content, v.as_str()));
+                *spans = Some(std::mem::replace(&mut t.spans, next));
+                swap(v, &mut t.content);
+            }
             (Value::Style(v), ObjectKind::Text(t)) => swap(v.as_mut(), &mut t.style),
             _ => return Err(Error::NotText),
         }

@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use lopdf::{Dictionary, Document, Encoding, Object};
 
+use crate::cmap;
 use crate::fonts::InstalledFonts;
 use crate::model::FontStatus;
 use crate::obj::{dict_at, key, number, number_at, resolve};
@@ -17,6 +18,7 @@ pub(crate) struct Font<'a> {
     widths: HashMap<u32, f32>,
     fallback: f32,
     encoding: Option<Encoding<'a>>,
+    to_unicode: HashMap<u32, String>,
 }
 
 impl<'a> Font<'a> {
@@ -71,6 +73,7 @@ impl<'a> Font<'a> {
             widths,
             fallback,
             encoding: dict.get_font_encoding(doc).ok(),
+            to_unicode: unicode_map(doc, dict, two_byte),
         }
     }
 
@@ -86,6 +89,12 @@ impl<'a> Font<'a> {
     }
 
     pub fn decode(&self, bytes: &[u8]) -> String {
+        if self.two_byte && !self.to_unicode.is_empty() {
+            return self
+                .codes(bytes)
+                .map(|c| self.to_unicode.get(&c).map_or("\u{FFFD}", String::as_str))
+                .collect();
+        }
         let decoded = self
             .encoding
             .as_ref()
@@ -98,6 +107,18 @@ impl<'a> Font<'a> {
             }
         })
     }
+}
+
+/// ToUnicode font dua-byte: satu-satunya cara membaca teks Identity-H.
+fn unicode_map(doc: &Document, dict: &Dictionary, two_byte: bool) -> HashMap<u32, String> {
+    if !two_byte {
+        return HashMap::new();
+    }
+    key(doc, dict, b"ToUnicode")
+        .and_then(|o| o.as_stream().ok())
+        .and_then(|s| s.get_plain_content().ok())
+        .map(|data| cmap::parse(&data))
+        .unwrap_or_default()
 }
 
 fn without_subset(name: &str) -> &str {

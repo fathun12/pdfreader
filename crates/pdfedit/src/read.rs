@@ -13,8 +13,8 @@ use crate::show::Graphics;
 use crate::walk::Walker;
 
 pub struct PdfFile {
-    doc: Document,
-    fonts: InstalledFonts,
+    pub(crate) doc: Document,
+    pub(crate) fonts: InstalledFonts,
 }
 
 impl PdfFile {

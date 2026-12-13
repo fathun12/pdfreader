@@ -2,12 +2,13 @@ use lopdf::{dictionary, Document, Object, Stream};
 
 use crate::*;
 
-fn file(mut body: String, in_form: bool, installed: &[&str]) -> PdfFile {
+/// Dokumen satu halaman dengan font F1 bernama `base`; teks di halaman atau di dalam form.
+pub(crate) fn build(mut body: String, in_form: bool, base: &str, known: InstalledFonts) -> PdfFile {
     let mut doc = Document::with_version("1.5");
     let pages = doc.new_object_id();
     let font = doc.add_object(dictionary! {
         "Type" => "Font", "Subtype" => "Type1",
-        "BaseFont" => "Helvetica", "Encoding" => "WinAnsiEncoding",
+        "BaseFont" => base, "Encoding" => "WinAnsiEncoding",
     });
     let fonts = dictionary! { "F1" => font };
     let mut resources = dictionary! { "Font" => fonts.clone() };
@@ -31,14 +32,18 @@ fn file(mut body: String, in_form: bool, installed: &[&str]) -> PdfFile {
     doc.objects.insert(pages, Object::Dictionary(tree));
     let catalog = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages });
     doc.trailer.set("Root", catalog);
+    PdfFile::new(doc, known)
+}
+
+fn file(body: String, in_form: bool, installed: &[&str]) -> PdfFile {
     let mut known = InstalledFonts::default();
     for name in installed {
         known.add(name);
     }
-    PdfFile::new(doc, known)
+    build(body, in_form, "Helvetica", known)
 }
 
-fn blocks(page: &PdfPageModel) -> Vec<&TextBlock> {
+pub(crate) fn blocks(page: &PdfPageModel) -> Vec<&TextBlock> {
     page.objects
         .iter()
         .filter_map(|o| match &o.kind {
@@ -48,7 +53,7 @@ fn blocks(page: &PdfPageModel) -> Vec<&TextBlock> {
         .collect()
 }
 
-fn contents(page: &PdfPageModel) -> Vec<&str> {
+pub(crate) fn contents(page: &PdfPageModel) -> Vec<&str> {
     blocks(page).iter().map(|t| t.content.as_str()).collect()
 }
 

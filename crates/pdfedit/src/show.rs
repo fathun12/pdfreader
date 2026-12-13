@@ -4,13 +4,14 @@ use lopdf::Object;
 
 use crate::font::Font;
 use crate::matrix::{apply, mul, shift, Matrix, IDENTITY};
-use crate::model::{ColorRgba, FontStatus, SourceOp};
+use crate::model::{ColorRgba, FontStatus, SourceOp, TextState};
 
 #[derive(Clone)]
 pub(crate) struct Graphics<'a> {
     pub ctm: Matrix,
     pub color: ColorRgba,
     pub font: Option<Rc<Font<'a>>>,
+    pub font_name: Vec<u8>,
     pub size: f32,
     pub char_space: f32,
     pub word_space: f32,
@@ -31,6 +32,7 @@ impl Graphics<'_> {
                 a: 255,
             },
             font: None,
+            font_name: Vec::new(),
             size: 0.0,
             char_space: 0.0,
             word_space: 0.0,
@@ -115,4 +117,20 @@ pub(crate) fn show(
         status: font.status,
         source,
     })
+}
+
+/// Keadaan teks tepat sebelum operator tampil berjalan.
+pub(crate) fn text_state(g: &Graphics, tm: &Matrix, line_start: bool) -> TextState {
+    let m = mul(*tm, g.ctm);
+    TextState {
+        font: g.font_name.clone(),
+        size: g.size,
+        char_space: g.char_space,
+        scale: g.scale,
+        color: g.color,
+        unit: [m[0].hypot(m[1]), m[2].hypot(m[3])],
+        origin: apply(m, 0.0, g.rise),
+        upright: m[0] > 0.0 && m[3] > 0.0 && m[1].abs() < 1e-4 && m[2].abs() < 1e-4,
+        line_start,
+    }
 }

@@ -10,7 +10,7 @@ use crate::fonts::InstalledFonts;
 use crate::matrix::{mul, shift, Matrix, IDENTITY};
 use crate::model::{ColorRgba, SourceOp};
 use crate::obj::{dict_at, key, number};
-use crate::show::{show, Graphics, Run};
+use crate::show::{show, text_state, Graphics, Run};
 
 const MAX_DEPTH: u8 = 8;
 
@@ -51,6 +51,7 @@ impl<'a> Walker<'a, '_> {
                 "BT" => (tm, line) = (IDENTITY, IDENTITY),
                 "Tf" => {
                     g.size = n.last().copied().unwrap_or(0.0);
+                    g.font_name = name.map(<[u8]>::to_vec).unwrap_or_default();
                     g.font = name.and_then(|name| {
                         if let Some(font) = fonts.get(name) {
                             return Some(font.clone());
@@ -90,7 +91,8 @@ impl<'a> Walker<'a, '_> {
                         tm = line;
                     }
                     if operator != "T*" {
-                        let source = SourceOp { form, index };
+                        let state = text_state(&g, &tm, tm == line);
+                        let source = SourceOp { form, index, state };
                         let run = op
                             .operands
                             .last()

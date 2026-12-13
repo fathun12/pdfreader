@@ -154,11 +154,33 @@ pub enum ObjectKind {
     Link(Link),
 }
 
+/// Keadaan teks saat operator tampil berjalan; penulis memakainya untuk meneruskan
+/// posisi dan gaya.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextState {
+    /// Nama sumber daya font dan ukuran Tf.
+    pub font: Vec<u8>,
+    pub size: f32,
+    pub char_space: f32,
+    /// Tz: 1 = 100%.
+    pub scale: f32,
+    pub color: ColorRgba,
+    /// Skala ruang teks ke halaman (x, y).
+    pub unit: [f32; 2],
+    /// Titik awal teks di halaman.
+    pub origin: [f32; 2],
+    /// Tidak terputar dan tidak terbalik.
+    pub upright: bool,
+    /// Tm sama dengan awal baris.
+    pub line_start: bool,
+}
+
 /// Operator sumber di content stream halaman, atau di dalam Form XObject `form`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SourceOp {
     pub form: Option<(u32, u16)>,
     pub index: usize,
+    pub state: TextState,
 }
 
 #[derive(Clone, Debug, PartialEq)]
