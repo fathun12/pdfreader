@@ -1,0 +1,73 @@
+import { Theme } from "../theme.slint";
+
+// Tombol pil gaya Spectrum: tinggi 28px, font 12px. Primer = biru (CTA), sekunder = garis tipis.
+// Fokus papan ketik berupa cincin biru. Tanpa animasi membal.
+export component PillButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> primary;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    property <color> ink: root.primary ? (Theme.dark ? #1e1e1e : #ffffff) : Theme.text-primary;
+
+    width: max(row.preferred-width, 56px);
+    height: Theme.control-compact;
+    opacity: root.enabled ? 1 : 0.4;
+    border-radius: Theme.radius-pill;
+    border-width: keys.has-focus ? 2px : root.primary ? 0px : 1px;
+    border-color: keys.has-focus ? (root.primary ? Theme.accent-primary.darker(0.4) : Theme.accent-primary) : Theme.text-primary;
+    background: root.primary ? (area.pressed && root.enabled ? Theme.accent-primary.darker(0.2) : area.has-hover && root.enabled ? Theme.accent-primary.darker(0.1) : Theme.accent-primary) : (area.pressed && root.enabled ? Theme.bg-active-pill : area.has-hover && root.enabled ? Theme.bg-hover : transparent);
+    animate background {
+        duration: Theme.dur-fast;
+        easing: ease-out;
+    }
+
+    row := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 6px;
+        alignment: center;
+
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+
+            Image {
+                source: root.icon;
+                width: 16px;
+                height: 16px;
+                colorize: root.ink;
+            }
+        }
+
+        Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-size: 12px;
+            font-weight: 600;
+            color: root.ink;
+        }
+    }
+
+    keys := FocusScope {
+        width: parent.width;
+        height: parent.height;
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if root.enabled && (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return EventResult.accept;
+            }
+            EventResult.reject
+        }
+    }
+
+    area := TouchArea {
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+}

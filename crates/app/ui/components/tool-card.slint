@@ -13,19 +13,14 @@ export component ToolCard inherits Rectangle {
         height: parent.height;
         border-radius: Theme.radius-lg;
         border-width: keys.has-focus ? 2px : 1px;
-        border-color: keys.has-focus || area.has-hover ? Theme.accent : Theme.line;
-        background: area.pressed ? Theme.hover : Theme.surface;
-        transform-scale: area.pressed ? 0.96 : 1.0;
+        border-color: keys.has-focus ? Theme.accent-primary : Theme.border-hairline;
+        background: area.pressed ? Theme.bg-active-pill : area.has-hover ? Theme.bg-hover : Theme.surface;
         animate background {
             duration: Theme.dur-fast;
             easing: ease-out;
         }
         animate border-color {
             duration: Theme.dur-fast;
-        }
-        animate transform-scale {
-            duration: 240ms;
-            easing: cubic-bezier(0.34, 1.56, 0.64, 1);
         }
 
         Rectangle {
@@ -42,7 +37,7 @@ export component ToolCard inherits Rectangle {
                 width: 18px;
                 height: 18px;
                 source: root.icon;
-                colorize: Theme.accent;
+                colorize: Theme.text-primary;
             }
         }
 

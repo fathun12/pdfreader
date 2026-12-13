@@ -9,7 +9,7 @@ export component CommentBadge inherits Rectangle {
     border-radius: 12px;
     border-width: 1px;
     border-color: Theme.line;
-    background: area.has-hover ? Theme.accent-soft : Theme.surface;
+    background: area.has-hover ? Theme.bg-hover : Theme.surface;
     animate background {
         duration: Theme.dur-fast;
         easing: ease-out;
@@ -21,7 +21,7 @@ export component CommentBadge inherits Rectangle {
         height: 14px;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        colorize: Theme.accent;
+        colorize: Theme.text-primary;
     }
 
     // Tooltip lokal: ikut hilang bersama ikon, jadi tidak bisa menempel.

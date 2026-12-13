@@ -16,7 +16,7 @@ export component TabItem inherits Rectangle {
 
     height: 32px;
     border-radius: Theme.radius-md;
-    background: root.active ? Theme.accent-soft : body.pressed ? Theme.line : body.has-hover ? Theme.hover : transparent;
+    background: (root.active || body.pressed) ? Theme.bg-active-pill : body.has-hover ? Theme.bg-hover : transparent;
     animate background {
         duration: Theme.dur-fast;
         easing: ease-out;
@@ -37,7 +37,7 @@ export component TabItem inherits Rectangle {
         overflow: elide;
         vertical-alignment: center;
         font-size: 13px;
-        color: root.active ? Theme.accent : Theme.text;
+        color: Theme.text-primary;
     }
 
     Rectangle {
@@ -54,7 +54,7 @@ export component TabItem inherits Rectangle {
             width: 8px;
             height: 8px;
             border-radius: 4px;
-            background: Theme.accent;
+            background: Theme.text-secondary;
         }
 
         if !root.dirty || body.has-hover || closer.has-hover: Image {

@@ -4,32 +4,55 @@ export global Theme {
 
     out property <string> font: "Segoe UI Variable";
 
-    // Mode kaca: permukaan semi-transparan di atas akrilik. Alpha 73 dan b8 disetel di sini.
-    out property <color> bg: glass ? (dark ? #15161a73 : #f3f4f673) : (dark ? #15161a : #f3f4f6);
-    out property <color> surface: glass ? (dark ? #212226b8 : #ffffffb8) : (dark ? #212226 : #ffffff);
+    // Token Spectrum: netral tanpa rona. Terang dari aturan pengguna; gelap diturunkan dengan
+    // selisih kecerahan yang sama terhadap bg-window. Mode kaca: bg-window beralpha 73,
+    // sidebar dan bilah atas beralpha b8, selebihnya padat.
+    out property <color> bg-window: glass ? (dark ? #1e1e1e73 : #ffffff73) : (dark ? #1e1e1e : #ffffff);
+    out property <color> bg-sidebar: glass ? (dark ? #252525b8 : #f8f8f8b8) : (dark ? #252525 : #f8f8f8);
+    out property <color> bg-topbar: glass ? (dark ? #282828b8 : #f5f5f5b8) : (dark ? #282828 : #f5f5f5);
+    out property <color> bg-hover: dark ? #2e2e2e : #efefef;
+    out property <color> bg-active-pill: dark ? #333333 : #eaeaea;
+    out property <color> border-hairline: dark ? #3c3c3c : #e1e1e1;
+    out property <color> border-subtle: dark ? #2d2d2d : #f0f0f0;
+    out property <color> text-primary: dark ? #ededed : #1f1f1f;
+    out property <color> text-secondary: dark ? #a0a0a0 : #6e6e6e;
+    // Biru HANYA untuk CTA berbentuk pil dan indikator fokus aktif.
+    out property <color> accent-primary: dark ? #378ef0 : #1473e6;
+
+    // Nama lama dipertahankan sebagai alias supaya semua layar ikut berubah. Jangan dihapus
+    // sebelum seluruh .slint dimigrasi.
+    out property <color> bg: bg-window;
+    out property <color> surface: glass ? (dark ? #282828b8 : #ffffffb8) : (dark ? #282828 : #ffffff);
     // Kertas tidak pernah tembus, apa pun modenya.
-    out property <color> paper: dark ? #212226 : #ffffff;
-    out property <color> line: dark ? #ffffff1f : #0000001a;
-    out property <color> hover: dark ? #ffffff14 : #0000000f;
-    out property <color> text: dark ? #ececef : #1d1f23;
-    out property <color> text-muted: dark ? #9b9da5 : #6a6e76;
-    out property <color> accent: dark ? #7ab0ff : #2f6df6;
-    out property <color> accent-soft: dark ? #7ab0ff33 : #2f6df61f;
+    out property <color> paper: dark ? #282828 : #ffffff;
+    out property <color> line: border-hairline;
+    out property <color> hover: bg-hover;
+    out property <color> text: text-primary;
+    out property <color> text-muted: text-secondary;
+    out property <color> accent: accent-primary;
+    out property <color> accent-soft: bg-active-pill;
     out property <color> danger: dark ? #ff8a80 : #d93025;
     out property <color> success: dark ? #5fd38d : #1e9e5a;
     out property <color> shadow: dark ? #00000099 : #1018281f;
-    out property <color> tip-bg: dark ? #ececef : #26282d;
-    out property <color> tip-text: dark ? #1d1f23 : #ffffff;
+    out property <color> tip-bg: dark ? #ededed : #1f1f1f;
+    out property <color> tip-text: dark ? #1e1e1e : #ffffff;
     out property <color> scroll-thumb: dark ? #ffffff4d : #0000004d;
     out property <color> scroll-thumb-hover: dark ? #ffffff8c : #0000008c;
 
-    out property <length> radius-sm: 6px;
-    out property <length> radius-md: 10px;
-    out property <length> radius-lg: 16px;
+    out property <length> radius-sm: 4px;
+    out property <length> radius-md: 6px;
+    out property <length> radius-lg: 8px;
+    out property <length> radius-pill: 14px;
+    out property <length> radius-input: 4px;
 
     out property <length> control: 36px;
+    out property <length> control-compact: 28px;
     out property <length> topbar-height: 48px;
     out property <length> panel-width: 280px;
+
+    out property <length> size-body: 12px;
+    out property <length> size-small: 11px;
+    out property <length> size-title: 15px;
 
     out property <duration> dur-fast: 120ms;
     out property <duration> dur: 180ms;

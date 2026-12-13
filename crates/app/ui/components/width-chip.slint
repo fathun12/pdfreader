@@ -9,12 +9,7 @@ export component WidthChip inherits Rectangle {
     width: 24px;
     height: 24px;
     border-radius: Theme.radius-sm;
-    background: root.active ? Theme.accent-soft : area.has-hover ? Theme.hover : transparent;
-    transform-scale: area.pressed ? 0.85 : 1.0;
-    animate transform-scale {
-        duration: 240ms;
-        easing: cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
+    background: root.active ? Theme.bg-active-pill : area.has-hover ? Theme.bg-hover : transparent;
 
     Rectangle {
         width: 2px + root.points * 2px;
@@ -22,7 +17,7 @@ export component WidthChip inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         border-radius: self.width / 2;
-        background: root.active ? Theme.accent : Theme.text;
+        background: Theme.text-primary;
     }
 
     area := TouchArea {

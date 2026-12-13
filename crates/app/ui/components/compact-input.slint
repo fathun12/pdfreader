@@ -1,0 +1,48 @@
+import { Theme } from "../theme.slint";
+
+// Kolom isian padat gaya Spectrum: tinggi 28px, radius 4px, garis 1px (biru 2px saat fokus).
+export component CompactInput inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    in property <bool> enabled: true;
+    out property <bool> has-focus: input.has-focus;
+    callback edited(string);
+    callback accepted(string);
+
+    height: Theme.control-compact;
+    opacity: root.enabled ? 1 : 0.4;
+    border-radius: Theme.radius-input;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.accent-primary : Theme.border-hairline;
+    background: Theme.paper;
+
+    if root.text == "": Text {
+        x: 8px;
+        y: 0px;
+        width: parent.width - 16px;
+        height: parent.height;
+        text: root.placeholder;
+        overflow: elide;
+        vertical-alignment: center;
+        font-size: 12px;
+        color: Theme.text-secondary;
+    }
+
+    input := TextInput {
+        x: 8px;
+        y: (parent.height - self.height) / 2;
+        width: parent.width - 16px;
+        enabled: root.enabled;
+        single-line: true;
+        font-size: 12px;
+        color: Theme.text-primary;
+        selection-background-color: Theme.accent-primary;
+        selection-foreground-color: #ffffff;
+        edited => {
+            root.edited(self.text);
+        }
+        accepted => {
+            root.accepted(self.text);
+        }
+    }
+}
