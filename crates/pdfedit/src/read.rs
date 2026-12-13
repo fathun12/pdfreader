@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use lopdf::{Document, ObjectId};
@@ -10,6 +11,7 @@ use crate::error::{pdf, Error};
 use crate::fonts::InstalledFonts;
 use crate::model::PdfPageModel;
 use crate::obj::{inherited, number, resolve};
+use crate::scan::ScanPage;
 use crate::show::Graphics;
 use crate::walk::Walker;
 
@@ -17,6 +19,7 @@ pub struct PdfFile {
     pub(crate) doc: Document,
     pub(crate) fonts: InstalledFonts,
     pub(crate) decor: DecorMap,
+    pub(crate) scans: BTreeMap<usize, ScanPage>,
 }
 
 impl PdfFile {
@@ -34,7 +37,12 @@ impl PdfFile {
 
     pub fn new(mut doc: Document, fonts: InstalledFonts) -> Self {
         let decor = take(&mut doc);
-        Self { doc, fonts, decor }
+        Self {
+            doc,
+            fonts,
+            decor,
+            scans: BTreeMap::new(),
+        }
     }
 
     pub fn fonts(&self) -> &InstalledFonts {
@@ -47,6 +55,24 @@ impl PdfFile {
 
     pub fn page_count(&self) -> usize {
         self.doc.get_pages().len()
+    }
+
+    fn walk(&self, id: ObjectId) -> Result<Walker<'_, '_>, Error> {
+        let doc = &self.doc;
+        let resources = inherited(doc, id, b"Resources").and_then(|o| o.as_dict().ok());
+        let mut walker = Walker {
+            doc,
+            installed: &self.fonts,
+            runs: Vec::new(),
+            hidden: false,
+        };
+        let content = doc.get_page_content(id);
+        walker.walk(&content, resources, Graphics::new(), None, 0)?;
+        Ok(walker)
+    }
+
+    pub(crate) fn hidden_text(&self, id: ObjectId) -> Result<bool, Error> {
+        Ok(self.walk(id)?.hidden)
     }
 }
 
@@ -92,18 +118,13 @@ impl PageSource for PdfFile {
         let missing = Error::NoPage(index);
         let page_no = u32::try_from(index + 1).map_err(|_| Error::NoPage(index))?;
         let id = *doc.get_pages().get(&page_no).ok_or(missing)?;
-        let resources = inherited(doc, id, b"Resources").and_then(|o| o.as_dict().ok());
-        let mut walker = Walker {
-            doc,
-            installed: &self.fonts,
-            runs: Vec::new(),
-        };
-        let content = doc.get_page_content(id);
-        walker.walk(&content, resources, Graphics::new(), None, 0)?;
-        let mut objects = blocks::build(walker.runs);
+        let mut objects = blocks::build(self.walk(id)?.runs);
         crate::image::append(doc, id, &mut objects)?;
         crate::vector::append(doc, id, &mut objects)?;
         crate::link::append(doc, id, &mut objects);
+        if let Some(scan) = self.scans.get(&index) {
+            objects.extend(scan.objects.iter().cloned());
+        }
         Ok(PdfPageModel {
             page_index: index,
             frame: frame_of(doc, id),

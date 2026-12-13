@@ -301,6 +301,9 @@ impl PdfFile {
             let original = self.page(index)?;
             let page = self.page_id(index)?;
             crate::link::write(&mut doc, page, &original, edited)?;
+            if let Some(scan) = self.scans.get(&index) {
+                crate::scan::erase(scan, &mut doc, &original, edited, None, &mut None)?;
+            }
         }
         let ids = self.doc.get_pages();
         let targets: Vec<_> = decor

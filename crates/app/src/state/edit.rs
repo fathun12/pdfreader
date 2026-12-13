@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use slint::Image;
 
 use super::{State, Update, KEY_ZOOM};
+use crate::edit::ScanStep;
 
 // Skala 1 (piksel per point) ditampilkan sebagai 75%.
 const PERCENT: f32 = 75.0;
@@ -58,5 +59,46 @@ impl State {
             height: self.snap(slot.h),
             percent: (self.scale * PERCENT).round() as i32,
         })
+    }
+
+    /// Langkah berikutnya untuk mendapatkan teks OCR satu halaman.
+    pub fn edit_scan(&self, page: usize) -> ScanStep {
+        let scans = &self.scans;
+        if let Some((lang, found)) = scans.pages.get(&page) {
+            return ScanStep::Ready(*lang, found.clone());
+        }
+        if scans.pack_wait.is_some() {
+            return ScanStep::NoPack;
+        }
+        if let Some(message) = &scans.notice {
+            return ScanStep::Failed(message.clone());
+        }
+        let skipped = scans.textless.as_ref().is_some_and(|l| !l.contains(&page));
+        if scans.preparing || (scans.running && !skipped) {
+            ScanStep::Wait
+        } else if scans.key.is_some() {
+            ScanStep::Ask
+        } else {
+            ScanStep::Start
+        }
+    }
+
+    /// OCR satu halaman yang tidak masuk antrean dokumen.
+    pub fn edit_scan_ask(&mut self, page: usize) {
+        let (Some(key), Some(lang)) = (self.scans.key.clone(), self.scans.lang) else {
+            return;
+        };
+        self.scans.cancel();
+        self.scans.running = true;
+        self.scans.follow = false;
+        self.scans.total = 1;
+        self.scans.done = 0;
+        self.scans.failed = 0;
+        if let Some(list) = &mut self.scans.textless {
+            list.push(page);
+        }
+        if let Some(worker) = &self.scans.worker {
+            worker.want(key, lang, vec![page]);
+        }
     }
 }

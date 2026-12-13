@@ -17,6 +17,7 @@ mod decor;
 pub(super) use decor::Form;
 mod find;
 pub(super) use find::{Hit, Query};
+mod scan;
 
 use super::decor_draft::{self, PageLook};
 
@@ -134,6 +135,11 @@ pub(super) enum Request {
         decor: Option<Vec<PageLook>>,
         width: u32,
     },
+    Scan {
+        page: usize,
+        lines: Vec<pdfedit::ScanLine>,
+        width: u32,
+    },
     DecorRead {
         kind: u8,
         page: usize,
@@ -199,6 +205,7 @@ pub(super) struct Drawn {
 pub(super) enum Reply {
     Opened {
         model: PdfPageModel,
+        scan: bool,
         dropped: Option<PathBuf>,
         fonts: Vec<String>,
     },
@@ -232,6 +239,8 @@ struct Doc {
     /// Kotak baru yang belum diisi.
     fresh: Option<(usize, Id)>,
     spell: OnceCell<Option<Checker>>,
+    /// Perubahan draft di halaman scan yang belum di-OCR.
+    pending: Vec<Entry>,
 }
 
 /// Satu thread edit: pindai font sekali, render lewat thread pdfium.
@@ -265,6 +274,7 @@ fn handle(slot: &mut Option<Doc>, request: Request) -> Option<Reply> {
             renderer,
         } => Some(match open(slot, path, page, reload, renderer) {
             Ok((model, dropped)) => Reply::Opened {
+                scan: slot.as_ref().is_some_and(|d| d.file.scan_candidate(&model)),
                 model,
                 dropped,
                 fonts: slot
@@ -303,6 +313,7 @@ fn handle(slot: &mut Option<Doc>, request: Request) -> Option<Reply> {
             decor,
             width,
         } => Some(slot.as_mut()?.restore(page, texts, decor, width)),
+        Request::Scan { page, lines, width } => Some(slot.as_mut()?.scan(page, &lines, width)),
         Request::DecorRead { kind, page } => {
             Some(Reply::Decor(Box::new(slot.as_ref()?.form(kind, page))))
         }
@@ -383,6 +394,8 @@ fn open(
                     dropped = Some(doc.path.clone());
                 }
                 doc.file.reload(&path)?;
+                doc.file.clear_scans();
+                doc.pending.clear();
                 doc.path = path;
                 doc.originals.clear();
                 doc.pages.clear();
@@ -407,6 +420,7 @@ fn open(
                 typed: None,
                 fresh: None,
                 spell: OnceCell::new(),
+                pending: Vec::new(),
             }
         }
     };
@@ -542,7 +556,8 @@ impl Doc {
     }
 
     fn remember(&self) {
-        let texts = self.edits();
+        let mut texts = self.edits();
+        texts.extend(self.pending.iter().cloned());
         let decor = self
             .decorated()
             .then(|| decor_draft::pack(self.history.decor()));
@@ -1441,6 +1456,11 @@ impl Doc {
         let total = texts.len();
         let mut failed = 0;
         for entry in texts {
+            let scanned = !entry.added && pdfedit::is_scan_id(Id(entry.id));
+            if scanned && !self.file.has_scan(entry.page) {
+                self.pending.push(entry);
+                continue;
+            }
             let done = self.load(entry.page).and_then(|()| self.replay(entry));
             if done.is_err() {
                 failed += 1;
@@ -1473,6 +1493,8 @@ impl Doc {
             .map_err(|e| e.to_string())?;
         fs::rename(tmp, &job.dest).map_err(|e| e.to_string())?;
         self.file.reload(&job.dest).map_err(|e| e.to_string())?;
+        self.file.clear_scans();
+        self.pending.clear();
         self.path = job.dest.clone();
         self.originals.clear();
         self.pages.clear();

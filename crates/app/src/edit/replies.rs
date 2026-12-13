@@ -32,7 +32,9 @@ pub(super) fn received(window: &MainWindow, reply: Reply) {
             close(window);
             toast::show(window, Kind::Error, format!("Tidak bisa diedit: {message}"));
         }
-        Reply::Opened { model, fonts, .. } => {
+        Reply::Opened {
+            model, fonts, scan, ..
+        } => {
             let page = model.page_index;
             let empty = boxes::texts(&model).next().is_none();
             if with(|s| s.page) != Some(page) {
@@ -44,8 +46,12 @@ pub(super) fn received(window: &MainWindow, reply: Reply) {
                 s.model = Some(model);
                 s.fonts = fonts;
             });
-            window.set_edit_busy(false);
-            if empty {
+            with(|s| s.scanning = scan);
+            window.set_edit_busy(scan);
+            if scan {
+                toast::show(window, Kind::Info, "Halaman scan: menjalankan OCR…");
+            }
+            if empty && !scan {
                 toast::show(
                     window,
                     Kind::Info,

@@ -200,6 +200,18 @@ pub(crate) fn page_changes(
             continue;
         }
         let new = edited.objects.iter().find(|o| o.id == old.id);
+        if crate::scan::is_scan(old) {
+            let changed = new != Some(old) || force == Some(old.id);
+            let text = new.filter(|_| changed).and_then(|n| match &n.kind {
+                ObjectKind::Text(t) => Some((n, t)),
+                _ => None,
+            });
+            let kept = text.filter(|(_, t)| !t.content.trim().is_empty() || force == Some(old.id));
+            if let Some((object, text)) = kept {
+                edits.push(added(page, object, text)?);
+            }
+            continue;
+        }
         let reordered = slots.contains_key(&old.id.0);
         if new != Some(old) || force == Some(old.id) || reordered {
             edits.push(edit(page, old, new, plan(old.id))?);

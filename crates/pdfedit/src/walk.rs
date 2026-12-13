@@ -20,6 +20,7 @@ pub(crate) struct Walker<'a, 'f> {
     pub doc: &'a Document,
     pub installed: &'f InstalledFonts,
     pub runs: Vec<Run>,
+    pub hidden: bool,
 }
 
 impl<'a> Walker<'a, '_> {
@@ -101,6 +102,7 @@ impl<'a> Walker<'a, '_> {
                         tm = line;
                     }
                     if operator != "T*" {
+                        self.hidden |= g.invisible;
                         let state = text_state(&g, &tm, tm == line);
                         let mark = marks.iter().rev().find_map(|m| *m);
                         let key = mark.map(|m| m.key);

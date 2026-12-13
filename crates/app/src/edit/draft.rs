@@ -101,7 +101,7 @@ impl Look {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub(super) struct Entry {
     pub page: usize,
     pub id: u32,

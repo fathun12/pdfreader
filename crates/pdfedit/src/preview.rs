@@ -33,6 +33,7 @@ pub struct Previewer {
     base: Option<(ObjectId, Document)>,
     packs: Packs,
     dressing: Packs,
+    erased: crate::scan::Patched,
 }
 
 impl Previewer {
@@ -85,6 +86,9 @@ impl Previewer {
             if active == Some(edit.id) {
                 carets = stops;
             }
+        }
+        if let Some(scan) = file.scans.get(&original.page_index) {
+            crate::scan::erase(scan, &mut doc, original, edited, active, &mut self.erased)?;
         }
         if let Some(decor) = decor {
             let target = [(page, original.page_index, decor)];
@@ -157,7 +161,7 @@ fn measure(placed: &Placed, lines: &[Line]) -> (Vec<Caret>, RectPt) {
 }
 
 /// Salinan dokumen yang tinggal berisi satu halaman.
-fn single(doc: &Document, page: ObjectId) -> Result<Document, Error> {
+pub(crate) fn single(doc: &Document, page: ObjectId) -> Result<Document, Error> {
     let mut out = doc.clone();
     let root = out
         .trailer

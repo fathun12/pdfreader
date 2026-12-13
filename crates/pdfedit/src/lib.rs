@@ -25,6 +25,7 @@ mod pack;
 mod patch;
 mod preview;
 mod read;
+mod scan;
 mod show;
 mod sign;
 mod spans;
@@ -41,6 +42,8 @@ mod tests_link;
 mod tests_object;
 #[cfg(test)]
 mod tests_read;
+#[cfg(test)]
+mod tests_scan;
 #[cfg(test)]
 mod tests_style;
 #[cfg(test)]
@@ -66,3 +69,4 @@ pub use model::{
 };
 pub use preview::{Caret, Preview, Previewer};
 pub use read::PdfFile;
+pub use scan::{is_scan_id, ScanLine, ScanProbe, ScanShot};

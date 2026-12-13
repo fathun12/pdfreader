@@ -7,6 +7,7 @@ mod panel;
 mod picture;
 mod reader;
 mod replies;
+mod scan;
 mod search;
 mod spell;
 mod view;
@@ -25,6 +26,15 @@ use crate::controllers::dialog::toast::{self, Kind};
 use crate::state::{self, Job};
 use keys::Typing;
 use reader::Request;
+
+pub enum ScanStep {
+    Ready(ocr::Lang, ocr::Page),
+    Wait,
+    Start,
+    Ask,
+    NoPack,
+    Failed(String),
+}
 
 struct Session {
     path: PathBuf,
@@ -54,6 +64,10 @@ struct Session {
     grow: [f32; 2],
     base: [f32; 4],
     found: Option<reader::Hit>,
+    /// Halaman scan yang menunggu teks OCR.
+    scanning: bool,
+    started: bool,
+    asked: bool,
 }
 
 impl Session {
@@ -82,6 +96,9 @@ impl Session {
             grow: [1.0; 2],
             base: [0.0; 4],
             found: None,
+            scanning: false,
+            started: false,
+            asked: false,
         }
     }
 }
@@ -331,6 +348,9 @@ fn show(window: &MainWindow, page: usize, reload: bool) {
         s.cropping = false;
         s.grow = [1.0; 2];
         s.base = [0.0; 4];
+        s.scanning = false;
+        s.started = false;
+        s.asked = false;
         s.path.clone()
     });
     let Some(path) = path else { return };
@@ -404,5 +424,8 @@ fn poll(window: &MainWindow) {
             active,
             width,
         });
+    }
+    if with(|s| s.scanning) == Some(true) {
+        scan::step(window, page, width);
     }
 }
