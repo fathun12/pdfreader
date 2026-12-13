@@ -27,7 +27,7 @@ export component Swatch inherits Rectangle {
         changed has-hover => {
             if (self.has-hover) {
                 TipState.text = root.tip;
-                TipState.side = "bottom";
+                TipState.side = root.tip-side;
                 TipState.ax = root.absolute-position.x;
                 TipState.ay = root.absolute-position.y;
                 TipState.aw = root.width;

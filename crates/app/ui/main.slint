@@ -701,6 +701,7 @@ export component MainWindow inherits Window {
                         spacing: 8px;
 
                         for swatch[index] in root.swatches: Swatch {
+                            tip-side: "top";
                             fill: swatch.color;
                             tip: swatch.name;
                             active: index == root.color-index;
@@ -734,6 +735,7 @@ export component MainWindow inherits Window {
                             spacing: 8px;
 
                             for swatch[index] in root.ink-swatches: Swatch {
+                                tip-side: "top";
                                 fill: swatch.color;
                                 tip: swatch.name;
                                 active: index == root.ink-index;

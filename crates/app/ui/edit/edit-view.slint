@@ -85,6 +85,22 @@ export component EditView inherits Rectangle {
 
     property <bool> rail-open: true;
     property <bool> blink: true;
+    property <length> wheel;
+
+    function scrolled(delta: length, ctrl: bool) -> EventResult {
+        if !ctrl {
+            return EventResult.reject;
+        }
+        root.wheel += delta;
+        if root.wheel >= 40px {
+            root.wheel = 0px;
+            root.zoom("in");
+        } else if root.wheel <= -40px {
+            root.wheel = 0px;
+            root.zoom("out");
+        }
+        return EventResult.accept;
+    }
 
     background: Theme.bg-window;
 
@@ -208,6 +224,9 @@ export component EditView inherits Rectangle {
                     TouchArea {
                         width: flick.content-width;
                         height: flick.content-height;
+                        scroll-event(event) => {
+                            root.scrolled(event.delta-y, event.modifiers.control)
+                        }
                         clicked => {
                             keys.focus();
                             root.press(-1, -1, false);
@@ -325,6 +344,9 @@ export component EditView inherits Rectangle {
                             width: parent.width;
                             height: parent.height;
                             mouse-cursor: (root.info.adding || root.info.linking || DecorState.kind == 4) ? MouseCursor.crosshair : MouseCursor.text;
+                            scroll-event(event) => {
+                                root.scrolled(event.delta-y, event.modifiers.control)
+                            }
                             pointer-event(event) => {
                                 if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
                                     keys.focus();

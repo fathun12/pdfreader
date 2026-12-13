@@ -1,5 +1,9 @@
 // Pembungkus panel dan popover: masuk meluncur lembut, keluar menarik mundur lalu hilang.
 // Tanpa nilai negatif atau pantulan pada panel, supaya tidak ada lompatan di tengah gerak.
+// visible ada di anak, bukan di akar: pemakai menimpa visible akar (visible: !root.covered),
+// dan popover tertutup tetap menerima hover dan klik.
+import { TipState } from "tooltip.slint";
+
 export component Springy inherits Rectangle {
     in property <bool> open;
     in property <length> dx: 0px;
@@ -7,7 +11,9 @@ export component Springy inherits Rectangle {
 
     property <float> p: 0;
 
-    visible: root.open || root.p > 0.01;
+    changed open => {
+        TipState.shown = false;
+    }
 
     states [
         shown when root.open: {
@@ -28,6 +34,7 @@ export component Springy inherits Rectangle {
     ]
 
     Rectangle {
+        visible: root.open || root.p > 0.01;
         x: (1 - root.p) * root.dx;
         y: (1 - root.p) * root.dy;
         width: parent.width;
