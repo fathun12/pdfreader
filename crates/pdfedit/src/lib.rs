@@ -1,3 +1,4 @@
+mod align;
 mod blocks;
 mod bridge;
 mod cmap;
@@ -29,20 +30,25 @@ mod tests;
 #[cfg(test)]
 mod tests_image;
 #[cfg(test)]
+mod tests_object;
+#[cfg(test)]
 mod tests_read;
 #[cfg(test)]
 mod tests_style;
 #[cfg(test)]
 mod tests_write;
+mod vector;
 mod walk;
 mod write;
 
+pub use align::{shifts, Edge, EDGES};
 pub use bridge::{PageSink, PageSource};
 pub use command::{CropPage, Delete, EditCommand, Insert, Reorder, Set};
 pub use coords::{Frame, MAX_ZOOM, MIN_ZOOM, PX_PER_PT};
 pub use error::Error;
 pub use fonts::{traits, FontFile, InstalledFonts};
 pub use history::{HistoryManager, Pages};
+pub use image::cropped;
 pub use model::{
     ColorRgba, FontStatus, Id, ImageObject, Link, LinkTarget, ListKind, ObjectKind, PageObject,
     PdfPageModel, RawImage, RectPt, Script, SourceOp, Span, TextAlign, TextBlock, TextState,

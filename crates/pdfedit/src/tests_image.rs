@@ -72,9 +72,9 @@ fn matrix_survives_both_ways() {
         (10.0, true, true),
     ];
     for (deg, h, v) in cases {
-        let m = to_matrix(rect, deg, h, v);
+        let m = to_matrix(rect, None, deg, h, v);
         let (back, turned, mirrored) = from_matrix(m).expect("matriks sah");
-        let again = to_matrix(back, turned, mirrored, false);
+        let again = to_matrix(back, None, turned, mirrored, false);
         for (a, b) in m.iter().zip(again) {
             assert!((a - b).abs() < 0.01, "{deg} {h} {v}: {m:?} lawan {again:?}");
         }

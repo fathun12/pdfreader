@@ -85,7 +85,7 @@ fn rule_ops(ops: &[Operation], keys: &HashSet<i64>) -> HashSet<usize> {
 pub(crate) fn rewrite(ops: Vec<Operation>, edits: &[Rewrite]) -> Result<Vec<Operation>, Error> {
     let mut gone: HashSet<usize> = HashSet::new();
     let mut firsts: HashMap<usize, &[Operation]> = HashMap::new();
-    let mut wrapped: HashMap<usize, (&[Operation], &[Operation])> = HashMap::new();
+    let mut wrapped: HashMap<usize, (Vec<Operation>, Vec<Operation>)> = HashMap::new();
     let mut shifted: HashSet<usize> = HashSet::new();
     for edit in edits {
         if let Some(&first) = edit.sources.iter().min() {
@@ -93,7 +93,10 @@ pub(crate) fn rewrite(ops: Vec<Operation>, edits: &[Rewrite]) -> Result<Vec<Oper
         }
         gone.extend(edit.sources.iter().copied());
         for (i, before, after) in &edit.around {
-            wrapped.insert(*i, (before.as_slice(), after.as_slice()));
+            let slot = wrapped.entry(*i).or_default();
+            slot.0.extend(before.iter().cloned());
+            let tail = std::mem::take(&mut slot.1);
+            slot.1 = after.iter().cloned().chain(tail).collect();
             if edit.resized {
                 shifted.insert(*i);
             }
@@ -127,20 +130,20 @@ pub(crate) fn rewrite(ops: Vec<Operation>, edits: &[Rewrite]) -> Result<Vec<Oper
         if skip.contains(&i) {
             continue;
         }
-        if !gone.contains(&i) {
-            match wrapped.get(&i) {
-                Some((before, after)) => {
-                    out.extend_from_slice(before);
-                    out.push(op);
-                    out.extend_from_slice(after);
-                }
-                None => out.push(op),
-            }
-            continue;
+        let around = wrapped.get(&i);
+        if let Some((before, _)) = around {
+            out.extend(before.iter().cloned());
         }
-        out.extend(residue(&op));
-        if let Some(add) = firsts.get(&i) {
-            out.extend(add.iter().cloned());
+        if gone.contains(&i) {
+            out.extend(residue(&op));
+            if let Some(add) = firsts.get(&i) {
+                out.extend(add.iter().cloned());
+            }
+        } else {
+            out.push(op);
+        }
+        if let Some((_, after)) = around {
+            out.extend(after.iter().cloned());
         }
     }
     Ok(out)

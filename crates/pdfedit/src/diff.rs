@@ -6,6 +6,7 @@ use crate::emit::{restore, rgb};
 use crate::error::Error;
 use crate::fonts::traits;
 use crate::history::Pages;
+use crate::image::Slot;
 use crate::layout::Flow;
 use crate::mark::Mark;
 use crate::model::{
@@ -191,11 +192,14 @@ pub(crate) fn page_changes(
     }
     same_order(original, edited)?;
     page_turn(original, edited)?;
+    let slots = crate::image::slots(original, edited)?;
+    let plan = |id: Id| slots.get(&id.0).copied().unwrap_or((Slot::Stay, 0));
     let mut edits = Vec::new();
     for old in &original.objects {
         let new = edited.objects.iter().find(|o| o.id == old.id);
-        if new != Some(old) || force == Some(old.id) {
-            edits.push(edit(page, old, new)?);
+        let reordered = slots.contains_key(&old.id.0);
+        if new != Some(old) || force == Some(old.id) || reordered {
+            edits.push(edit(page, old, new, plan(old.id))?);
         }
     }
     for new in &edited.objects {
@@ -205,7 +209,7 @@ pub(crate) fn page_changes(
         let text = match &new.kind {
             ObjectKind::Text(text) => text,
             ObjectKind::Image(image) => {
-                edits.push(crate::image::added(page, new, image)?);
+                edits.push(crate::image::added(page, new, image, plan(new.id))?);
                 continue;
             }
             _ => return Err(unsupported("hanya teks dan gambar yang bisa ditambahkan")),
@@ -222,14 +226,17 @@ pub(crate) fn page_changes(
 }
 
 fn same_order(old: &PdfPageModel, new: &PdfPageModel) -> Result<(), Error> {
+    let loose = |o: &&PageObject| !matches!(o.kind, ObjectKind::Image(_));
     let kept = old
         .objects
         .iter()
+        .filter(loose)
         .map(|o| o.id)
         .filter(|&id| new.position(id).is_some());
     let order = new
         .objects
         .iter()
+        .filter(loose)
         .map(|o| o.id)
         .filter(|&id| old.position(id).is_some());
     if !kept.eq(order) {
@@ -261,9 +268,17 @@ fn added(page: ObjectId, new: &PageObject, text: &TextBlock) -> Result<Edit, Err
     })
 }
 
-fn edit(page: ObjectId, old: &PageObject, new: Option<&PageObject>) -> Result<Edit, Error> {
+fn edit(
+    page: ObjectId,
+    old: &PageObject,
+    new: Option<&PageObject>,
+    plan: (Slot, usize),
+) -> Result<Edit, Error> {
     if let ObjectKind::Image(image) = &old.kind {
-        return crate::image::edit(page, old, image, new);
+        return crate::image::edit(page, old, image, new, plan);
+    }
+    if matches!(old.kind, ObjectKind::Path) {
+        return crate::vector::edit(page, old, new);
     }
     let ObjectKind::Text(before) = &old.kind else {
         return Err(unsupported("hanya teks dan gambar yang bisa diubah"));

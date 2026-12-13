@@ -78,6 +78,7 @@ impl PageSource for PdfFile {
         walker.walk(&content, resources, Graphics::new(), None, 0)?;
         let mut objects = blocks::build(walker.runs);
         crate::image::append(doc, id, &mut objects)?;
+        crate::vector::append(doc, id, &mut objects)?;
         Ok(PdfPageModel {
             page_index: index,
             frame: Frame::new(crop, rotate),

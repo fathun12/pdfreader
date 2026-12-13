@@ -9,7 +9,7 @@ use crate::diff::Edit;
 use crate::emit::{ops, rules, Place};
 use crate::error::Error;
 use crate::history::Pages;
-use crate::image::{embed, matrix_op, ImageOp};
+use crate::image::{embed, matrix_op, Draw, ImageOp, Slot};
 use crate::layout::{rise, Line};
 use crate::mark::script_rise;
 use crate::pack::Packs;
@@ -21,14 +21,51 @@ use crate::read::PdfFile;
 #[derive(Default)]
 struct Group {
     rewrites: Vec<Rewrite>,
-    /// Kotak baru, ditaruh di akhir halaman.
     appended: Vec<Operation>,
     adds_text: bool,
     xobjects: Vec<(Vec<u8>, ObjectId)>,
+    starts: Vec<(usize, Vec<Operation>)>,
+    ends: Vec<(usize, Vec<Operation>)>,
+    anchored: Vec<(usize, bool, usize, Vec<Operation>)>,
 }
 
 fn bare(name: &str) -> Operation {
     Operation::new(name, Vec::new())
+}
+
+fn removal(sources: Vec<usize>) -> Rewrite {
+    Rewrite {
+        sources,
+        insert: Vec::new(),
+        around: Vec::new(),
+        resized: false,
+        strip: Vec::new(),
+    }
+}
+
+fn drawing(draw: &Draw, name: Vec<u8>) -> Vec<Operation> {
+    let mut out = vec![bare("q"), matrix_op(draw.rel)];
+    if let Some(c) = draw.clip {
+        let sides = [c.x, c.y, c.w, c.h]
+            .iter()
+            .map(|v| Object::Real(f64::from(*v)))
+            .collect();
+        out.push(Operation::new("re", sides));
+        out.push(bare("W"));
+        out.push(bare("n"));
+    }
+    out.push(Operation::new("Do", vec![Object::Name(name)]));
+    out.push(bare("Q"));
+    out
+}
+
+fn old_name(doc: &Document, target: Target, at: Option<usize>) -> Result<Vec<u8>, Error> {
+    let all = operations(doc, target)?;
+    at.and_then(|i| all.get(i))
+        .and_then(|op| op.operands.first())
+        .and_then(|o| o.as_name().ok())
+        .map(<[u8]>::to_vec)
+        .ok_or_else(|| Error::Unsupported("nama gambar tidak ditemukan".into()))
 }
 
 fn image_edit(
@@ -38,35 +75,57 @@ fn image_edit(
     op: &ImageOp,
 ) -> Result<(), Error> {
     let group = groups.entry(edit.target).or_default();
-    let indexes = edit.sources.iter().map(|s| s.index);
+    let sources: Vec<usize> = edit.sources.iter().map(|s| s.index).collect();
+    let first = sources.iter().min().copied();
+    let last = sources.iter().max().copied();
     match op {
-        ImageOp::Remove => group.rewrites.push(Rewrite {
-            sources: indexes.collect(),
-            insert: Vec::new(),
-            around: Vec::new(),
-            resized: false,
-            strip: Vec::new(),
-        }),
-        ImageOp::Place(matrix) => {
-            let before = vec![bare("q"), matrix_op(*matrix)];
-            let around = indexes
-                .map(|i| (i, before.clone(), vec![bare("Q")]))
-                .collect();
-            group.rewrites.push(Rewrite {
-                sources: Vec::new(),
-                insert: Vec::new(),
-                around,
-                resized: false,
-                strip: Vec::new(),
-            });
+        ImageOp::Remove => group.rewrites.push(removal(sources)),
+        ImageOp::Clear => {
+            if let (Some(a), Some(b)) = (first, last) {
+                group.rewrites.push(removal((a..=b).collect()));
+            }
         }
-        ImageOp::Add(matrix, data) => {
-            let id = embed(doc, data)?;
-            let name = format!("PRIm{}", id.0).into_bytes();
-            let draw = Operation::new("Do", vec![Object::Name(name.clone())]);
-            let ops = [bare("q"), matrix_op(*matrix), draw, bare("Q")];
-            group.appended.extend(ops);
-            group.xobjects.push((name, id));
+        ImageOp::Place(matrix) => {
+            if let (Some(a), Some(b)) = (first, last) {
+                let around = vec![
+                    (a, vec![bare("q"), matrix_op(*matrix)], Vec::new()),
+                    (b, Vec::new(), vec![bare("Q")]),
+                ];
+                group.rewrites.push(Rewrite {
+                    sources: Vec::new(),
+                    insert: Vec::new(),
+                    around,
+                    resized: false,
+                    strip: Vec::new(),
+                });
+            }
+        }
+        ImageOp::Draw(draw) => {
+            let name = match &draw.data {
+                Some(data) => {
+                    let id = embed(doc, data)?;
+                    let name = format!("PRIm{}", id.0).into_bytes();
+                    group.xobjects.push((name.clone(), id));
+                    name
+                }
+                None => old_name(doc, edit.target, draw.name_from)?,
+            };
+            let drawn = drawing(draw, name);
+            if draw.slot == Slot::Stay {
+                let mut item = removal(sources);
+                item.insert = drawn;
+                group.rewrites.push(item);
+                return Ok(());
+            }
+            if !sources.is_empty() {
+                group.rewrites.push(removal(sources));
+            }
+            match draw.slot {
+                Slot::Start => group.starts.push((draw.rank, drawn)),
+                Slot::After(at, _) => group.anchored.push((at, true, draw.rank, drawn)),
+                Slot::Before(at, _) => group.anchored.push((at, false, draw.rank, drawn)),
+                _ => group.ends.push((draw.rank, drawn)),
+            }
         }
     }
     Ok(())
@@ -169,12 +228,44 @@ impl PdfFile {
                     ));
                 }
             }
-            let mut new = rewrite(operations(doc, target)?, &group.rewrites)?;
-            if !group.appended.is_empty() {
+            let mut anchored = group.anchored;
+            anchored.sort_by_key(|(at, after, rank, _)| (*at, *after, *rank));
+            let mut joined: BTreeMap<(usize, bool), Vec<Operation>> = BTreeMap::new();
+            for (at, after, _, drawn) in anchored {
+                joined.entry((at, after)).or_default().extend(drawn);
+            }
+            let mut edits: Vec<Rewrite> = joined
+                .into_iter()
+                .map(|((at, after), drawn)| {
+                    let around = if after {
+                        vec![(at, Vec::new(), drawn)]
+                    } else {
+                        vec![(at, drawn, Vec::new())]
+                    };
+                    Rewrite {
+                        sources: Vec::new(),
+                        insert: Vec::new(),
+                        around,
+                        resized: false,
+                        strip: Vec::new(),
+                    }
+                })
+                .collect();
+            edits.extend(group.rewrites);
+            let mut new = rewrite(operations(doc, target)?, &edits)?;
+            let mut ends = group.ends;
+            ends.sort_by_key(|(rank, _)| *rank);
+            let mut tail = group.appended;
+            tail.extend(ends.into_iter().flat_map(|(_, drawn)| drawn));
+            if !tail.is_empty() {
                 new.insert(0, bare("q"));
                 new.push(bare("Q"));
-                new.extend(group.appended);
+                new.extend(tail);
             }
+            let mut starts = group.starts;
+            starts.sort_by_key(|(rank, _)| *rank);
+            let head: Vec<Operation> = starts.into_iter().flat_map(|(_, drawn)| drawn).collect();
+            new.splice(0..0, head);
             store(doc, target, new)?;
             if group.adds_text {
                 add_fonts(doc, target, &fonts)?;

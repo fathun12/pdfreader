@@ -1,8 +1,9 @@
 use std::mem::swap;
+use std::sync::Arc;
 
 use crate::coords::normalize;
 use crate::error::Error;
-use crate::model::{Id, ObjectKind, PageObject, PdfPageModel, RectPt, Span, TextStyle};
+use crate::model::{Id, ObjectKind, PageObject, PdfPageModel, RawImage, RectPt, Span, TextStyle};
 use crate::spans::{reconcile, restyle};
 
 pub trait EditCommand {
@@ -17,6 +18,8 @@ enum Value {
     Text(String, Option<Vec<Span>>),
     Style(Box<TextStyle>, Option<Vec<Span>>),
     Flip(bool, bool),
+    Crop(Option<RectPt>),
+    Fresh(Option<Arc<RawImage>>),
 }
 
 /// Ubah satu sifat objek. Nilai lama dan baru bertukar tempat, jadi undo sama dengan execute.
@@ -42,6 +45,17 @@ impl Set {
         Self { id, value }
     }
 
+    /// Jendela crop sebagai pecahan ruang gambar; `None` = tanpa crop.
+    pub fn crop(id: Id, crop: Option<RectPt>) -> Self {
+        let value = Value::Crop(crop);
+        Self { id, value }
+    }
+
+    pub fn replace(id: Id, data: Arc<RawImage>) -> Self {
+        let value = Value::Fresh(Some(data));
+        Self { id, value }
+    }
+
     pub fn text(id: Id, content: String) -> Self {
         let value = Value::Text(content, None);
         Self { id, value }
@@ -62,6 +76,8 @@ impl Set {
                 swap(h, &mut i.flip_h);
                 swap(v, &mut i.flip_v);
             }
+            (Value::Crop(v), ObjectKind::Image(i)) => swap(v, &mut i.crop),
+            (Value::Fresh(v), ObjectKind::Image(i)) => swap(v, &mut i.fresh),
             (Value::Text(v, spans), ObjectKind::Text(t)) => {
                 let next = spans
                     .take()
