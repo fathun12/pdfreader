@@ -2,10 +2,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::thread;
 
-use rfd::{MessageButtons, MessageDialog, MessageDialogResult};
 use slint::ComponentHandle;
 
 use super::dialog;
+use super::dialog::confirm;
 use super::dialog::toast::{self, Kind};
 use super::merge::alert;
 use crate::app::{apply, MainWindow};
@@ -28,10 +28,21 @@ pub fn start(window: &MainWindow) {
     if missing > 0 {
         let text =
             format!("{missing} halaman scan belum di-OCR dan tidak akan punya teks. Lanjutkan?");
-        if !confirm(&text) {
-            return;
-        }
+        let weak = window.as_weak();
+        confirm::ask(window, TITLE, &text, move |yes| {
+            if !yes {
+                return;
+            }
+            if let Some(window) = weak.upgrade() {
+                choose(&window);
+            }
+        });
+        return;
     }
+    choose(window);
+}
+
+fn choose(window: &MainWindow) {
     let name = state::with(|s| s.suggested_name());
     let weak = window.as_weak();
     dialog::pick_for_document(
@@ -98,14 +109,4 @@ fn pick(name: String) -> Option<PathBuf> {
         path.set_extension("pdf");
     }
     Some(path)
-}
-
-fn confirm(text: &str) -> bool {
-    let answer = dialog::show(
-        MessageDialog::new()
-            .set_title(TITLE)
-            .set_description(text)
-            .set_buttons(MessageButtons::YesNo),
-    );
-    answer == MessageDialogResult::Yes
 }

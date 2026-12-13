@@ -28,19 +28,6 @@ pub fn bind(window: &MainWindow) {
     confirm::wire(window);
 }
 
-/// Dialog pesan Windows, hanya dari thread UI. Dialog yang bisa muncul saat start
-/// (draft, gagal membuka) memakai `confirm`: dialog Windows-nya terbukti tak tampil.
-pub fn show(dialog: rfd::MessageDialog) -> rfd::MessageDialogResult {
-    let handle = PARENT.with(|p| {
-        let window = p.borrow().as_ref()?.upgrade()?;
-        Some(window.window().window_handle())
-    });
-    match handle {
-        Some(handle) => dialog.set_parent(&handle).show(),
-        None => dialog.show(),
-    }
-}
-
 /// Toast tanpa jendela di tangan, lewat jendela induk dari `bind`. Hanya dari thread UI.
 pub fn notify(kind: toast::Kind, text: impl Into<SharedString>) {
     let window = PARENT.with(|p| p.borrow().as_ref().and_then(slint::Weak::upgrade));

@@ -2,10 +2,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::thread;
 
-use rfd::{MessageButtons, MessageDialog, MessageDialogResult};
 use slint::ComponentHandle;
 
-use super::dialog;
+use super::dialog::confirm;
 use super::dialog::toast::{self, Kind};
 use crate::app::{apply, MainWindow};
 use crate::autosave;
@@ -81,21 +80,30 @@ fn measured(window: &MainWindow, src: &Path, tmp: PathBuf, result: Result<pdfops
     }
     let saved = 100.0 * (sizes.before - sizes.after) as f64 / sizes.before as f64;
     let question = format!("{change}, hemat {saved:.1}%.\nFile asli akan ditimpa. Lanjutkan?");
-    if !confirm(&question.replace('.', ",").replace(",\n", ".\n")) {
-        discard(&tmp);
-        return;
-    }
-    if !state::with(|s| s.compress_still(src)) {
-        discard(&tmp);
-        toast::show(
-            window,
-            Kind::Info,
-            "Dokumen atau anotasinya berubah selama kompres, ulangi kompres",
-        );
-        return;
-    }
-    let update = state::with(|s| s.compress_replace(tmp));
-    apply(window, &update);
+    let weak = window.as_weak();
+    let src = src.to_path_buf();
+    let text = question.replace('.', ",").replace(",\n", ".\n");
+    confirm::ask(window, TITLE, &text, move |yes| {
+        let Some(window) = weak.upgrade() else {
+            discard(&tmp);
+            return;
+        };
+        if !yes {
+            discard(&tmp);
+            return;
+        }
+        if !state::with(|s| s.compress_still(&src)) {
+            discard(&tmp);
+            toast::show(
+                &window,
+                Kind::Info,
+                "Dokumen atau anotasinya berubah selama kompres, ulangi kompres",
+            );
+            return;
+        }
+        let update = state::with(|s| s.compress_replace(tmp));
+        apply(&window, &update);
+    });
 }
 
 fn discard(tmp: &Path) {
@@ -110,14 +118,4 @@ fn size(bytes: u64) -> String {
     } else {
         format!("{:.1} MB", kb / 1024.0)
     }
-}
-
-fn confirm(text: &str) -> bool {
-    let answer = dialog::show(
-        MessageDialog::new()
-            .set_title(TITLE)
-            .set_description(text)
-            .set_buttons(MessageButtons::YesNo),
-    );
-    answer == MessageDialogResult::Yes
 }

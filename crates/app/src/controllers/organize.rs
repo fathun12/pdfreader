@@ -5,6 +5,7 @@ use std::thread;
 use slint::{ComponentHandle, Weak};
 
 use super::dialog;
+use super::dialog::confirm;
 use super::dialog::toast::{self, Kind};
 use super::selection::run;
 use crate::app::{apply as refresh, MainWindow};
@@ -69,10 +70,24 @@ fn toggle(weak: &Weak<MainWindow>) {
 }
 
 fn cancel(weak: &Weak<MainWindow>) {
-    if state::with(|s| s.organize_changed()) && !confirm("Buang perubahan susunan halaman?") {
+    if !state::with(|s| s.organize_changed()) {
+        run(weak, State::organize_close);
         return;
     }
-    run(weak, State::organize_close);
+    let Some(window) = weak.upgrade() else {
+        return;
+    };
+    let weak = weak.clone();
+    confirm::ask(
+        &window,
+        "Atur halaman",
+        "Buang perubahan susunan halaman?",
+        move |yes| {
+            if yes {
+                run(&weak, State::organize_close);
+            }
+        },
+    );
 }
 
 fn apply(weak: &Weak<MainWindow>, ask: bool) {
@@ -86,8 +101,21 @@ fn apply(weak: &Weak<MainWindow>, ask: bool) {
             move || pick(name),
             move |path| run(&weak, |s| s.organize_apply(Some(path))),
         );
-    } else if confirm("File asli akan ditimpa. Lanjutkan?") {
-        run(weak, |s| s.organize_apply(None));
+    } else {
+        let Some(window) = weak.upgrade() else {
+            return;
+        };
+        let weak = weak.clone();
+        confirm::ask(
+            &window,
+            "Atur halaman",
+            "File asli akan ditimpa. Lanjutkan?",
+            move |yes| {
+                if yes {
+                    run(&weak, |s| s.organize_apply(None));
+                }
+            },
+        );
     }
 }
 
@@ -133,14 +161,4 @@ fn pick(name: String) -> Option<PathBuf> {
         path.set_extension("pdf");
     }
     Some(path)
-}
-
-fn confirm(text: &str) -> bool {
-    let answer = dialog::show(
-        rfd::MessageDialog::new()
-            .set_title("Atur halaman")
-            .set_description(text)
-            .set_buttons(rfd::MessageButtons::YesNo),
-    );
-    answer == rfd::MessageDialogResult::Yes
 }

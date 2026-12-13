@@ -1,6 +1,6 @@
 use slint::ComponentHandle;
 
-use super::dialog;
+use super::dialog::confirm;
 use crate::app::{apply, MainWindow};
 use crate::{autosave, state};
 
@@ -27,12 +27,36 @@ pub fn close(window: &MainWindow, index: usize) {
     if state::with(|s| s.locked()) {
         return;
     }
-    let (dirty, name, path) =
-        state::with(|s| (s.tab_dirty(index), s.tab_name(index), s.tab_path(index)));
-    let Some(path) = path else { return };
-    if dirty && !confirm(&name) {
+    let (dirty, name, exists) = state::with(|s| {
+        (
+            s.tab_dirty(index),
+            s.tab_name(index),
+            s.tab_path(index).is_some(),
+        )
+    });
+    if !exists {
         return;
     }
+    if !dirty {
+        close_now(window, index, false);
+        return;
+    }
+    let weak = window.as_weak();
+    let text = format!("{name} punya perubahan yang belum disimpan. Tutup dan buang perubahan?");
+    confirm::ask(window, "Tutup tab", &text, move |yes| {
+        if !yes {
+            return;
+        }
+        if let Some(window) = weak.upgrade() {
+            close_now(&window, index, true);
+        }
+    });
+}
+
+fn close_now(window: &MainWindow, index: usize, dirty: bool) {
+    let Some(path) = state::with(|s| s.tab_path(index)) else {
+        return;
+    };
     let update = state::with(|s| s.close_tab(index));
     if dirty {
         autosave::remove(&path);
@@ -44,16 +68,4 @@ pub fn close(window: &MainWindow, index: usize) {
         window.set_error("".into());
     }
     apply(window, &update);
-}
-
-fn confirm(name: &str) -> bool {
-    let answer = dialog::show(
-        rfd::MessageDialog::new()
-            .set_title("Tutup tab")
-            .set_description(format!(
-                "{name} punya perubahan yang belum disimpan. Tutup dan buang perubahan?"
-            ))
-            .set_buttons(rfd::MessageButtons::YesNo),
-    );
-    answer == rfd::MessageDialogResult::Yes
 }
