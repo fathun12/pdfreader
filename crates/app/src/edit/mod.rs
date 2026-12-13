@@ -1,4 +1,5 @@
 mod boxes;
+mod cursor;
 mod decor_draft;
 mod draft;
 mod input;
@@ -190,6 +191,7 @@ pub fn wire(window: &MainWindow) {
     });
     SENDER.with(|s| *s.borrow_mut() = Some(sender));
     panel::wire(window);
+    cursor::wire(window);
 
     let weak = window.as_weak();
     window.on_edit(move || {

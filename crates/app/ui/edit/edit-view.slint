@@ -57,6 +57,63 @@ component Quad inherits Path {
     commands: "M \{Rot.px(b, pw, ph, 0px, 0px) / 1px} \{Rot.py(b, pw, ph, 0px, 0px) / 1px} L \{Rot.px(b, pw, ph, b.w * pw, 0px) / 1px} \{Rot.py(b, pw, ph, b.w * pw, 0px) / 1px} L \{Rot.px(b, pw, ph, b.w * pw, b.h * ph) / 1px} \{Rot.py(b, pw, ph, b.w * pw, b.h * ph) / 1px} L \{Rot.px(b, pw, ph, 0px, b.h * ph) / 1px} \{Rot.py(b, pw, ph, 0px, b.h * ph) / 1px} Z";
 }
 
+export global EditHover {
+    in-out property <int> cursor;
+    callback moved(float, float);
+}
+
+component EditBar inherits Rectangle {
+    in property <bool> vertical;
+    in property <length> extent;
+    in property <length> view;
+    in property <length> offset;
+    callback moved(length);
+
+    property <length> track: root.vertical ? root.height : root.width;
+    property <length> thumb-len: max(24px, min(root.track, root.track * root.view / max(root.extent, 1px)));
+    property <length> room: max(root.track - root.thumb-len, 1px);
+    property <length> span: max(root.extent - root.view, 1px);
+    property <length> grab;
+
+    TouchArea {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        pointer-event(event) => {
+            if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                root.moved(((root.vertical ? self.mouse-y : self.mouse-x) - root.thumb-len / 2) / root.room * root.span);
+            }
+        }
+    }
+
+    thumb := Rectangle {
+        x: root.vertical ? 2px : root.offset / root.span * root.room;
+        y: root.vertical ? root.offset / root.span * root.room : 2px;
+        width: root.vertical ? parent.width - 4px : root.thumb-len;
+        height: root.vertical ? root.thumb-len : parent.height - 4px;
+        border-radius: Theme.radius-sm;
+        background: (grip.pressed || grip.has-hover) ? Theme.scroll-thumb-hover : Theme.scroll-thumb;
+
+        grip := TouchArea {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            pointer-event(event) => {
+                if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                    root.grab = root.vertical ? self.mouse-y : self.mouse-x;
+                }
+            }
+            moved => {
+                if self.pressed {
+                    root.moved(((root.vertical ? thumb.y + self.mouse-y : thumb.x + self.mouse-x) - root.grab) / root.room * root.span);
+                }
+            }
+        }
+    }
+}
+
 export component EditView inherits Rectangle {
     in property <image> page-image;
     in property <length> page-w;
@@ -343,7 +400,7 @@ export component EditView inherits Rectangle {
                         TouchArea {
                             width: parent.width;
                             height: parent.height;
-                            mouse-cursor: (root.info.adding || root.info.linking || DecorState.kind == 4) ? MouseCursor.crosshair : MouseCursor.text;
+                            mouse-cursor: (root.info.adding || DecorState.kind == 4) ? MouseCursor.crosshair : EditHover.cursor == 1 ? MouseCursor.text : EditHover.cursor == 2 ? MouseCursor.pointer : EditHover.cursor == 3 ? MouseCursor.ew-resize : EditHover.cursor == 4 ? MouseCursor.ns-resize : EditHover.cursor == 5 ? MouseCursor.nwse-resize : EditHover.cursor == 6 ? MouseCursor.nesw-resize : root.info.linking ? MouseCursor.crosshair : MouseCursor.default;
                             scroll-event(event) => {
                                 root.scrolled(event.delta-y, event.modifiers.control)
                             }
@@ -356,12 +413,52 @@ export component EditView inherits Rectangle {
                                     root.restyle("release", event.modifiers.shift ? 1 : 0, #000000);
                                 }
                             }
+                            changed mouse-x => {
+                                if !self.pressed {
+                                    EditHover.moved(self.mouse-x / self.width, self.mouse-y / self.height);
+                                }
+                            }
+                            changed mouse-y => {
+                                if !self.pressed {
+                                    EditHover.moved(self.mouse-x / self.width, self.mouse-y / self.height);
+                                }
+                            }
                             moved => {
                                 if self.pressed {
                                     root.drag(self.mouse-x / self.width, self.mouse-y / self.height);
                                 }
                             }
                         }
+                    }
+                }
+
+                EditBar {
+                    visible: flick.content-height > flick.height + 1px;
+                    vertical: true;
+                    x: parent.width - 12px;
+                    y: 0px;
+                    width: 12px;
+                    height: parent.height - (flick.content-width > flick.width + 1px ? 12px : 0px);
+                    extent: flick.content-height;
+                    view: flick.height;
+                    offset: 0px - flick.content-y;
+                    moved(value) => {
+                        flick.content-y = 0px - max(0px, min(value, flick.content-height - flick.height));
+                    }
+                }
+
+                EditBar {
+                    visible: flick.content-width > flick.width + 1px;
+                    vertical: false;
+                    x: 0px;
+                    y: parent.height - 12px;
+                    width: parent.width - (flick.content-height > flick.height + 1px ? 12px : 0px);
+                    height: 12px;
+                    extent: flick.content-width;
+                    view: flick.width;
+                    offset: 0px - flick.content-x;
+                    moved(value) => {
+                        flick.content-x = 0px - max(0px, min(value, flick.content-width - flick.width));
                     }
                 }
 
