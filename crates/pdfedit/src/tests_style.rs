@@ -107,6 +107,40 @@ fn embedded_size_change_scales_the_box() -> Result<(), Error> {
     Ok(())
 }
 
+fn rule_groups(file: &PdfFile) -> Result<usize, Error> {
+    let id = file.page_id(0)?;
+    let bytes = file.doc.get_page_content(id);
+    Ok(bytes
+        .windows(6)
+        .filter(|w| w.starts_with(b"PRLine"))
+        .count())
+}
+
+#[test]
+fn underline_and_strike_survive_two_saves() -> Result<(), Error> {
+    let fonts = arial();
+    let mut source = build(SIMPLE.into(), false, "Arial", fonts.clone());
+    let page = source.page(0)?;
+    let (id, text) = first_text(&page)?;
+    let mut style = text.style.clone();
+    style.underline = true;
+    style.strikethrough = true;
+    let mut pages = Pages::from([(0, page)]);
+    HistoryManager::default().apply(&mut pages, 0, Box::new(Set::style(id, style)))?;
+    let mut back = reopened(&mut source, &pages, "lines", fonts.clone())?;
+    let page = back.page(0)?;
+    let (id, text) = first_text(&page)?;
+    assert!(text.style.underline && text.style.strikethrough);
+    assert_eq!(rule_groups(&back)?, 1);
+    let mut pages = Pages::from([(0, page.clone())]);
+    let step = Box::new(Set::text(id, "lain".into()));
+    HistoryManager::default().apply(&mut pages, 0, step)?;
+    let again = reopened(&mut back, &pages, "lines-again", fonts)?;
+    assert_eq!(rule_groups(&again)?, 1);
+    assert_eq!(contents(&again.page(0)?), ["lain"]);
+    Ok(())
+}
+
 fn first_text(page: &PdfPageModel) -> Result<(Id, &TextBlock), Error> {
     match page.objects.first().map(|o| (o.id, &o.kind)) {
         Some((id, ObjectKind::Text(text))) => Ok((id, text)),

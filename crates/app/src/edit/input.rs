@@ -257,6 +257,8 @@ pub(super) fn format(window: &MainWindow, name: &str, value: f32, color: slint::
     let edit = match name {
         "bold" => Change::Bold,
         "italic" => Change::Italic,
+        "underline" => Change::Underline,
+        "strike" => Change::Strike,
         "font" => match with(|s| s.fonts.get(value as usize).cloned()).flatten() {
             Some(family) => Change::Family(family),
             None => return,

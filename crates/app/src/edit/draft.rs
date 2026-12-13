@@ -33,6 +33,10 @@ pub(super) struct Look {
     script: u8,
     #[serde(default)]
     list: u8,
+    #[serde(default)]
+    under: bool,
+    #[serde(default)]
+    strike: bool,
 }
 
 impl Look {
@@ -49,6 +53,8 @@ impl Look {
             paragraph: s.paragraph_spacing,
             script: SCRIPTS.iter().position(|v| *v == s.script).unwrap_or(0) as u8,
             list: LISTS.iter().position(|v| *v == s.list).unwrap_or(0) as u8,
+            under: s.underline,
+            strike: s.strikethrough,
         }
     }
 
@@ -76,6 +82,8 @@ impl Look {
             .get(usize::from(self.list))
             .copied()
             .unwrap_or(ListKind::None);
+        style.underline = self.under;
+        style.strikethrough = self.strike;
         style.align = ALIGNS
             .get(usize::from(self.align))
             .copied()

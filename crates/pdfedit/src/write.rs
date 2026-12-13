@@ -6,7 +6,7 @@ use lopdf::Document;
 
 use crate::bridge::PageSink;
 use crate::diff::Edit;
-use crate::emit::{ops, Place};
+use crate::emit::{ops, rules, Place};
 use crate::error::Error;
 use crate::history::Pages;
 use crate::layout::Line;
@@ -47,6 +47,7 @@ impl PdfFile {
         let mut groups: BTreeMap<Target, Group> = BTreeMap::new();
         for (edit, lines) in edits.iter().zip(&laid) {
             let mut insert = Vec::new();
+            let mut drawn = Vec::new();
             if let (Some(p), Some(lines)) = (&edit.new, lines) {
                 let names = packs.names(&p.text.spans);
                 let place = Place {
@@ -58,8 +59,15 @@ impl PdfFile {
                     mark: p.mark(),
                 };
                 insert = ops(&place, lines, &p.text.spans);
+                drawn = rules(&place, lines, &p.text.spans);
+            }
+            if !drawn.is_empty() && matches!(edit.target, Target::Form(_)) {
+                return Err(Error::Unsupported(
+                    "garis bawah atau coret di dalam form belum bisa ditulis".into(),
+                ));
             }
             let group = groups.entry(edit.target).or_default();
+            group.appended.extend(drawn);
             group.adds_text |= !insert.is_empty();
             if edit.sources.is_empty() {
                 group.appended.push(bare("BT"));
@@ -73,12 +81,14 @@ impl PdfFile {
                     insert: Vec::new(),
                     around: edit.sources.iter().map(|s| tweak.wrap(s)).collect(),
                     resized: tweak.ratio != 1.0,
+                    strip: Vec::new(),
                 },
                 None => Rewrite {
                     sources: edit.sources.iter().map(|s| s.index).collect(),
                     insert,
                     around: Vec::new(),
                     resized: false,
+                    strip: edit.sources.iter().filter_map(|s| s.key).collect(),
                 },
             });
         }

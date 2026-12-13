@@ -61,6 +61,8 @@ impl Placed {
             scale: style.horizontal_scale,
             script: style.script,
             list: style.list,
+            underline: style.underline,
+            strike: style.strikethrough,
         }
     }
 }
@@ -323,6 +325,8 @@ fn check(before: &TextBlock, after: &TextBlock) -> Result<(), Error> {
     same.paragraph_spacing = after.style.paragraph_spacing;
     same.script = after.style.script;
     same.list = after.style.list;
+    same.underline = after.style.underline;
+    same.strikethrough = after.style.strikethrough;
     if same != after.style {
         return Err(unsupported("gaya kotak ini belum bisa ditulis"));
     }
@@ -349,9 +353,6 @@ fn style_ok(s: &TextStyle) -> Result<(), Error> {
         return Err(unsupported(
             "tebal atau miring tanpa berkas font yang sesuai",
         ));
-    }
-    if s.underline || s.strikethrough {
-        return Err(unsupported("garis bawah atau coret: bagian 47i"));
     }
     if s.horizontal_scale <= 0.0 || s.paragraph_spacing < 0.0 {
         return Err(unsupported("skala atau jarak paragraf tidak sah"));

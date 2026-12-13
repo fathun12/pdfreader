@@ -4,6 +4,7 @@ use lopdf::content::{Content, Operation};
 use lopdf::{Dictionary, Document, Object, ObjectId, Stream};
 
 use crate::error::{pdf, Error};
+use crate::mark::RULES;
 use crate::obj::{dict_at, inherited};
 
 /// Tempat operator berada: konten halaman atau satu Form XObject.
@@ -22,6 +23,7 @@ pub(crate) struct Rewrite {
     pub around: Vec<(usize, Vec<Operation>, Vec<Operation>)>,
     /// `around` mengubah lebar teks.
     pub resized: bool,
+    pub strip: Vec<i64>,
 }
 
 fn unsupported(message: &str) -> Error {
@@ -53,6 +55,31 @@ fn residue(op: &Operation) -> Vec<Operation> {
         ],
         _ => Vec::new(),
     }
+}
+
+fn is_rule(op: &Operation, keys: &HashSet<i64>) -> bool {
+    let named = op.operands.first().and_then(|o| o.as_name().ok()) == Some(RULES);
+    let key = match op.operands.get(1) {
+        Some(Object::Dictionary(d)) => d.get(b"K").ok().and_then(|k| k.as_i64().ok()),
+        _ => None,
+    };
+    named && key.is_some_and(|k| keys.contains(&k))
+}
+
+fn rule_ops(ops: &[Operation], keys: &HashSet<i64>) -> HashSet<usize> {
+    let mut out = HashSet::new();
+    let mut from = None;
+    for (i, op) in ops.iter().enumerate() {
+        match (op.operator.as_str(), from) {
+            ("BDC", None) if is_rule(op, keys) => from = Some(i),
+            ("EMC", Some(start)) => {
+                out.extend(start..=i);
+                from = None;
+            }
+            _ => {}
+        }
+    }
+    out
 }
 
 pub(crate) fn rewrite(ops: Vec<Operation>, edits: &[Rewrite]) -> Result<Vec<Operation>, Error> {
@@ -93,8 +120,13 @@ pub(crate) fn rewrite(ops: Vec<Operation>, edits: &[Rewrite]) -> Result<Vec<Oper
             }
         }
     }
+    let strip: HashSet<i64> = edits.iter().flat_map(|e| e.strip.iter().copied()).collect();
+    let skip = rule_ops(&ops, &strip);
     let mut out = Vec::with_capacity(ops.len());
     for (i, op) in ops.into_iter().enumerate() {
+        if skip.contains(&i) {
+            continue;
+        }
         if !gone.contains(&i) {
             match wrapped.get(&i) {
                 Some((before, after)) => {

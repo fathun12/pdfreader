@@ -8,6 +8,8 @@ export struct EditInfo {
     tweakable: bool,
     bold: bool,
     italic: bool,
+    underline: bool,
+    strike: bool,
     adding: bool,
     font: string,
     size: string,
@@ -193,6 +195,24 @@ export component EditInspector inherits Rectangle {
                 active: root.info.italic;
                 clicked => {
                     root.restyle("italic", 0, #000000);
+                }
+            }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/text-underline.svg");
+                tip: "Garis bawah";
+                active: root.info.underline;
+                clicked => {
+                    root.restyle("underline", 0, #000000);
+                }
+            }
+            IconButton {
+                compact: true;
+                icon: @image-url("../../../../assets/icons/strikethrough.svg");
+                tip: "Coret";
+                active: root.info.strike;
+                clicked => {
+                    root.restyle("strike", 0, #000000);
                 }
             }
             IconButton {

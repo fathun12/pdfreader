@@ -1,8 +1,8 @@
 use lopdf::content::Operation;
-use lopdf::{Object, StringFormat};
+use lopdf::{dictionary, Object, StringFormat};
 
 use crate::layout::{Glyph, Line};
-use crate::mark::{script_scale, Mark, TAG};
+use crate::mark::{script_scale, Mark, RULES, TAG};
 use crate::model::{ColorRgba, Span, TextState};
 
 pub(crate) struct Place<'a> {
@@ -102,6 +102,56 @@ fn draw(
         out.push(op("TJ", vec![Object::Array(list)]));
     }
     out.push(op("EMC", Vec::new()));
+}
+
+fn bar(out: &mut Vec<Operation>, color: ColorRgba, [x, y, w, h]: [f32; 4]) {
+    out.push(rgb(color));
+    out.push(op("re", vec![num(x), num(y), num(w), num(h)]));
+    out.push(op("f", Vec::new()));
+}
+
+pub(crate) fn rules(place: &Place, lines: &[Line], spans: &[Span]) -> Vec<Operation> {
+    let mut body = Vec::new();
+    let mut baseline = place.baseline;
+    for line in lines {
+        baseline -= line.lead;
+        let y = baseline + place.dy;
+        let mut x = place.left + line.x;
+        for run in line.glyphs.chunk_by(|a, b| a.span == b.span) {
+            let width: f32 = run.iter().map(|g| g.adv).sum();
+            let style = run
+                .first()
+                .and_then(|g| spans.get(g.span))
+                .map(|s| &s.style);
+            if let Some(style) = style {
+                let size = style.font_size * script_scale(style.script);
+                let thick = (size * 0.06).max(0.4);
+                if style.underline {
+                    bar(
+                        &mut body,
+                        style.color,
+                        [x, y - size * 0.14 - thick, width, thick],
+                    );
+                }
+                if style.strikethrough {
+                    bar(&mut body, style.color, [x, y + size * 0.3, width, thick]);
+                }
+            }
+            x += width;
+        }
+    }
+    if body.is_empty() {
+        return body;
+    }
+    let tag = Object::Dictionary(dictionary! { "K" => Object::Integer(place.mark.key) });
+    let mut out = vec![
+        op("BDC", vec![Object::Name(RULES.to_vec()), tag]),
+        op("q", Vec::new()),
+    ];
+    out.extend(body);
+    out.push(op("Q", Vec::new()));
+    out.push(op("EMC", Vec::new()));
+    out
 }
 
 /// Operator pengganti, dijalankan di dalam BT asal. Posisi, font, skala, dan warna dipulihkan

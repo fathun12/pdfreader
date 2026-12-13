@@ -31,6 +31,8 @@ pub(super) enum Change {
     Spacing(f32),
     Script(Script),
     List(ListKind),
+    Underline,
+    Strike,
 }
 
 pub(super) enum Request {
@@ -309,7 +311,6 @@ fn blank(object: &PageObject) -> bool {
     matches!(&object.kind, ObjectKind::Text(t) if t.content.trim().is_empty())
 }
 
-/// Kotak baru yang kosong tidak dihitung sebagai perubahan.
 fn differs(original: &PdfPageModel, edited: &PdfPageModel) -> bool {
     let kept = edited
         .objects
@@ -716,6 +717,8 @@ impl Doc {
             Change::Script(to) => style.script = if old.script == to { Script::Normal } else { to },
             Change::List(to) => style.list = if old.list == to { ListKind::None } else { to },
             Change::Color(color) => style.color = color,
+            Change::Underline => style.underline = !old.underline,
+            Change::Strike => style.strikethrough = !old.strikethrough,
         }
         Ok((style != old).then(|| Set::style(id, style)))
     }

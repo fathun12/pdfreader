@@ -211,6 +211,8 @@ fn rebuilt(runs: &[Run]) -> Option<PageObject> {
         style.horizontal_scale = m.scale;
         style.script = m.script;
         style.list = m.list;
+        style.underline = m.underline;
+        style.strikethrough = m.strike;
         let text = "\n".repeat(breaks) + &run.text;
         add(&mut content, &mut spans, &text, style, run.status);
     }

@@ -181,6 +181,7 @@ pub struct SourceOp {
     pub form: Option<(u32, u16)>,
     pub index: usize,
     pub state: TextState,
+    pub key: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

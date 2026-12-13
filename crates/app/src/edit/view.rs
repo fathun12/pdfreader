@@ -33,6 +33,8 @@ fn info(text: &TextBlock) -> EditInfo {
         tweakable: text.font != FontStatus::Missing,
         bold: text.style.bold,
         italic: text.style.italic,
+        underline: text.style.underline,
+        strike: text.style.strikethrough,
         adding: false,
         font: text.style.font_family.as_str().into(),
         size: format!("{:.1}", text.style.font_size).into(),

@@ -5,6 +5,7 @@ use crate::obj::number;
 
 /// Penanda konten milik aplikasi: kotak yang pernah ditulis bisa dibaca ulang utuh.
 pub(crate) const TAG: &[u8] = b"PRBox";
+pub(crate) const RULES: &[u8] = b"PRLine";
 
 const ALIGNS: [TextAlign; 4] = [
     TextAlign::Left,
@@ -48,6 +49,8 @@ pub(crate) struct Mark {
     pub scale: f32,
     pub script: Script,
     pub list: ListKind,
+    pub underline: bool,
+    pub strike: bool,
 }
 
 fn real(v: f32) -> Object {
@@ -75,6 +78,8 @@ impl Mark {
             "HS" => real(self.scale),
             "SC" => index(&SCRIPTS, &self.script),
             "LT" => index(&LISTS, &self.list),
+            "UL" => Object::Integer(i64::from(self.underline)),
+            "ST" => Object::Integer(i64::from(self.strike)),
         })
     }
 
@@ -97,6 +102,8 @@ impl Mark {
             scale: float(b"HS")?,
             script: *SCRIPTS.get(at(b"SC")?)?,
             list: *LISTS.get(at(b"LT")?)?,
+            underline: int(b"UL").unwrap_or(0) != 0,
+            strike: int(b"ST").unwrap_or(0) != 0,
         })
     }
 }

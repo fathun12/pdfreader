@@ -102,8 +102,14 @@ impl<'a> Walker<'a, '_> {
                     }
                     if operator != "T*" {
                         let state = text_state(&g, &tm, tm == line);
-                        let source = SourceOp { form, index, state };
                         let mark = marks.iter().rev().find_map(|m| *m);
+                        let key = mark.map(|m| m.key);
+                        let source = SourceOp {
+                            form,
+                            index,
+                            state,
+                            key,
+                        };
                         let run = op
                             .operands
                             .last()

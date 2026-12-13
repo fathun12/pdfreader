@@ -27,6 +27,12 @@ pub(crate) fn restyle(spans: &[Span], old: &TextStyle, new: &TextStyle) -> Vec<S
             if old.list != new.list {
                 span.style.list = new.list;
             }
+            if old.underline != new.underline {
+                span.style.underline = new.underline;
+            }
+            if old.strikethrough != new.strikethrough {
+                span.style.strikethrough = new.strikethrough;
+            }
             if old.font_family != new.font_family {
                 span.style.font_family = new.font_family.clone();
                 (span.style.bold, span.style.italic) = (new.bold, new.italic);
