@@ -1,0 +1,8 @@
+[package]
+name = "edit-spike"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+lopdf = { version = "0.48.0", default-features = false }
+pdfium-render = "0.9.7"

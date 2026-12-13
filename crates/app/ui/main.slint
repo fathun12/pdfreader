@@ -466,7 +466,7 @@ export component MainWindow inherits Window {
                     root.ink-up();
                 }
                 note-tool: root.tool == "note";
-                place-tool: root.tool == "fill" || root.tool == "edit";
+                place-tool: root.tool == "fill";
                 art-tool: root.tool == "sign";
                 px-per-pt: root.zoom-percent * 1.0 / 75;
                 art-visible: root.art-visible;
