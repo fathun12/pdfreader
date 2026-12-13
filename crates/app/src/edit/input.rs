@@ -186,7 +186,7 @@ pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
             return Some(Effect::Paint);
         }
         Some(if text.font == FontStatus::Installed {
-            Effect::Enter(id, text_of(s.typing.as_ref(), id, &text.content), point)
+            Effect::Enter(id, text.content.clone(), point)
         } else {
             Effect::Locked(id, text.font)
         })
@@ -195,6 +195,7 @@ pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
     match effect {
         Some(Effect::Enter(id, content, point)) => {
             leave(window);
+            let content = super::replies::latest(id).unwrap_or(content);
             with(|s| {
                 s.cropping = false;
                 s.selected = Some(id);
@@ -321,14 +322,6 @@ fn link_mode(window: &MainWindow) {
 fn link_change(window: &MainWindow, edit: Change) {
     if let Some(id) = with(|s| s.selected).flatten() {
         change(window, id, edit);
-    }
-}
-
-/// Isi terbaru kotak: yang tersimpan di sesi menang atas isi saat halaman dibaca.
-fn text_of(typing: Option<&Typing>, id: Id, original: &str) -> String {
-    match typing.filter(|t| t.id == id) {
-        Some(t) => t.content.iter().collect(),
-        None => super::replies::latest(id).unwrap_or_else(|| original.to_string()),
     }
 }
 
