@@ -727,9 +727,9 @@ export component MainWindow inherits Window {
             }
                         Springy {
                 x: parent.width - self.width - 72px - root.dock-gap;
-                y: fillbar.y + 40px;
+                y: fillbar.y + fillbar.first-center - self.height / 2;
                 width: fill-opts.preferred-width;
-                height: 44px;
+                height: fill-opts.preferred-height;
                 visible: !root.covered;
                 dx: 16px;
                 dy: 0px;
