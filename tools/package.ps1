@@ -1,4 +1,4 @@
-﻿param([string]$Version = '0.1.0')
+﻿param([string]$Version = '3.0.0')
 
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root

@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "3.0.0"
 #endif
 #ifndef SourceDir
   #error SourceDir belum diatur
