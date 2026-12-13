@@ -26,7 +26,6 @@ pub use home::{documents, stat, Item, Section};
 pub use merge::MergeJob;
 pub use organize::Apply;
 pub use persist::Job;
-pub use place::{Click, Job as RetypeJob};
 use prefs::Prefs;
 pub use searchable::TextJob;
 pub use split::{SplitJob, SplitTarget};

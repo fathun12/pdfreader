@@ -6,7 +6,7 @@ use super::dialog::toast::{self, Kind};
 use super::selection::run;
 use crate::app::{self, MainWindow, PlaceState, SlotItem};
 use crate::overlay::art;
-use crate::state::{self, Click};
+use crate::state;
 use crate::tools::signature::{self, library};
 
 const SLOT_BOX: [f32; 2] = [240.0, 80.0];
@@ -121,11 +121,6 @@ pub fn arm(window: &MainWindow, index: usize) {
 
 fn click(weak: &Weak<MainWindow>, x: f32, y: f32) {
     let Some(window) = weak.upgrade() else { return };
-    let (update, result) = state::with(|s| s.place_click(x, y));
+    let update = state::with(|s| s.place_click(x, y));
     app::apply(&window, &update);
-    if let Click::Edit(text) = result {
-        let place = window.global::<PlaceState>();
-        place.set_retype_text(text.into());
-        place.set_retype_open(true);
-    }
 }

@@ -4,7 +4,6 @@ import { Icons } from "icons.slint";
 import { PlaceState, SlotItem } from "place/state.slint";
 import { IconButton } from "components/icon-button.slint";
 import { SignaturePad } from "views/signature-pad.slint";
-import { RetypeSheet } from "views/retype-sheet.slint";
 import { SettingsState } from "settings/state.slint";
 import { ToastHost, ToastState } from "components/toast.slint";
 import { MiniToastHost, MiniToastState } from "components/mini-toast.slint";
@@ -308,7 +307,6 @@ export component MainWindow inherits Window {
 
     changed tool => {
         root.tool-changed(root.tool);
-        PlaceState.retype-open = false;
         PlaceState.ghost-on = false;
         if root.tool == "fill" || root.tool == "sign" {
             fillbar.open = true;
@@ -1089,10 +1087,6 @@ export component MainWindow inherits Window {
 
     ToastHost {
                 bound: parent.width;
-            }
-                        if PlaceState.retype-open && !root.covered: RetypeSheet {
-                x: (parent.width - self.width) / 2;
-                y: 16px;
             }
             if PlaceState.pad-open: SignaturePad {
                 x: 0px;

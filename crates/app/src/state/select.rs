@@ -137,7 +137,6 @@ impl State {
         let mut rows = self.selection_rows(dpr);
         rows.extend(self.picked_row(dpr));
         rows.extend(self.pen_row(dpr));
-        rows.extend(self.retype_row(dpr));
         rows
     }
 

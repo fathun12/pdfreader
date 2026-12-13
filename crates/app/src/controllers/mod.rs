@@ -24,4 +24,3 @@ pub mod appearance;
 pub mod pad;
 pub mod place;
 pub mod print;
-pub mod retype;
