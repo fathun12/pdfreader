@@ -141,6 +141,7 @@ export component EditView inherits Rectangle {
     callback thumbs-view(length, length);
 
     property <bool> rail-open: true;
+    property <bool> inspector-open: true;
     property <bool> blink: true;
     property <length> wheel;
 
@@ -163,10 +164,19 @@ export component EditView inherits Rectangle {
 
     init => {
         keys.focus();
+        root.center();
     }
 
     changed caret => {
         root.blink = true;
+    }
+
+    changed page-w => {
+        root.center();
+    }
+
+    function center() {
+        flick.content-x = 0px - max(0px, (flick.content-width - flick.width) / 2);
     }
 
     pure function name(text: string) -> string {
@@ -214,6 +224,7 @@ export component EditView inherits Rectangle {
         EditRibbon {
             percent: root.percent;
             rail-open <=> root.rail-open;
+            inspector-open <=> root.inspector-open;
             adding: root.info.adding;
             linking: root.info.linking;
             add => {
@@ -249,21 +260,36 @@ export component EditView inherits Rectangle {
         }
 
         HorizontalLayout {
-            if root.rail-open: EditRail {
-                width: 160px;
-                items: root.thumbs;
-                total-height: root.thumbs-total;
-                current: root.page;
-                view-changed(top, height) => {
-                    root.thumbs-view(top, height);
-                }
-                picked(number) => {
-                    root.go(number);
-                }
-            }
             Rectangle {
-                width: 1px;
-                background: Theme.border-hairline;
+                width: root.rail-open ? 161px : 0px;
+                clip: true;
+                animate width {
+                    duration: 320ms;
+                    easing: cubic-bezier(0.22, 1, 0.36, 1);
+                }
+
+                EditRail {
+                    x: 0px;
+                    y: 0px;
+                    width: 160px;
+                    height: parent.height;
+                    items: root.thumbs;
+                    total-height: root.thumbs-total;
+                    current: root.page;
+                    view-changed(top, height) => {
+                        root.thumbs-view(top, height);
+                    }
+                    picked(number) => {
+                        root.go(number);
+                    }
+                }
+                Rectangle {
+                    x: 160px;
+                    y: 0px;
+                    width: 1px;
+                    height: parent.height;
+                    background: Theme.border-hairline;
+                }
             }
 
             Rectangle {
@@ -277,6 +303,10 @@ export component EditView inherits Rectangle {
                     content-width: max(self.width, root.page-w + 48px);
                     content-height: max(self.height, root.page-h + 48px);
                     interactive: false;
+
+                    changed width => {
+                        root.center();
+                    }
 
                     TouchArea {
                         width: flick.content-width;
@@ -472,16 +502,31 @@ export component EditView inherits Rectangle {
             }
 
             Rectangle {
-                width: 1px;
-                background: Theme.border-hairline;
-            }
-            EditInspector {
-                width: 240px;
-                info: root.info;
-                fonts: root.fonts;
-                restyle(name, value, tint) => {
-                    keys.focus();
-                    root.restyle(name, value, tint);
+                width: root.inspector-open ? 241px : 0px;
+                clip: true;
+                animate width {
+                    duration: 320ms;
+                    easing: cubic-bezier(0.22, 1, 0.36, 1);
+                }
+
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: 1px;
+                    height: parent.height;
+                    background: Theme.border-hairline;
+                }
+                EditInspector {
+                    x: 1px;
+                    y: 0px;
+                    width: 240px;
+                    height: parent.height;
+                    info: root.info;
+                    fonts: root.fonts;
+                    restyle(name, value, tint) => {
+                        keys.focus();
+                        root.restyle(name, value, tint);
+                    }
                 }
             }
         }

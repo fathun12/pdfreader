@@ -6,34 +6,32 @@ export component Drawer inherits Rectangle {
     property <float> t: 1;
 
     height: 16px + root.body-height + 32px;
-    visible: root.open || root.t > 0.001;
+    clip: true;
 
     states [
         away when !root.open: {
             t: 0;
             in {
                 animate t {
-                    duration: 120ms;
-                    easing: cubic-bezier(0.23, 1, 0.32, 1);
+                    duration: 240ms;
+                    easing: ease-in;
                 }
             }
             out {
                 animate t {
-                    duration: 180ms;
-                    easing: cubic-bezier(0.23, 1, 0.32, 1);
+                    duration: 560ms;
+                    easing: cubic-bezier(0.34, 1.56, 0.64, 1);
                 }
             }
         }
     ]
 
     Rectangle {
+        visible: root.open || root.t > 0.001;
         x: 24px;
-        y: 16px;
+        y: root.t < 1 ? 16px - (1 - root.t) * (root.body-height + 16px) : 16px + min((root.t - 1) * (root.body-height + 16px), 28px);
         width: root.body-width;
         height: root.body-height;
-        opacity: root.t;
-        transform-scale: 0.95 + 0.05 * root.t;
-        transform-origin: { x: self.width, y: 0px };
 
         @children
     }

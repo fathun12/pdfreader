@@ -6,6 +6,7 @@ import { DecorState } from "decor-panel.slint";
 export component EditRibbon inherits Rectangle {
     in property <int> percent;
     in-out property <bool> rail-open;
+    in-out property <bool> inspector-open;
     in property <bool> adding;
     in property <bool> linking;
     callback add();
@@ -153,6 +154,15 @@ export component EditRibbon inherits Rectangle {
             tip: "Ulangi";
             clicked => {
                 root.redo();
+            }
+        }
+        IconButton {
+            compact: true;
+            icon: Icons.sliders;
+            tip: "Properti";
+            active: root.inspector-open;
+            clicked => {
+                root.inspector-open = !root.inspector-open;
             }
         }
         Rectangle {
