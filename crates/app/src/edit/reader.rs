@@ -6,9 +6,9 @@ use std::time::Instant;
 
 use engine::{PageBitmap, Worker};
 use pdfedit::{
-    traits, Caret, ColorRgba, Error, FontStatus, HistoryManager, Id, Insert, InstalledFonts,
-    ListKind, ObjectKind, PageObject, PageSink, PageSource, Pages, PdfFile, PdfPageModel,
-    Previewer, RectPt, Script, Set, Span, TextAlign, TextBlock, TextStyle,
+    traits, Caret, ColorRgba, Delete, Error, FontStatus, HistoryManager, Id, Insert,
+    InstalledFonts, ListKind, ObjectKind, PageObject, PageSink, PageSource, Pages, PdfFile,
+    PdfPageModel, Previewer, RectPt, Script, Set, Span, TextAlign, TextBlock, TextStyle,
 };
 
 use super::draft::{self, EditDraft, Entry, Look};
@@ -305,6 +305,19 @@ fn contents(model: &PdfPageModel) -> Vec<(Id, String)> {
         .collect()
 }
 
+fn blank(object: &PageObject) -> bool {
+    matches!(&object.kind, ObjectKind::Text(t) if t.content.trim().is_empty())
+}
+
+/// Kotak baru yang kosong tidak dihitung sebagai perubahan.
+fn differs(original: &PdfPageModel, edited: &PdfPageModel) -> bool {
+    let kept = edited
+        .objects
+        .iter()
+        .filter(|o| original.position(o.id).is_some() || !blank(o));
+    edited.frame != original.frame || !kept.eq(original.objects.iter())
+}
+
 fn set_font(style: &mut TextStyle, name: &str) {
     style.font_family = name.into();
     (style.bold, style.italic) = traits(name);
@@ -450,7 +463,7 @@ impl Doc {
         let changed = self
             .pages
             .iter()
-            .any(|(i, model)| self.originals.get(i) != Some(model));
+            .any(|(i, model)| self.originals.get(i).is_none_or(|o| differs(o, model)));
         let mut drawn = Drawn {
             page,
             active,
@@ -596,9 +609,20 @@ impl Doc {
         }
     }
 
+    fn stray(&self, page: usize, id: Id) -> bool {
+        let original = self.originals.get(&page);
+        original.is_some_and(|o| o.position(id).is_none())
+            && self.content(page, id).is_some_and(|c| c.trim().is_empty())
+    }
+
     fn discard(&mut self, page: usize, id: Id, width: u32) -> Reply {
         if self.fresh.take() == Some((page, id)) {
             self.history.revert(&mut self.pages);
+        } else if self.stray(page, id) {
+            let step = Box::new(Delete::new(id));
+            if self.history.apply(&mut self.pages, page, step).is_ok() {
+                self.remember();
+            }
         }
         self.typed = None;
         self.shown(page, None, width, false, None)

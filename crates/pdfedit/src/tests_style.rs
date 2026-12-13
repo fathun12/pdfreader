@@ -77,6 +77,36 @@ fn list_scale_and_script_survive_two_saves() -> Result<(), Error> {
     Ok(())
 }
 
+fn embedded_only(none: &InstalledFonts) -> PdfFile {
+    let mut source = build(SIMPLE.into(), false, "Helvetica", none.clone());
+    for object in source.doc.objects.values_mut() {
+        if let Object::Dictionary(d) = object {
+            if d.get(b"BaseFont").is_ok() {
+                d.set("FontDescriptor", dictionary! { "FontFile2" => 0 });
+            }
+        }
+    }
+    source
+}
+
+#[test]
+fn embedded_size_change_scales_the_box() -> Result<(), Error> {
+    let source = embedded_only(&InstalledFonts::default());
+    let original = source.page(0)?;
+    let (id, text) = first_text(&original)?;
+    let mut style = text.style.clone();
+    style.font_size *= 2.0;
+    let mut pages = Pages::from([(0, original.clone())]);
+    HistoryManager::default().apply(&mut pages, 0, Box::new(Set::style(id, style)))?;
+    let edited = pages.get(&0).ok_or(Error::Missing)?;
+    let shown = Previewer::default().render(&source, &original, edited, None)?;
+    let (_, rect) = shown.boxes.first().ok_or(Error::Missing)?;
+    let before = original.objects.first().ok_or(Error::Missing)?.bounds;
+    assert_eq!(rect.h, before.h * 2.0);
+    assert_eq!(rect.w, before.w * 2.0);
+    Ok(())
+}
+
 fn first_text(page: &PdfPageModel) -> Result<(Id, &TextBlock), Error> {
     match page.objects.first().map(|o| (o.id, &o.kind)) {
         Some((id, ObjectKind::Text(text))) => Ok((id, text)),
@@ -123,14 +153,7 @@ fn new_box_is_saved() -> Result<(), Error> {
 #[test]
 fn embedded_font_takes_color_and_size() -> Result<(), Error> {
     let none = InstalledFonts::default();
-    let mut source = build(SIMPLE.into(), false, "Helvetica", none.clone());
-    for object in source.doc.objects.values_mut() {
-        if let Object::Dictionary(d) = object {
-            if d.get(b"BaseFont").is_ok() {
-                d.set("FontDescriptor", dictionary! { "FontFile2" => 0 });
-            }
-        }
-    }
+    let mut source = embedded_only(&none);
     let page = source.page(0)?;
     let (id, text) = first_text(&page)?;
     assert_eq!(text.font, FontStatus::EmbeddedOnly);

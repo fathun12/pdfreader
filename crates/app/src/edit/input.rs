@@ -35,7 +35,7 @@ fn draw(window: &MainWindow, active: Option<Id>) {
 }
 
 /// Keluar dari ketik; `true` bila memang sedang mengetik.
-fn leave(window: &MainWindow) -> bool {
+pub(super) fn leave(window: &MainWindow) -> bool {
     let was = with(|s| {
         s.typing
             .take()
@@ -143,6 +143,7 @@ pub(super) fn press(window: &MainWindow, x: f32, y: f32, shift: bool) {
     .flatten();
     match effect {
         Some(Effect::Enter(id, content, point)) => {
+            leave(window);
             with(|s| {
                 s.selected = Some(id);
                 s.typing = Some(Typing::new(id, &content, point));

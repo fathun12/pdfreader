@@ -54,6 +54,15 @@ impl Previewer {
         let mut boxes = Vec::new();
         let mut carets = Vec::new();
         for (edit, lines) in edits.iter().zip(&laid) {
+            if let Some(tweak) = &edit.tweak {
+                let at = original.position(edit.id);
+                if let Some(object) = at.and_then(|i| original.objects.get(i)) {
+                    let b = object.bounds;
+                    let (w, h) = (b.w * tweak.ratio, b.h * tweak.ratio);
+                    boxes.push((edit.id, RectPt { w, h, ..b }));
+                }
+                continue;
+            }
             let (Some(placed), Some(lines)) = (&edit.new, lines) else {
                 continue;
             };

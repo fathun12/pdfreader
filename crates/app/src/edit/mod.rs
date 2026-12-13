@@ -289,6 +289,7 @@ fn close(window: &MainWindow) {
 }
 
 fn show(window: &MainWindow, page: usize, reload: bool) {
+    input::leave(window);
     let path = with(|s| {
         s.page = page;
         s.model = None;
