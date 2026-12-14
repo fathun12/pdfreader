@@ -1,6 +1,5 @@
 import { Theme } from "../theme.slint";
 
-// Lapisan gelap penuh jendela. Memudar masuk dan keluar, menahan klik selama tampil.
 export component Scrim inherits Rectangle {
     in property <bool> shown;
     property <float> level: root.shown ? 1 : 0;

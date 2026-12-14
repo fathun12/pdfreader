@@ -1,8 +1,6 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 
-// Pilihan tunggal berbentuk kolom 28px dengan daftar yang terbuka ke bawah. Daftar opak
-// (Theme.paper) supaya terbaca di mode kaca.
 export component Dropdown inherits Rectangle {
     in property <[string]> labels;
     in property <int> current;

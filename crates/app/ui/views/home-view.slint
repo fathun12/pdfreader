@@ -48,8 +48,6 @@ export component HomeView inherits Rectangle {
     // 0 = otomatis (menciut di jendela pendek), 1 = dibentangkan, 2 = diciutkan pengguna.
     property <int> user-fold: 0;
     property <bool> folded: root.user-fold == 2 || (root.user-fold == 0 && root.height < 690px);
-    // Panel Atur default: di kanan Alat bila lebar cukup dan Alat terbentang, selain itu pita
-    // 40px di atas Alat. Hilang bila PDF Reader sudah menjadi default.
     property <bool> promo-on: root.tools-on && !SettingsState.is-default;
     property <length> promo-w: 280px;
     property <bool> promo-side: root.promo-on && !root.folded && m.width >= 960px;

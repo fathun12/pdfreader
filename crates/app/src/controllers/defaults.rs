@@ -28,6 +28,10 @@ const CANCELLED: HRESULT = HRESULT(0x8007_04C7_u32 as i32);
 const PROG_ID_PREFIX: &str = "PdfReader";
 const APP_ID: &str = "Applications\\pdfreader.exe";
 const WATCH_EVERY: Duration = Duration::from_secs(3);
+const BLOCKING: Duration = Duration::from_millis(1500);
+const POLL: Duration = Duration::from_millis(100);
+const FIND_TRIES: u32 = 30;
+const AWAY_TRIES: u32 = 3;
 
 #[interface("6A283FE2-ECFA-4599-91C4-E80957137B26")]
 unsafe trait IOpenWithLauncher: IUnknown {
@@ -69,7 +73,6 @@ fn launcher_clsid() -> Option<GUID> {
     unsafe { CLSIDFromString(PCWSTR::from_raw(text.as_ptr())).ok() }
 }
 
-/// Pilihan pengguna untuk .pdf di Windows ada di UserChoice; ProgId kita berawalan PdfReader.
 fn is_default() -> bool {
     let key =
         w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\.pdf\\UserChoice");
@@ -107,18 +110,31 @@ fn show_dialog(parent: usize) -> bool {
     }
 }
 
-/// Bila Launch kembali seketika, dialog mungkin masih terbuka: tunggu sampai jendela kita
-/// kembali menjadi jendela depan.
-fn wait_back(parent: usize, elapsed: Duration) {
-    if elapsed > Duration::from_millis(1500) {
+fn foreground() -> usize {
+    unsafe { GetForegroundWindow() }.0 as usize
+}
+
+fn watch_dialog(parent: usize) {
+    let mut dialog = 0;
+    for _ in 0..FIND_TRIES {
+        let front = foreground();
+        if front != 0 && front != parent {
+            dialog = front;
+            break;
+        }
+        thread::sleep(POLL);
+    }
+    if dialog == 0 {
         return;
     }
-    thread::sleep(Duration::from_millis(800));
-    for _ in 0..3000 {
-        if unsafe { GetForegroundWindow() }.0 as usize == parent {
-            return;
+    let mut away = 0;
+    while away < AWAY_TRIES {
+        thread::sleep(POLL);
+        if foreground() == dialog {
+            away = 0;
+        } else {
+            away += 1;
         }
-        thread::sleep(Duration::from_millis(200));
     }
 }
 
@@ -182,13 +198,13 @@ pub fn wire(window: &MainWindow) {
                 return;
             }
             state.set_dialog_open(true);
-            let parent = unsafe { GetForegroundWindow() }.0 as usize;
+            let parent = foreground();
             let weak = weak.clone();
             thread::spawn(move || {
                 let started = Instant::now();
                 let shown = show_dialog(parent);
-                if shown {
-                    wait_back(parent, started.elapsed());
+                if shown && started.elapsed() < BLOCKING {
+                    watch_dialog(parent);
                 }
                 let _ = weak.upgrade_in_event_loop(move |window| finish(&window, shown));
             });
