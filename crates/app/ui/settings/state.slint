@@ -1,6 +1,10 @@
 export global SettingsState {
     in-out property <string> theme-mode: "system";
     in-out property <bool> glass: true;
+    // PDF Reader adalah aplikasi .pdf bawaan Windows (dibaca dari UserChoice).
+    in-out property <bool> is-default: false;
+    // Dialog pilih aplikasi default sedang terbuka: isi jendela digelapkan.
+    in-out property <bool> dialog-open: false;
     callback theme-picked(string);
     callback glass-picked(bool);
     callback default-app-open();

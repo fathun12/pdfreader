@@ -1,0 +1,114 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+
+// Pilihan tunggal berbentuk kolom 28px dengan daftar yang terbuka ke bawah. Daftar opak
+// (Theme.paper) supaya terbaca di mode kaca.
+export component Dropdown inherits Rectangle {
+    in property <[string]> labels;
+    in property <int> current;
+    callback picked(int);
+
+    property <length> row-h: 28px;
+
+    width: 140px;
+    height: Theme.control-compact;
+    border-radius: Theme.radius-input;
+    border-width: 1px;
+    border-color: Theme.border-hairline;
+    background: field.pressed ? Theme.bg-active-pill : field.has-hover ? Theme.bg-hover : Theme.paper;
+    animate background {
+        duration: Theme.dur-fast;
+        easing: ease-out;
+    }
+
+    Text {
+        x: 8px;
+        y: 0px;
+        width: parent.width - 8px - 28px;
+        height: parent.height;
+        text: root.labels[root.current];
+        vertical-alignment: center;
+        overflow: elide;
+        font-size: Theme.size-body;
+        color: Theme.text-primary;
+    }
+
+    Image {
+        x: parent.width - self.width - 8px;
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        source: Icons.chevron-down;
+        colorize: Theme.text-secondary;
+    }
+
+    field := TouchArea {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        mouse-cursor: pointer;
+        clicked => {
+            menu.show();
+        }
+    }
+
+    menu := PopupWindow {
+        x: 0px;
+        y: root.height + 4px;
+        width: root.width;
+        height: root.labels.length * root.row-h + 8px;
+
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: Theme.paper;
+            border-radius: Theme.radius-md;
+            border-width: 1px;
+            border-color: Theme.border-hairline;
+
+            for label[index] in root.labels: Rectangle {
+                x: 4px;
+                y: 4px + index * root.row-h;
+                width: parent.width - 8px;
+                height: root.row-h;
+                border-radius: Theme.radius-sm;
+                background: index == root.current ? Theme.bg-active-pill : item.has-hover ? Theme.bg-hover : transparent;
+
+                Text {
+                    x: 8px;
+                    y: 0px;
+                    width: parent.width - 8px - 28px;
+                    height: parent.height;
+                    text: label;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    font-size: Theme.size-body;
+                    color: Theme.text-primary;
+                }
+
+                if index == root.current: Image {
+                    x: parent.width - self.width - 8px;
+                    y: (parent.height - self.height) / 2;
+                    width: 16px;
+                    height: 16px;
+                    source: Icons.check;
+                    colorize: Theme.text-primary;
+                }
+
+                item := TouchArea {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.picked(index);
+                    }
+                }
+            }
+        }
+    }
+}

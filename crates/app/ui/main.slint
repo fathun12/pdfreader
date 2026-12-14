@@ -8,6 +8,7 @@ import { SettingsState } from "settings/state.slint";
 import { ToastHost, ToastState } from "components/toast.slint";
 import { MiniToastHost, MiniToastState } from "components/mini-toast.slint";
 import { ConfirmHost, ConfirmState } from "components/confirm.slint";
+import { Scrim } from "components/scrim.slint";
 import { Tooltip, TipState } from "components/tooltip.slint";
 import { TopBar } from "views/top-bar.slint";
 import { ToolPalette } from "views/tool-palette.slint";
@@ -1195,6 +1196,14 @@ export component MainWindow inherits Window {
         }
     }
 
+    }
+
+    Scrim {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        shown: SettingsState.dialog-open;
     }
 
     if ConfirmState.shown: ConfirmHost {

@@ -6,6 +6,8 @@ import { IconButton } from "../components/icon-button.slint";
 import { SideItem } from "../components/side-item.slint";
 import { ToolTile } from "../components/tool-tile.slint";
 import { SettingsPage } from "settings-page.slint";
+import { PillButton } from "../components/pill-button.slint";
+import { SettingsState } from "../settings/state.slint";
 
 export struct HomeRow {
     name: string,
@@ -46,18 +48,26 @@ export component HomeView inherits Rectangle {
     // 0 = otomatis (menciut di jendela pendek), 1 = dibentangkan, 2 = diciutkan pengguna.
     property <int> user-fold: 0;
     property <bool> folded: root.user-fold == 2 || (root.user-fold == 0 && root.height < 690px);
-    property <int> cols: max(1, min(ToolInfo.all.length, floor((m.width - 2 * root.pad - 2 * root.panel-pad + root.gap) / (root.tile-w + root.gap))));
+    // Panel Atur default: di kanan Alat bila lebar cukup dan Alat terbentang, selain itu pita
+    // 40px di atas Alat. Hilang bila PDF Reader sudah menjadi default.
+    property <bool> promo-on: root.tools-on && !SettingsState.is-default;
+    property <length> promo-w: 280px;
+    property <bool> promo-side: root.promo-on && !root.folded && m.width >= 960px;
+    property <bool> promo-strip: root.promo-on && !root.promo-side;
+    property <length> alat-w: m.width - 2 * root.pad - (root.promo-side ? root.promo-w + root.gap : 0px);
+    property <int> cols: max(1, min(ToolInfo.all.length, floor((root.alat-w - 2 * root.panel-pad + root.gap) / (root.tile-w + root.gap))));
     property <int> tool-rows: ceil(ToolInfo.all.length / root.cols);
     property <length> grid-h: root.tool-rows * root.tile-h + (root.tool-rows - 1) * root.gap;
     // Panel Alat: judul 36px, lalu pita, lalu bantalan bawah. Diciutkan = hanya judul.
     property <length> panel-y: 12px;
-    property <length> panel-h: root.folded ? 36px : 36px + root.grid-h + root.panel-pad;
+    property <length> alat-y: root.panel-y + (root.promo-strip ? 48px : 0px);
+    property <length> panel-h: root.folded ? 36px : max(36px + root.grid-h + root.panel-pad, root.promo-side ? 144px : 0px);
     animate panel-h {
         duration: Theme.dur;
         easing: ease-out;
     }
     // Tanpa panel (bagian selain Terbaru) tingginya 0.
-    property <length> ribbon-h: root.tools-on ? root.panel-y + root.panel-h + 16px : 0px;
+    property <length> ribbon-h: root.tools-on ? root.alat-y + root.panel-h + 16px : 0px;
     property <length> title-y: root.tools-on ? root.ribbon-h + 8px : 12px;
     property <length> head-y: root.title-y + 32px;
     property <length> list-y: root.head-y + 24px;
@@ -158,10 +168,87 @@ export component HomeView inherits Rectangle {
         m := Rectangle {
             horizontal-stretch: 1;
 
-            if root.tools-on: Rectangle {
+            if root.promo-strip: Rectangle {
                 x: root.pad;
                 y: root.panel-y;
                 width: parent.width - 2 * root.pad;
+                height: 40px;
+                border-radius: Theme.radius-md;
+                border-width: 1px;
+                border-color: Theme.border-hairline;
+
+                Text {
+                    x: 22px;
+                    y: 0px;
+                    width: max(parent.width - strip-button.width - 22px - 24px, 0px);
+                    height: parent.height;
+                    text: "Jadikan PDF Reader aplikasi bawaan untuk membuka semua file PDF.";
+                    vertical-alignment: center;
+                    overflow: elide;
+                    font-size: Theme.size-body;
+                    color: Theme.text-primary;
+                }
+
+                strip-button := PillButton {
+                    x: parent.width - self.width - 8px;
+                    y: (parent.height - self.height) / 2;
+                    label: "Atur default";
+                    primary: true;
+                    clicked => {
+                        SettingsState.default-app-open();
+                    }
+                }
+            }
+
+            if root.promo-side: Rectangle {
+                x: root.pad + root.alat-w + root.gap;
+                y: root.alat-y;
+                width: root.promo-w;
+                height: root.panel-h;
+                border-radius: Theme.radius-md;
+                border-width: 1px;
+                border-color: Theme.border-hairline;
+
+                Text {
+                    x: 22px;
+                    y: 0px;
+                    width: parent.width - 44px;
+                    height: 36px;
+                    text: "Selalu buka PDF di PDF Reader";
+                    vertical-alignment: center;
+                    overflow: elide;
+                    font-size: Theme.size-title;
+                    font-weight: 600;
+                    color: Theme.text-primary;
+                }
+
+                Text {
+                    x: 22px;
+                    y: 44px;
+                    width: parent.width - 44px;
+                    height: 54px;
+                    text: "Jadikan PDF Reader aplikasi bawaan untuk membuka semua file PDF di Windows.";
+                    wrap: word-wrap;
+                    vertical-alignment: top;
+                    font-size: Theme.size-body;
+                    color: Theme.text-secondary;
+                }
+
+                PillButton {
+                    x: 22px;
+                    y: parent.height - self.height - 16px;
+                    label: "Atur default";
+                    primary: true;
+                    clicked => {
+                        SettingsState.default-app-open();
+                    }
+                }
+            }
+
+            if root.tools-on: Rectangle {
+                x: root.pad;
+                y: root.alat-y;
+                width: root.alat-w;
                 height: root.panel-h;
                 clip: true;
                 border-radius: Theme.radius-md;

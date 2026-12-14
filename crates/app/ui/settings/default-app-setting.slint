@@ -1,14 +1,13 @@
 import { SettingRow } from "setting-row.slint";
 import { SettingsState } from "state.slint";
-import { Chip } from "../components/chip.slint";
+import { PillButton } from "../components/pill-button.slint";
 
 export component DefaultAppSetting inherits SettingRow {
     title: "Aplikasi PDF bawaan";
-    about: "Menjadikan PDF Reader pembuka PDF utama di Windows.";
+    about: SettingsState.is-default ? "PDF Reader sudah menjadi pembuka PDF utama di Windows." : "Menjadikan PDF Reader pembuka PDF utama di Windows.";
 
-    Chip {
-        label: "Atur di Windows";
-        active: false;
+    PillButton {
+        label: SettingsState.is-default ? "Ubah di Windows" : "Atur di Windows";
         clicked => {
             SettingsState.default-app-open();
         }
