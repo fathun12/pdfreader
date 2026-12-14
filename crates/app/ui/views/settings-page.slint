@@ -1,6 +1,7 @@
 import { Theme } from "../theme.slint";
 import { ThemeSetting } from "../settings/theme-setting.slint";
 import { BackgroundSetting } from "../settings/background-setting.slint";
+import { DefaultAppSetting } from "../settings/default-app-setting.slint";
 
 component GroupTitle inherits Text {
     height: 28px;
@@ -48,6 +49,12 @@ export component SettingsPage inherits Rectangle {
             ThemeSetting { }
 
             BackgroundSetting { }
+
+            GroupTitle {
+                text: "Sistem";
+            }
+
+            DefaultAppSetting { }
         }
     }
 }

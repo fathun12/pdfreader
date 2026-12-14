@@ -1,0 +1,16 @@
+import { SettingRow } from "setting-row.slint";
+import { SettingsState } from "state.slint";
+import { Chip } from "../components/chip.slint";
+
+export component DefaultAppSetting inherits SettingRow {
+    title: "Aplikasi PDF bawaan";
+    about: "Menjadikan PDF Reader pembuka PDF utama di Windows.";
+
+    Chip {
+        label: "Atur di Windows";
+        active: false;
+        clicked => {
+            SettingsState.default-app-open();
+        }
+    }
+}

@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use super::appearance;
+use super::{appearance, defaults};
 use crate::app::MainWindow;
 use crate::session::Session;
 use crate::settings::Settings;
@@ -25,6 +25,7 @@ pub fn wire(window: &MainWindow) {
     window.on_author_changed(|text| state::with(|s| s.set_author(text.as_str())));
     window.on_ocr_default_changed(|id| state::with(|s| s.set_ocr_default(id.as_str())));
     appearance::wire(window);
+    defaults::wire(window);
 }
 
 /// Menulis pengaturan dan sesi yang berubah. `force` dipakai saat keluar.

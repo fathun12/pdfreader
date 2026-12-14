@@ -8,6 +8,7 @@ mod config;
 mod controllers;
 mod edit;
 mod find;
+mod launch;
 mod layout;
 mod merge;
 mod organize;

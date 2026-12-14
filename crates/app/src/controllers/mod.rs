@@ -2,6 +2,7 @@ pub mod annotation;
 pub mod autoscroll;
 pub mod compress;
 pub mod conversion;
+pub mod defaults;
 pub mod dialog;
 pub mod dropped;
 pub mod home;

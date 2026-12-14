@@ -36,6 +36,14 @@ Root: HKA; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: string; V
 Root: HKA; Subkey: "Software\Classes\Applications\pdfreader.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "PDF Reader"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\Applications\pdfreader.exe\SupportedTypes"; ValueType: string; ValueName: ".pdf"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\Applications\pdfreader.exe\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\pdfreader.exe"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\PdfReader.Edit"; ValueType: string; ValueName: ""; ValueData: "Edit dengan PDF Reader"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\PdfReader.Edit"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\pdfreader.exe,0"
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\PdfReader.Edit\command"; ValueType: string; ValueName: ""; ValueData: """{app}\pdfreader.exe"" --edit ""%1"""
+Root: HKA; Subkey: "Software\PdfReader"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\PdfReader\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "PDF Reader"
+Root: HKA; Subkey: "Software\PdfReader\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Baca dan edit PDF"
+Root: HKA; Subkey: "Software\PdfReader\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pdf"; ValueData: "PdfReader.Document"
+Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "PdfReader"; ValueData: "Software\PdfReader\Capabilities"; Flags: uninsdeletevalue
 
 [Icons]
 Name: "{autoprograms}\PDF Reader"; Filename: "{app}\pdfreader.exe"

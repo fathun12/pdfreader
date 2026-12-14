@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use engine::{Event, Worker};
 use slint::ComponentHandle;
@@ -26,7 +26,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     let worker = Worker::spawn(move |event| handle(&events, event));
     state::with(|s| s.attach(worker));
 
-    prefs_ui::start(&window, std::env::args_os().nth(1).map(PathBuf::from));
+    prefs_ui::start(&window, crate::launch::parse());
 
     window.on_open_file(|| {
         dialog::pick(
@@ -157,6 +157,7 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
             search::sync(&window);
             persist::load(&window, path.clone());
             tools::resume(&window, &path);
+            crate::launch::resume(&window);
         }
         Event::Rendered {
             page,
@@ -195,6 +196,7 @@ fn handle(window: &slint::Weak<MainWindow>, event: Event) {
         Event::PageFailed { .. } => {}
         Event::OpenFailed { path, message } => {
             tools::forget();
+            crate::launch::forget();
             let (update, more) = state::with(|s| s.open_failed(&path));
             let message = format!("{}: {message}", file_name(&path));
             if more {
