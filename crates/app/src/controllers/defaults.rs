@@ -2,8 +2,9 @@
 
 use std::ffi::c_void;
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use slint::ComponentHandle;
 use windows::core::{interface, w, IUnknown, GUID, HRESULT, PCWSTR};
@@ -15,7 +16,7 @@ use windows::Win32::System::Com::{
 use windows::Win32::System::Registry::{
     RegGetValueW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ,
 };
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsWindow, IsWindowVisible};
+use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
 use super::dialog;
 use super::dialog::toast::{self, Kind};
@@ -28,25 +29,12 @@ const CANCELLED: HRESULT = HRESULT(0x8007_04C7_u32 as i32);
 const PROG_ID_PREFIX: &str = "PdfReader";
 const APP_ID: &str = "Applications\\pdfreader.exe";
 const WATCH_EVERY: Duration = Duration::from_secs(3);
-const BLOCKING: Duration = Duration::from_millis(1500);
-const POLL: Duration = Duration::from_millis(50);
-const FIND_TRIES: u32 = 60;
-const AWAY_TRIES: u32 = 4;
-const DWMWA_CLOAKED: u32 = 14;
+
+static OPENING: AtomicBool = AtomicBool::new(false);
 
 #[interface("6A283FE2-ECFA-4599-91C4-E80957137B26")]
 unsafe trait IOpenWithLauncher: IUnknown {
     unsafe fn Launch(&self, parent: HWND, path: PCWSTR, flags: i32) -> HRESULT;
-}
-
-#[link(name = "dwmapi")]
-unsafe extern "system" {
-    fn DwmGetWindowAttribute(
-        hwnd: *mut c_void,
-        attribute: u32,
-        value: *mut c_void,
-        size: u32,
-    ) -> i32;
 }
 
 thread_local! {
@@ -110,65 +98,13 @@ fn show_dialog(parent: usize) -> bool {
         return false;
     };
     let path: Vec<u16> = EXTENSION.encode_utf16().chain(Some(0)).collect();
-    let parent = HWND(parent as *mut c_void);
     unsafe {
         if CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_err() {
             return false;
         }
-        let shown = launch(&clsid, parent, &path);
+        let shown = launch(&clsid, HWND(parent as *mut c_void), &path);
         CoUninitialize();
         shown
-    }
-}
-
-fn foreground() -> usize {
-    unsafe { GetForegroundWindow() }.0 as usize
-}
-
-fn cloaked(window: HWND) -> bool {
-    let mut value: u32 = 0;
-    let status = unsafe {
-        DwmGetWindowAttribute(
-            window.0,
-            DWMWA_CLOAKED,
-            (&mut value as *mut u32).cast::<c_void>(),
-            4,
-        )
-    };
-    status >= 0 && value != 0
-}
-
-fn closed(id: usize) -> bool {
-    let window = HWND(id as *mut c_void);
-    unsafe {
-        !IsWindow(Some(window)).as_bool() || !IsWindowVisible(window).as_bool() || cloaked(window)
-    }
-}
-
-fn watch_dialog(parent: usize) {
-    let mut dialog = 0;
-    for _ in 0..FIND_TRIES {
-        let front = foreground();
-        if front != 0 && front != parent {
-            dialog = front;
-            break;
-        }
-        thread::sleep(POLL);
-    }
-    if dialog == 0 {
-        return;
-    }
-    let mut away = 0;
-    while away < AWAY_TRIES {
-        thread::sleep(POLL);
-        if closed(dialog) {
-            return;
-        }
-        if foreground() == dialog {
-            away = 0;
-        } else {
-            away += 1;
-        }
     }
 }
 
@@ -187,20 +123,11 @@ fn open_page(window: &MainWindow) {
 }
 
 fn refresh(window: &MainWindow) {
-    window
-        .global::<SettingsState>()
-        .set_is_default(is_default());
-}
-
-fn finish(window: &MainWindow, shown: bool) {
     let state = window.global::<SettingsState>();
     let was = state.get_is_default();
-    state.set_dialog_open(false);
-    if !shown {
-        open_page(window);
-    }
-    refresh(window);
-    if !was && state.get_is_default() {
+    let now = is_default();
+    state.set_is_default(now);
+    if !was && now {
         toast::show(
             window,
             Kind::Ok,
@@ -221,26 +148,24 @@ fn watch(window: &MainWindow) {
 }
 
 pub fn wire(window: &MainWindow) {
-    refresh(window);
+    window
+        .global::<SettingsState>()
+        .set_is_default(is_default());
     let weak = window.as_weak();
     window
         .global::<SettingsState>()
         .on_default_app_open(move || {
-            let Some(window) = weak.upgrade() else { return };
-            let state = window.global::<SettingsState>();
-            if state.get_dialog_open() {
+            if OPENING.swap(true, Ordering::SeqCst) {
                 return;
             }
-            state.set_dialog_open(true);
-            let parent = foreground();
+            let parent = unsafe { GetForegroundWindow() }.0 as usize;
             let weak = weak.clone();
             thread::spawn(move || {
-                let started = Instant::now();
                 let shown = show_dialog(parent);
-                if shown && started.elapsed() < BLOCKING {
-                    watch_dialog(parent);
+                OPENING.store(false, Ordering::SeqCst);
+                if !shown {
+                    let _ = weak.upgrade_in_event_loop(|window| open_page(&window));
                 }
-                let _ = weak.upgrade_in_event_loop(move |window| finish(&window, shown));
             });
         });
     watch(window);
