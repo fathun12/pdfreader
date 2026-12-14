@@ -7,10 +7,11 @@ use slint::ComponentHandle;
 use windows::core::{interface, w, IUnknown, GUID, HRESULT, PCWSTR};
 use windows::Win32::Foundation::{ERROR_SUCCESS, HWND};
 use windows::Win32::System::Com::{
-    CLSIDFromString, CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_LOCAL_SERVER,
-    COINIT_APARTMENTTHREADED,
+    CLSIDFromString, CoAllowSetForegroundWindow, CoCreateInstance, CoInitializeEx, CoUninitialize,
+    CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED,
 };
 use windows::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
+use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
 use super::dialog;
 use crate::app::{MainWindow, SettingsState};
@@ -45,30 +46,28 @@ fn launcher_clsid() -> Option<GUID> {
     unsafe { CLSIDFromString(PCWSTR::from_raw(buffer.as_ptr())).ok() }
 }
 
-unsafe fn launch(clsid: &GUID, path: &[u16]) -> bool {
+unsafe fn launch(clsid: &GUID, parent: HWND, path: &[u16]) -> bool {
     let created: windows::core::Result<IOpenWithLauncher> =
         CoCreateInstance(clsid, None, CLSCTX_LOCAL_SERVER);
     let Ok(launcher) = created else {
         return false;
     };
-    let result = launcher.Launch(
-        HWND::default(),
-        PCWSTR::from_raw(path.as_ptr()),
-        OPEN_WITH_FLAGS,
-    );
+    let _ = CoAllowSetForegroundWindow(&launcher, None);
+    let result = launcher.Launch(parent, PCWSTR::from_raw(path.as_ptr()), OPEN_WITH_FLAGS);
     result.is_ok() || result == CANCELLED
 }
 
-fn show_dialog() -> bool {
+fn show_dialog(parent: usize) -> bool {
     let Some(clsid) = launcher_clsid() else {
         return false;
     };
     let path: Vec<u16> = EXTENSION.encode_utf16().chain(Some(0)).collect();
+    let parent = HWND(parent as *mut c_void);
     unsafe {
         if CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_err() {
             return false;
         }
-        let shown = launch(&clsid, &path);
+        let shown = launch(&clsid, parent, &path);
         CoUninitialize();
         shown
     }
@@ -93,9 +92,10 @@ pub fn wire(window: &MainWindow) {
     window
         .global::<SettingsState>()
         .on_default_app_open(move || {
+            let parent = unsafe { GetForegroundWindow() }.0 as usize;
             let weak = weak.clone();
             std::thread::spawn(move || {
-                if show_dialog() {
+                if show_dialog(parent) {
                     return;
                 }
                 let _ = weak.upgrade_in_event_loop(|window| open_page(&window));
