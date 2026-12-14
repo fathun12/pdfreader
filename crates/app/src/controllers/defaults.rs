@@ -15,7 +15,7 @@ use windows::Win32::System::Com::{
 use windows::Win32::System::Registry::{
     RegGetValueW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ,
 };
-use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsWindow, IsWindowVisible};
 
 use super::dialog;
 use super::dialog::toast::{self, Kind};
@@ -29,13 +29,24 @@ const PROG_ID_PREFIX: &str = "PdfReader";
 const APP_ID: &str = "Applications\\pdfreader.exe";
 const WATCH_EVERY: Duration = Duration::from_secs(3);
 const BLOCKING: Duration = Duration::from_millis(1500);
-const POLL: Duration = Duration::from_millis(100);
-const FIND_TRIES: u32 = 30;
-const AWAY_TRIES: u32 = 3;
+const POLL: Duration = Duration::from_millis(50);
+const FIND_TRIES: u32 = 60;
+const AWAY_TRIES: u32 = 4;
+const DWMWA_CLOAKED: u32 = 14;
 
 #[interface("6A283FE2-ECFA-4599-91C4-E80957137B26")]
 unsafe trait IOpenWithLauncher: IUnknown {
     unsafe fn Launch(&self, parent: HWND, path: PCWSTR, flags: i32) -> HRESULT;
+}
+
+#[link(name = "dwmapi")]
+unsafe extern "system" {
+    fn DwmGetWindowAttribute(
+        hwnd: *mut c_void,
+        attribute: u32,
+        value: *mut c_void,
+        size: u32,
+    ) -> i32;
 }
 
 thread_local! {
@@ -114,6 +125,26 @@ fn foreground() -> usize {
     unsafe { GetForegroundWindow() }.0 as usize
 }
 
+fn cloaked(window: HWND) -> bool {
+    let mut value: u32 = 0;
+    let status = unsafe {
+        DwmGetWindowAttribute(
+            window.0,
+            DWMWA_CLOAKED,
+            (&mut value as *mut u32).cast::<c_void>(),
+            4,
+        )
+    };
+    status >= 0 && value != 0
+}
+
+fn closed(id: usize) -> bool {
+    let window = HWND(id as *mut c_void);
+    unsafe {
+        !IsWindow(Some(window)).as_bool() || !IsWindowVisible(window).as_bool() || cloaked(window)
+    }
+}
+
 fn watch_dialog(parent: usize) {
     let mut dialog = 0;
     for _ in 0..FIND_TRIES {
@@ -130,6 +161,9 @@ fn watch_dialog(parent: usize) {
     let mut away = 0;
     while away < AWAY_TRIES {
         thread::sleep(POLL);
+        if closed(dialog) {
+            return;
+        }
         if foreground() == dialog {
             away = 0;
         } else {
